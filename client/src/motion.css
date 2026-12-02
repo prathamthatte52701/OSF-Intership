@@ -93,7 +93,7 @@
   inset: 0;
   pointer-events: none;
   opacity: 0;
-  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), var(--landing-blue-bright, #1B4D7D), transparent 70%);
+  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), var(--lv-violet, #8973C5), transparent 70%);
   transition: opacity var(--dur-base) var(--ease-out);
 }
 @media (hover: hover) {
