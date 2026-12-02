@@ -18,6 +18,9 @@ const iconPaths = {
   shield: ['M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11Z', 'm9 12 2 2 4-4'],
   payment: ['M3 6h18v12H3z', 'M3 10h18', 'M7 15h3'],
   arrow: ['M5 12h14', 'm12 5 7 7-7 7'],
+  mail: ['M3 5h18v14H3z', 'm3 7 9 6 9-6'],
+  phone: ['M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2Z'],
+  pin: ['M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12Z', 'M12 12a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Z'],
 };
 
 function LandingIcon({ name, size = 20 }) {
@@ -184,7 +187,7 @@ export default function LandingPage({ go }) {
               <a className="landing-button landing-button-outline-dark" href="#business">For Businesses</a>
             </div>
             <div className="landing-hero-proof" aria-label="OSF network facts">
-              <span>Student opportunities</span><span>OSF Hackathon 2026</span><span>Pan-India network</span><span>Freelance ecosystem</span>
+              <span><LandingIcon name="people" size={14} />Student opportunities</span><span><LandingIcon name="trophy" size={14} />OSF Hackathon 2026</span><span><LandingIcon name="globe" size={14} />Pan-India network</span><span><LandingIcon name="briefcase" size={14} />Freelance ecosystem</span>
             </div>
             <div className="landing-proof-strip" aria-label="Our Startup Freelancer network facts">
               <article><span className="landing-metric-icon"><LandingIcon name="people" size={18} /></span><div><strong>Pan-India</strong><small>Student opportunities</small><em>Across communities</em></div></article>
@@ -254,7 +257,7 @@ export default function LandingPage({ go }) {
             <p>Take part in a technical and innovation event: collaborate with a team, build a project and share your work.</p>
           </div>
           <div className="landing-hackathon-stats" aria-label="OSF Hackathon facts">
-            <div><strong>Build</strong><span>Team projects</span></div><div><strong>Learn</strong><span>New skills</span></div><div><strong>Present</strong><span>Share your work</span></div><div><strong>Connect</strong><span>Meet the community</span></div>
+            <div><LandingIcon name="code" size={22} /><strong>Build</strong><span>Team projects</span></div><div><LandingIcon name="graduation" size={22} /><strong>Learn</strong><span>New skills</span></div><div><LandingIcon name="trophy" size={22} /><strong>Present</strong><span>Share your work</span></div><div><LandingIcon name="people" size={22} /><strong>Connect</strong><span>Meet the community</span></div>
           </div>
           <div className="landing-hackathon-panels">
             <article className="landing-track-panel">
@@ -311,7 +314,7 @@ export default function LandingPage({ go }) {
                 <ul>{item.text.map(line => <li key={line}>{line}</li>)}</ul>
               </article>)}
             </div>
-            <div className="landing-opportunity-stats"><div><strong>Challenges</strong><span>Real company tasks</span></div><div><strong>Assessments</strong><span>Prove your skills</span></div><div><strong>Profile</strong><span>Build your portfolio</span></div><div><strong>Events</strong><span>Meet and collaborate</span></div></div>
+            <div className="landing-opportunity-stats"><div><LandingIcon name="briefcase" size={20} /><strong>Challenges</strong><span>Real company tasks</span></div><div><LandingIcon name="code" size={20} /><strong>Assessments</strong><span>Prove your skills</span></div><div><LandingIcon name="star" size={20} /><strong>Profile</strong><span>Build your portfolio</span></div><div><LandingIcon name="rocket" size={20} /><strong>Events</strong><span>Meet and collaborate</span></div></div>
           </div>
         </section>
 
@@ -329,9 +332,9 @@ export default function LandingPage({ go }) {
           </div>
           <div className="landing-portal-preview" aria-hidden="true">
             <div className="landing-portal-preview-head"><strong>Your profile</strong><span>Student</span></div>
-            <div className="landing-portal-preview-row"><i /><div><b>Live challenge</b><small>Apply and start the task</small></div></div>
-            <div className="landing-portal-preview-row"><i /><div><b>Skill assessment</b><small>Prove what you know</small></div></div>
-            <div className="landing-portal-preview-row"><i /><div><b>Submission</b><small>Rated by the company</small></div></div>
+            <div className="landing-portal-preview-row"><i><LandingIcon name="briefcase" size={16} /></i><div><b>Live challenge</b><small>Apply and start the task</small></div></div>
+            <div className="landing-portal-preview-row"><i><LandingIcon name="code" size={16} /></i><div><b>Skill assessment</b><small>Prove what you know</small></div></div>
+            <div className="landing-portal-preview-row"><i><LandingIcon name="star" size={16} /></i><div><b>Submission</b><small>Rated by the company</small></div></div>
           </div>
         </section>
 
@@ -393,7 +396,7 @@ export default function LandingPage({ go }) {
             <div className="landing-language-support"><article><strong>Regional languages</strong><span>Explore ways to collaborate in your preferred language.</span></article><article><strong>Local context</strong><span>Designed with India’s diverse communities in mind.</span></article></div>
           </div>
           <div className="landing-language-demo" aria-label="Example language translation">
-            <div><small>Hindi example</small><p>“मैंने प्रोजेक्ट का डिजाइन पूरा कर लिया है, आप एक बार चेक कर लीजिये।”</p></div><span aria-hidden="true">↓</span><div><small>English example</small><p>“The project designs are finalized. Kindly review the updates at your convenience.”</p></div>
+            <div><small><LandingIcon name="globe" size={14} />Hindi example</small><p>“मैंने प्रोजेक्ट का डिजाइन पूरा कर लिया है, आप एक बार चेक कर लीजिये।”</p></div><span aria-hidden="true">↓</span><div><small><LandingIcon name="globe" size={14} />English example</small><p>“The project designs are finalized. Kindly review the updates at your convenience.”</p></div>
           </div>
         </section>
 
@@ -432,7 +435,7 @@ export default function LandingPage({ go }) {
         <div className="landing-footer-brand"><a className="landing-brand" href="/" aria-label="OSF home" onClick={route('/')}><img src="/landing/osf-brand.png" alt="Our Startup Freelancer" /></a><p>India’s first AI-powered ecosystem for freelancers and businesses. Empowering skills, creating opportunities.</p><small>Build · Launch · Scale</small></div>
         <div className="landing-footer-column"><h2>Platform</h2><a href="#opportunities">For Students</a><a href="#business">For Businesses</a><a href="#journey">Verify Skills</a><a href="#ecosystem">AI Features</a></div>
         <div className="landing-footer-column"><h2>Support</h2><a href="#community">About OSF</a><a href="/contact" onClick={route('/contact')}>Talk to Us</a><a href="#hackathon">OSF Hackathon</a></div>
-        <div className="landing-footer-column"><h2>Headquarters</h2><p>Navlakha, Indore,<br />Madhya Pradesh, 452001<br />India</p><a href="mailto:contact@ourstartupfreelancer.com">contact@ourstartupfreelancer.com</a><a href="tel:+919424871885">+91 94248 71885</a></div>
+        <div className="landing-footer-column"><h2>Headquarters</h2><p className="landing-footer-address"><LandingIcon name="pin" size={16} /><span>Navlakha, Indore,<br />Madhya Pradesh, 452001<br />India</span></p><a href="mailto:contact@ourstartupfreelancer.com"><LandingIcon name="mail" size={16} />contact@ourstartupfreelancer.com</a><a href="tel:+919424871885"><LandingIcon name="phone" size={16} />+91 94248 71885</a></div>
         <div className="landing-footer-bottom"><span>© {new Date().getFullYear()} Our Startup Freelancer. Empowering Indian talent.</span><span>Made with <b>♥</b> in Indore.</span></div>
       </footer>
     </div>
