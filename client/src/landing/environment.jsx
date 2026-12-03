@@ -1,0 +1,123 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useReducedMotion } from 'framer-motion';
+
+// Inertial scrolling for the landing page only; destroyed on unmount.
+export function useSmoothScroll() {
+  const reduce = useReducedMotion();
+  const lenisRef = useRef(null);
+  useEffect(() => {
+    if (reduce || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return undefined;
+    let frame = 0;
+    let cancelled = false;
+    let lenis;
+    const html = document.documentElement;
+    import('lenis').then(({ default: Lenis }) => {
+      if (cancelled) return;
+      html.classList.add('lv-lenis');
+      lenis = new Lenis({ lerp: 0.11 });
+      lenisRef.current = lenis;
+      const raf = time => { lenis.raf(time); frame = requestAnimationFrame(raf); };
+      frame = requestAnimationFrame(raf);
+    });
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      lenis?.destroy();
+      lenisRef.current = null;
+      html.classList.remove('lv-lenis');
+    };
+  }, [reduce]);
+
+  // Delegated handler so every in-page anchor uses the same scroll.
+  return event => {
+    const link = event.target.closest?.('a[href^="#"]');
+    const target = link && document.getElementById(link.getAttribute('href').slice(1));
+    if (!target || !lenisRef.current) return;
+    event.preventDefault();
+    history.replaceState(history.state, '', link.getAttribute('href'));
+    lenisRef.current.scrollTo(target, { offset: -76 });
+  };
+}
+
+const vertex = `attribute vec2 position; attribute vec2 uv; varying vec2 vUv;
+void main(){ vUv = uv; gl_Position = vec4(position, 0.0, 1.0); }`;
+
+// Flowing noise between the page background, lavender and violet.
+const fragment = `precision mediump float; varying vec2 vUv; uniform float uTime;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+float noise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
+  return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
+void main(){
+  vec2 p = vUv * 2.4; float t = uTime * 0.09;
+  float a = noise(p + vec2(t, -t) + noise(p * 1.6 - t));
+  float b = noise(p * 1.3 - vec2(t * 1.4, t) + a);
+  vec3 bg = vec3(0.980,0.976,1.0), lav = vec3(0.722,0.643,0.910), vio = vec3(0.537,0.451,0.773);
+  vec3 col = mix(bg, lav, smoothstep(0.35, 0.85, a));
+  col = mix(col, vio, smoothstep(0.55, 0.95, b) * 0.55);
+  col = mix(col, bg, smoothstep(0.9, 0.15, vUv.x) * 0.9);
+  col = mix(bg, col, smoothstep(0.0, 0.35, vUv.y));
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
+// WebGL hero background. Anything unsupported leaves the CSS aurora underneath visible.
+export function ShaderBackground() {
+  const host = useRef(null);
+  const reduce = useReducedMotion();
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    const node = host.current;
+    if (reduce || failed || !node || window.innerWidth < 768) return undefined;
+    let frame = 0; let cancelled = false; let visible = true; let cleanup = () => {};
+    import('ogl').then(({ Renderer, Program, Mesh, Triangle }) => {
+      if (cancelled) return;
+      let renderer;
+      try { renderer = new Renderer({ dpr: Math.min(window.devicePixelRatio || 1, 1.5), antialias: false }); }
+      catch { setFailed(true); return; }
+      const { gl } = renderer;
+      if (!gl) { setFailed(true); return; }
+      const program = new Program(gl, { vertex, fragment, uniforms: { uTime: { value: 0 } } });
+      const mesh = new Mesh(gl, { geometry: new Triangle(gl), program });
+      node.appendChild(gl.canvas);
+      const resize = () => renderer.setSize(node.clientWidth, node.clientHeight);
+      resize();
+      let frames = 0; let since = 0;
+      const render = time => {
+        program.uniforms.uTime.value = time * 0.001;
+        renderer.render({ scene: mesh });
+        if (!since) since = time;
+        frames += 1;
+        // one-off frame rate check: give up on slow machines
+        if (frames === 90 && 90000 / (time - since) < 24) { setFailed(true); return; }
+        frame = requestAnimationFrame(render);
+      };
+      const play = () => {
+        cancelAnimationFrame(frame);
+        if (visible && !document.hidden) { frames = 0; since = 0; frame = requestAnimationFrame(render); }
+      };
+      const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; play(); });
+      observer.observe(node);
+      window.addEventListener('resize', resize);
+      document.addEventListener('visibilitychange', play);
+      cleanup = () => {
+        observer.disconnect();
+        window.removeEventListener('resize', resize);
+        document.removeEventListener('visibilitychange', play);
+        gl.getExtension('WEBGL_lose_context')?.loseContext();
+        gl.canvas.remove();
+      };
+      play();
+    }).catch(() => setFailed(true));
+    return () => { cancelled = true; cancelAnimationFrame(frame); cleanup(); };
+  }, [reduce, failed]);
+
+  return <div ref={host} className="lv-shader" aria-hidden="true" />;
+}
+
+export async function burstConfetti(event) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const r = event.currentTarget.getBoundingClientRect();
+  const origin = { x: (r.left + r.width / 2) / window.innerWidth, y: (r.top + r.height / 2) / window.innerHeight };
+  const { default: confetti } = await import('canvas-confetti');
+  confetti({ particleCount: 90, spread: 75, startVelocity: 38, origin, colors: ['#B8A4E8', '#8973C5', '#FFFFFF'] });
+}
