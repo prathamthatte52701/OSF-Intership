@@ -41,7 +41,7 @@ export function Hero() {
 
         <div className="lv-hero-art">
           <Reveal from="pop" delay={0.15}>
-            <Photo src="hero-student" alt="Smiling young woman typing on a laptop" w={1200} h={1800} className="lv-arch lv-arch-hero" eager />
+            <Photo src="hero-student" alt="Smiling young woman in a navy sweater working on a laptop in a bright co-working space" w={1024} h={1536} className="lv-arch lv-arch-hero" eager />
           </Reveal>
           {data.heroStickers.map(([icon, title, text], i) => (
             <div key={title} className={`lv-float lv-float-${i + 1}`}>
@@ -99,7 +99,7 @@ export function Ecosystem() {
         </div>
         <Stagger className="lv-bento">
           <Item className="lv-bento-photo">
-            <Photo src="student-community" alt="Three people working together around a laptop at a table" w={1600} h={1053} />
+            <Photo src="student-community" alt="Three students smiling around one laptop at a wooden table" w={1536} h={1024} />
             <span className="lv-sticker">Pan-India</span>
             <p>Learn, build and grow together.</p>
           </Item>
@@ -132,7 +132,7 @@ export function Workshop({ route }) {
           <MagneticButton className="lv-btn lv-btn-navy" href="/register" onClick={route('/register')}>Register Your Company <Icon name="arrow" size={18} /></MagneticButton>
         </div>
         <Reveal from="right" className="lv-art">
-          <Photo src="workshop-dashboard" alt="A speaker presenting to a room of seated attendees" w={1600} h={1067} className="lv-arch lv-arch-wide" />
+          <Photo src="workshop-dashboard" alt="A speaker presenting to a seated audience beside a blank projector screen" w={1536} h={1024} className="lv-arch lv-arch-wide" />
           <span className="lv-sticker lv-sticker-corner">Simple <Counter value={4} />-step registration</span>
         </Reveal>
       </div>
@@ -152,7 +152,7 @@ export function Hackathon() {
             <Reveal as="p" className="lv-lead">Collaborate with a team, build a project and share your work.</Reveal>
           </div>
           <Reveal from="pop" className="lv-art">
-            <Photo src="hackathon-trophy" alt="A team of developers gathered around a computer screen" w={1600} h={1067} className="lv-arch lv-arch-trophy" />
+            <Photo src="hackathon-trophy" alt="Four students around laptops, one pointing at a screen, with an evening sky behind" w={1536} h={1024} className="lv-arch lv-arch-trophy" />
             <Sparkle className="lv-sparkle-b" />
           </Reveal>
         </div>
@@ -209,7 +209,7 @@ export function Opportunities() {
             <h2 id="opportunities-title"><SplitText text="Real work. Real pay." /> <span className="lv-mark">Real opportunities.<Scribble /></span></h2>
             <Reveal as="p" className="lv-lead">Take on live company challenges, prove your skills in assessments and get discovered by companies.</Reveal>
           </div>
-          <Reveal from="right" className="lv-art"><Photo src="creator-student" alt="Young woman with headphones writing notes beside a laptop" w={1600} h={1067} className="lv-rounded" /><span className="lv-sticker lv-sticker-left">Built in India</span></Reveal>
+          <Reveal from="right" className="lv-art"><Photo src="creator-student" alt="Young woman with lavender headphones writing in a notebook beside a laptop" w={1536} h={1024} className="lv-rounded" /><span className="lv-sticker lv-sticker-left">Built in India</span></Reveal>
         </div>
         <Stagger className="lv-three">
           {data.opportunities.map(([icon, title, lines]) => (
@@ -389,7 +389,7 @@ export function Business({ route }) {
   return (
     <section id="business" className="lv-section lv-navy" aria-labelledby="business-title">
       <div className="lv-wrap lv-split lv-split-photo">
-        <Reveal from="left" className="lv-art"><Photo src="business-building" alt="Modern glass office buildings under a clear sky" w={1200} h={800} className="lv-rounded" /></Reveal>
+        <Reveal from="left" className="lv-art"><Photo src="business-building" alt="Glass office buildings and gardens in a tech park at dusk" w={1536} h={1024} className="lv-rounded" /></Reveal>
         <div>
           <Kicker>For businesses</Kicker>
           <h2 id="business-title"><SplitText text="Built for" /> Indian businesses.</h2>
