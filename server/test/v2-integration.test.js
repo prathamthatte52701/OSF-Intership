@@ -145,3 +145,36 @@ test('company password reset rotates credentials, rejects reused codes and revok
   assert.equal((await api('/auth/session',{cookie:f.companyCookie})).status,401);assert.equal((await api('/auth/reset-password',{method:'POST',body:{email:`${f.label}@company.test`,otp:code,newPassword:'NewStrongPass!2026'}})).status,410);
   assert.equal((await api('/auth/login',{method:'POST',body:{userId:`OSF-${f.label}`,password:'NewStrongPass!2026'}})).status,200);
 });
+test('closed challenges preserve participant time during company suspension without reopening',{skip},async()=>{
+  const f=await fixture('closed-hold'),id=await createChallenge(f);const applied=await api(`/student/challenges/${id}/applications`,{method:'POST',cookie:f.studentCookie}),aid=applied.body.application.id;
+  assert.equal((await api(`/company/applications/${aid}/accept`,{method:'POST',cookie:f.companyCookie})).status,200);assert.equal((await api(`/student/applications/${aid}/start`,{method:'POST',cookie:f.studentCookie})).status,200);assert.equal((await api(`/company/challenges/${id}/close`,{method:'POST',cookie:f.companyCookie})).status,200);
+  assert.equal((await api(`/admin/companies/${f.company}/approval`,{method:'POST',cookie:f.adminCookie,body:{status:'SUSPENDED',reason:'Company review'}})).status,200);
+  const now=Date.now();await db.collection('companies').updateOne({_id:f.company},{$set:{suspended_at:new Date(now-3600000).toISOString()}});await db.collection('applications').updateOne({_id:aid},{$set:{individual_deadline:new Date(now-600000).toISOString()}});
+  const state=(await api('/student/applications',{cookie:f.studentCookie})).body.applications.find(a=>a.id===aid);assert.equal(state.status,'IN_PROGRESS');assert.equal(state.companySuspended,true);
+  assert.equal((await api(`/admin/companies/${f.company}/approval`,{method:'POST',cookie:f.adminCookie,body:{status:'APPROVED'}})).status,200);assert.equal((await db.collection('challenges').findOne({_id:id})).status,'CLOSED');assert.ok(Date.parse((await db.collection('applications').findOne({_id:aid})).individual_deadline)>now);
+  assert.equal((await api(`/admin/companies/${f.company}/challenges/${id}/resume`,{method:'POST',cookie:f.adminCookie,body:{reason:'Must not reopen closed work'}})).status,409);
+});
+test('major identity reapproval holds active work; minor profile edits keep approval',{skip},async()=>{
+  const f=await fixture('identity-hold'),id=await createChallenge(f),aid=(await api(`/student/challenges/${id}/applications`,{method:'POST',cookie:f.studentCookie})).body.application.id;
+  await api(`/company/applications/${aid}/accept`,{method:'POST',cookie:f.companyCookie});await api(`/student/applications/${aid}/start`,{method:'POST',cookie:f.studentCookie});
+  const fields={industry:'Information Technology',companySize:COMPANY_SIZES[0],description:'A clear development company description.',designation:'Founder',phone:'+919876543210'};
+  const minor=await api('/company/registration',{method:'PUT',cookie:f.companyCookie,body:{...fields,designation:'Founder'}});
+  // Adding a previously absent designation is itself an identity change.
+  assert.equal(minor.status,200);assert.equal(minor.body.requiresReapproval,true);assert.equal((await db.collection('challenges').findOne({_id:id})).status,'SUSPENDED');
+  assert.equal((await api(`/student/applications/${aid}/draft`,{method:'PUT',cookie:f.studentCookie,body:{supportingInformation:'Preserve work'}})).status,409);
+  for(const status of ['UNDER_REVIEW','APPROVED'])assert.equal((await api(`/admin/companies/${f.company}/approval`,{method:'POST',cookie:f.adminCookie,body:{status}})).status,200);
+  assert.equal((await db.collection('challenges').findOne({_id:id})).status,'SUSPENDED');assert.equal((await api(`/admin/companies/${f.company}/challenges/${id}/resume`,{method:'POST',cookie:f.adminCookie,body:{reason:'Reapproval confirmed'}})).status,200);
+  const updated=await api('/company/registration',{method:'PUT',cookie:f.companyCookie,body:{description:'A minor description correction with unchanged legal identity.'}});assert.equal(updated.status,200);assert.equal(updated.body.requiresReapproval,false);assert.equal((await db.collection('companies').findOne({_id:f.company})).approval_status,'APPROVED');
+});
+test('repeated resubmissions notify admins separately and rejected reapplication is controlled',{skip},async()=>{
+  const f=await fixture('resubmit','PENDING_APPROVAL'),mailBefore=sent.length;
+  for(let i=0;i<2;i++){
+    for(const status of ['UNDER_REVIEW','MORE_INFORMATION_REQUIRED'])assert.equal((await api(`/admin/companies/${f.company}/approval`,{method:'POST',cookie:f.adminCookie,body:{status,reason:'Please clarify application identity'}})).status,200);
+    assert.equal((await api('/company/approval/resubmit',{method:'POST',cookie:f.companyCookie,body:{reason:'Corrected application details'}})).status,200);
+  }
+  const notices=await db.collection('notifications').find({role:'admin',account_id:f.admin,event:'COMPANY_RESUBMITTED'}).toArray();assert.equal(notices.length,2);assert.ok(notices.every(n=>n.destination===`/admin/companies/${f.company}`));assert.equal(sent.length,mailBefore);
+  for(const status of ['UNDER_REVIEW','REJECTED'])await api(`/admin/companies/${f.company}/approval`,{method:'POST',cookie:f.adminCookie,body:{status,reason:'Review rejection with explanation'}});
+  const resubmit=()=>api('/company/approval/resubmit',{method:'POST',cookie:f.companyCookie,body:{reason:'Request reconsideration',reapply:true}});assert.equal((await resubmit()).status,409);
+  await db.collection('companies').updateOne({_id:f.company},{$set:{approval_changed_at:new Date(Date.now()-25*3600000).toISOString()}});assert.equal((await resubmit()).status,200);assert.equal((await db.collection('companies').findOne({_id:f.company})).reapplication_count,1);
+  await db.collection('companies').updateOne({_id:f.company},{$set:{approval_status:'REJECTED',approval_changed_at:new Date(Date.now()-25*3600000).toISOString(),reapplication_count:3}});assert.equal((await resubmit()).status,409);
+});

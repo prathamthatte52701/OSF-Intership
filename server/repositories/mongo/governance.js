@@ -29,6 +29,14 @@ export function createGovernanceRepo(conn) {
   async function audit(actor, action, resource, details = {}, opts = {}) {
     await db.collection('audit_logs').insertOne({ _id: newId(), actor_id: actor.id, actor_role: actor.role, action, resource_id: resource, ...details, created_at: new Date().toISOString() }, opts);
   }
+  async function holdCompany(id,ts,opts){
+    await db.collection('companies').updateOne({_id:id},{$set:{suspended_at:ts}},opts);
+    const challenges=await db.collection('challenges').find({company_id:id},opts).toArray();
+    for(const ch of challenges){
+      if(['PUBLISHED','PAUSED'].includes(ch.status))await db.collection('challenges').updateOne({_id:ch._id},{$set:{status:'SUSPENDED',suspended_from:ch.status,suspended_at:ts}},opts);
+      for(const app of await db.collection('applications').find({challenge_id:ch._id,status:{$in:['PENDING','ACCEPTED','IN_PROGRESS','SUBMITTED']}},opts).toArray())await notify('student',app.student_id,'COMPANY_SUSPENDED',`${ch._id}:${ts}`,'Company activity is on hold for review. Your saved work and remaining task time are preserved.',`/student/applications/${app._id}`,opts);
+    }
+  }
   async function changeApproval(id, to, actor, reason = '', { reapply = false } = {}) {
     return transaction(async opts => {
       const companies = db.collection('companies'); const c = await companies.findOne({ _id: id }, opts);
@@ -36,25 +44,30 @@ export function createGovernanceRepo(conn) {
       const from = c.approval_status || 'PENDING_APPROVAL'; assertTransition(from, to);
       if (['REJECTED', 'MORE_INFORMATION_REQUIRED', 'SUSPENDED'].includes(to) && !reason) throw new InputError('A reason is required.');
       if (to === 'APPROVED' && (!c.verified_at || !await db.collection('users').findOne({ company_id: id, password_setup_status: 'COMPLETED' }, opts))) throw new InputError('Email verification and password setup must be completed.', 409);
-      if (from === 'REJECTED' && (actor.role !== 'company' || !reapply || (c.reapplication_count || 0) >= 3 || Date.now() - Date.parse(c.approval_changed_at) < 86400000)) throw new InputError('Reapply after 24 hours; maximum three reapplications.', 409);
+      if (from === 'REJECTED' && (actor.role !== 'company' || !reapply || (c.reapplication_count || 0) >= 3 || !Number.isFinite(Date.parse(c.approval_changed_at)) || Date.now() - Date.parse(c.approval_changed_at) < 86400000)) throw new InputError('Reapply after 24 hours; maximum three reapplications.', 409);
       const ts = new Date().toISOString();
       const update = { $set: { approval_status: to, approval_reason: reason, approval_changed_at: ts } };
+      if(to==='SUSPENDED')update.$set.suspended_at=ts;
       if (from === 'REJECTED') update.$inc = { reapplication_count: 1 };
       await companies.updateOne({ _id: id }, update, opts);
       await db.collection('approval_history').insertOne({ _id: newId(), company_id: id, actor_id: actor.id, actor_role: actor.role, previous_status: from, new_status: to, reason, created_at: ts }, opts);
       await audit(actor, 'company.approval', id, { previous_status: from, new_status: to }, opts);
       await notify('company', id, 'APPROVAL', ts, `Company status: ${to}${reason ? ` — ${reason}` : ''}`, '/dashboard/approval', opts);
-      if (to === 'SUSPENDED') {
-        const active = await db.collection('challenges').find({ company_id: id, status: { $in: ['PUBLISHED', 'PAUSED'] } }, opts).toArray();
-        for (const ch of active) {
-          await db.collection('challenges').updateOne({ _id: ch._id }, { $set: { status: 'SUSPENDED', suspended_from: ch.status, suspended_at: ts } }, opts);
-          const apps = await db.collection('applications').find({ challenge_id: ch._id }, opts).toArray();
-          for (const app of apps) await notify('student', app.student_id, 'COMPANY_SUSPENDED', `${ch._id}:${ts}`, 'Company suspended. Your saved work is preserved; activity is on hold.', `/student/applications/${app._id}`, opts);
+      if(to==='SUSPENDED')await holdCompany(id,ts,opts);
+      if(to==='APPROVED'&&c.suspended_at){
+        const duration=Date.now()-Date.parse(c.suspended_at),shift=d=>new Date(Date.parse(d)+duration).toISOString();
+        for(const ch of await db.collection('challenges').find({company_id:id,status:{$in:['CLOSED','ARCHIVED']}},opts).toArray()){
+          if(ch.overall_deadline)await db.collection('challenges').updateOne({_id:ch._id},{$set:{overall_deadline:shift(ch.overall_deadline)}},opts);
+          for(const app of await db.collection('applications').find({challenge_id:ch._id,status:{$in:['ACCEPTED','IN_PROGRESS','SUBMITTED']}},opts).toArray()){
+            if(app.individual_deadline&&Date.parse(app.individual_deadline)>Date.parse(c.suspended_at))await db.collection('applications').updateOne({_id:app._id},{$set:{individual_deadline:shift(app.individual_deadline)}},opts);
+            await notify('student',app.student_id,'COMPANY_REINSTATED',`${ch._id}:${ts}`,'Company activity resumed. Remaining task time was compensated; the challenge remains closed to new applications.',`/student/applications/${app._id}`,opts);
+          }
         }
+        await companies.updateOne({_id:id},{$unset:{suspended_at:''}},opts);
       }
-      if (to === 'PENDING_APPROVAL') await admins('COMPANY_RESUBMITTED', id, 'A company application needs review.', opts);
+      if (to === 'PENDING_APPROVAL') await admins('COMPANY_RESUBMITTED', `${id}:${ts}`, 'A company application needs review.', opts,`/admin/companies/${id}`);
       return { approvalStatus: to, reason };
     });
   }
-  return { transaction, notify, admins, audit, changeApproval };
+  return { transaction, notify, admins, audit, changeApproval,holdCompany };
 }

@@ -21,7 +21,7 @@ export function createNotificationRouter({conn,governance:g,workflow:w,companyAu
 export async function sweepReminders(conn,g,now=Date.now()){
   const applications=await conn.db.collection('applications').find({status:{$in:['IN_PROGRESS','SUBMITTED']},individual_deadline:{$gt:new Date(now).toISOString(),$lte:new Date(now+86400000).toISOString()}}).toArray();
   for(const a of applications){
-    const c=await conn.db.collection('challenges').findOne({_id:a.challenge_id});if(!c||c.status==='SUSPENDED')continue;
+    const c=await conn.db.collection('challenges').findOne({_id:a.challenge_id});if(!c||c.status==='SUSPENDED'||!await conn.db.collection('companies').findOne({_id:c.company_id,approval_status:'APPROVED'}))continue;
     const remaining=Date.parse(a.individual_deadline)-now;
     for(const [label,threshold] of [['24H',86400000],['1H',3600000]])if(remaining<=threshold)await g.notify('student',a.student_id,`DEADLINE_${label}`,`${a._id}:${a.individual_deadline}`,`Your task deadline is within ${label==='24H'?'24 hours':'1 hour'}.`,`/student/applications/${a._id}`);
   }

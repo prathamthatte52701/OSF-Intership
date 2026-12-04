@@ -134,18 +134,24 @@ export function createAuthRepo({ db, client, supportsTransactions }) {
       return u ? { id: u._id, user_id: u.user_id, password_hash: u.password_hash } : undefined;
     },
     async getUserById(id) { const u = await users.findOne({ _id: id }); return u ? { id: u._id, password_hash: u.password_hash } : undefined; },
-    async setPassword(userRowId, hash, changedAt, keepTokenHash) {
+    async setPassword(userRowId, hash, changedAt, replacement) {
+      if(!supportsTransactions)throw new InputError('Password changes require a MongoDB replica set.',503);
       await atomic(async session=>{
-        await users.updateOne({_id:userRowId},{$set:{password_hash:hash,password_changed_at:changedAt}},{session});
-        await sessions.deleteMany({user_id:userRowId,...(keepTokenHash?{token_hash:{$ne:keepTokenHash}}:{})},{session});
-      },async()=>{
-        await users.updateOne({_id:userRowId},{$set:{password_hash:hash,password_changed_at:changedAt}});
-        await sessions.deleteMany({user_id:userRowId,...(keepTokenHash?{token_hash:{$ne:keepTokenHash}}:{})});
-      });
+        const changed=await users.updateOne({_id:userRowId,...replacement?.expectedHash?{password_hash:replacement.expectedHash}:{}},{$set:{password_hash:hash,password_changed_at:changedAt}},{session});
+        if(!changed.matchedCount)throw new InputError('Credentials changed. Sign in again before retrying.',409);
+        await sessions.deleteMany({user_id:userRowId},{session});
+        if(replacement)await sessions.insertOne({token_hash:replacement.tokenHash,user_id:userRowId,expires_at:replacement.expiresAt,expires_at_date:new Date(replacement.expiresAt),created_at:changedAt},{session});
+      },()=>{throw new InputError('Password changes require a replica set.',503);});
     },
-
-    async createSession({ tokenHash, userRowId, expiresAt, createdAt }) {
-      await sessions.insertOne({ token_hash: tokenHash, user_id: userRowId, expires_at: expiresAt, expires_at_date: new Date(expiresAt), created_at: createdAt });
+    async createSession({ tokenHash, userRowId, expiresAt, createdAt, passwordHash }) {
+      const document={token_hash:tokenHash,user_id:userRowId,expires_at:expiresAt,expires_at_date:new Date(expiresAt),created_at:createdAt};
+      if(!passwordHash){await sessions.insertOne(document);return true;}
+      if(!supportsTransactions)throw new InputError('Sign-in requires a MongoDB replica set.',503);
+      return atomic(async session=>{
+        const current=await users.updateOne({_id:userRowId,password_hash:passwordHash,password_setup_status:'COMPLETED'},{$inc:{login_revision:1}},{session});
+        if(!current.matchedCount)return false;
+        await sessions.insertOne(document,{session});return true;
+      },()=>false);
     },
     async findSession(tokenHash) {
       const s = await sessions.findOne({ token_hash: tokenHash });
@@ -161,7 +167,8 @@ export function createAuthRepo({ db, client, supportsTransactions }) {
       if (!c) return undefined;
       return { companyName: c.company_name, pan: c.pan, msme: c.msme, address1: c.address1, address2: c.address2, country: c.country, countryCode: c.country_code,
         state: c.state, city: c.city, postal: c.postal, contactName: c.contact_name, email: c.email, phone: c.phone_e164, registeredAt: c.created_at, emailVerified: user.email_verified,
-        industry:c.industry,industryOther:c.industry_other,companySize:c.company_size,description:c.description,website:c.website,linkedin:c.linkedin,designation:c.designation,approvalStatus:c.approval_status||'PENDING_APPROVAL',policyAcceptance:c.policy_acceptance };
+        industry:c.industry,industryOther:c.industry_other,companySize:c.company_size,description:c.description,website:c.website,linkedin:c.linkedin,designation:c.designation,approvalStatus:c.approval_status||'PENDING_APPROVAL',policyAcceptance:c.policy_acceptance,
+        logoUrl:await db.collection('company_logos').findOne({_id:companyId},{projection:{_id:1}})?'/api/company/logo':null };
     },
     async getCompanyLocation(companyId) { const c = await companies.findOne({ _id: companyId }); return c ? { email: c.email, country: c.country, country_code: c.country_code } : undefined; },
     async getCompanyContact(companyId) { const c = await companies.findOne({ _id: companyId }); return c ? { email: c.email, contact_name: c.contact_name } : undefined; },

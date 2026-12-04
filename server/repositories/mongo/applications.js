@@ -51,7 +51,7 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
   }
 
   return {
-    async isSuspended(challengeId) { return Boolean(await challenges.findOne({_id:challengeId,status:'SUSPENDED'},{projection:{_id:1}})); },
+    async isSuspended(challengeId) { const c=await challenges.findOne({_id:challengeId},{projection:{status:1,company_id:1}});return Boolean(c&&(c.status==='SUSPENDED'||await companies.findOne({_id:c.company_id,$or:[{approval_status:'SUSPENDED'},{suspended_at:{$type:'string'}}]},{projection:{_id:1}}))); },
     // Atomic via the unique (challenge_id, student_id) index (duplicate-key => DUPLICATE); no transaction needed for a single insert.
     async apply({ id, challengeId, studentId, now }) {
       const challenge = await challenges.findOne({ _id: challengeId, status: 'PUBLISHED' });
@@ -88,14 +88,15 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
       const docs = await apps.find({ student_id: studentId }).sort({ applied_at: -1 }).toArray();
       const ids = docs.map(d => d._id);
       const chById = new Map((await challenges.find({ _id: { $in: [...new Set(docs.map(d => d.challenge_id))] } }).toArray()).map(c => [c._id, c]));
-      const coById = new Map((await companies.find({ _id: { $in: [...new Set([...chById.values()].map(c => c.company_id))] } }, { projection: { company_name: 1 } }).toArray()).map(c => [c._id, c.company_name]));
+      const coById = new Map((await companies.find({ _id: { $in: [...new Set([...chById.values()].map(c => c.company_id))] } }, { projection: { company_name: 1,approval_status:1,suspended_at:1 } }).toArray()).map(c => [c._id, c]));
       const subById = new Map((await submissions.find({ application_id: { $in: ids } }).toArray()).map(s => [s.application_id, s]));
       const evById = new Map((await evaluations.find({ application_id: { $in: ids } }).toArray()).map(e => [e.application_id, e]));
       const out = [];
       for (const a of docs) {
         const c = chById.get(a.challenge_id);
         if (!c) continue; // inner-join semantics
-        const expired = c.status !== 'SUSPENDED' && a.status !== 'SUBMITTED' && Date.parse(a.individual_deadline) <= now;
+        const companySuspended=coById.get(c.company_id)?.approval_status==='SUSPENDED'||Boolean(coById.get(c.company_id)?.suspended_at);
+        const expired = c.status !== 'SUSPENDED' && !companySuspended && a.status !== 'SUBMITTED' && Date.parse(a.individual_deadline) <= now;
         if (expired && a.status !== 'EXPIRED') await markExpired(a._id, ts);
         const sub = subById.get(a._id), ev = evById.get(a._id);
         out.push({
@@ -103,8 +104,9 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
           status: expired ? 'EXPIRED' : a.status, updatedAt: a.updated_at, roleTitle: c.role_title, challengeStatus: c.status,
           applicationClosesAt: c.application_closes_at, applicationOpensAt: c.application_opens_at,
           taskSnippet: String(c.task_description ?? '').slice(0, 280), isPaid: Boolean(c.is_paid), compensationDetails: c.compensation_details ?? null,
-          individualTaskDurationDays: c.individual_task_duration_days, companyName: coById.get(c.company_id) ?? null,
+          individualTaskDurationDays: c.individual_task_duration_days, companyName: coById.get(c.company_id)?.company_name ?? null,companySuspended,
           requiredSkills: c.required_skills || [],
+          taskDescription:c.task_description,expectedDeliverables:c.expected_deliverables,allowedSubmissionFormats:c.allowed_submission_formats||[],evaluationCriteria:c.evaluation_criteria||[],overallDeadline:c.overall_deadline,startedAt:a.started_at,rejectionReason:a.rejection_reason??null,
           submission: sub ? { submittedAt: sub.submitted_at ?? null } : null,
           evaluation: evalView(ev) || null, outcome: a.candidate_outcome ?? null,
         });
@@ -113,6 +115,7 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
     },
     async listForChallenge(challengeId, now, ts) {
       const challenge = await challenges.findOne({_id:challengeId});
+      const companySuspended=challenge&&Boolean(await companies.findOne({_id:challenge.company_id,$or:[{approval_status:'SUSPENDED'},{suspended_at:{$type:'string'}}]},{projection:{_id:1}}));
       const docs = await apps.find({ challenge_id: challengeId }).sort({ applied_at: -1 }).toArray();
       const studs = new Map((await studentsCol.find({ _id: { $in: docs.map(d => d.student_id) } }).toArray()).map(s => [s._id, s]));
       const ids = docs.map(d => d._id);
@@ -124,7 +127,7 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
         const s = studs.get(a.student_id);
         if (!s) continue;
         let status = a.status;
-        if (challenge?.status !== 'SUSPENDED' && status !== 'SUBMITTED' && Date.parse(a.individual_deadline) <= now) { await markExpired(a._id, ts); status = 'EXPIRED'; }
+        if (challenge?.status !== 'SUSPENDED' && !companySuspended && status !== 'SUBMITTED' && Date.parse(a.individual_deadline) <= now) { await markExpired(a._id, ts); status = 'EXPIRED'; }
         out.push({
           id: a._id, studentId: a.student_id, appliedAt: a.applied_at, individualDeadline: a.individual_deadline, status,
           fullName: s.full_name, outcome: a.candidate_outcome ?? null, internalNotes:a.candidate_notes??'',

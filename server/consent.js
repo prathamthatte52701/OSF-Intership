@@ -7,6 +7,7 @@ const route=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
 const view=d=>({id:d._id,companyId:d.company_id,companyName:d.company_name,studentId:d.student_id,fields:d.fields,reason:d.reason,status:d.status,createdAt:d.created_at,history:d.history,withdrawalNotice:'Withdrawal prevents future platform access. Information already obtained externally cannot automatically be recalled.'});
 export function createConsentRouter({conn,governance:g,workflow:w,companyAuth,studentAuth,adminAuth}) {
   const r=express.Router(),db=conn.db,C=n=>db.collection(n);
+  async function assertSelectedHiring(d,opts){const challenges=await C('challenges').find({company_id:d.company_id,challenge_type:'HIRING'},opts).project({_id:1}).toArray();if(!await C('applications').findOne({student_id:d.student_id,candidate_outcome:'SELECTED',challenge_id:{$in:challenges.map(c=>c._id)}},opts))throw new InputError('An active hiring selection is required for private-data release.',409);}
   r.post('/company/private-data-requests',companyAuth,route(async(req,res)=>{
     let fields;try{fields=allowedPrivateFields(req.body?.fields);}catch{throw new InputError('Request only supported, distinct private fields.');}
     const studentId=field(req.body.studentId,'Student ID',1,80),reason=field(req.body.reason,'Reason',10,2000);
@@ -31,6 +32,7 @@ export function createConsentRouter({conn,governance:g,workflow:w,companyAuth,st
   }));
   r.post('/admin/private-data-requests/:id/approve',adminAuth,route(async(req,res)=>{
     const d=await transition(req.params.id,'CONSENTED','APPROVED',{role:'admin',id:req.admin.id},async(d,opts)=>{
+      await assertSelectedHiring(d,opts);
       // Release only the consented field list; no admin-provided additional scope.
       await C('private_data_grants').insertOne({_id:d._id,request_id:d._id,student_id:d.student_id,company_id:d.company_id,fields:d.fields,active:true,created_at:new Date().toISOString()},opts);
       await g.notify('company',d.company_id,'PRIVATE_DATA_APPROVED',d._id,'Consented private information is available.',`/dashboard/privacy/requests/${d._id}`,opts);await g.notify('student',d.student_id,'PRIVATE_DATA_RELEASED',d._id,'Your consented information has been released to the requesting company.',`/student/privacy/requests/${d._id}`,opts);
@@ -52,6 +54,7 @@ export function createConsentRouter({conn,governance:g,workflow:w,companyAuth,st
       await w.company(req.session.company_id,opts);
       const grant=await C('private_data_grants').findOneAndUpdate({_id:req.params.id,company_id:req.session.company_id,active:true},{$inc:{access_count:1}},{...opts,returnDocument:'after'});if(!grant)throw new InputError('No active private-data grant.',403);
       const request=await C('private_data_requests').findOne({_id:grant.request_id,status:'APPROVED'},opts);if(!request)throw new InputError('No active consent.',403);
+      await assertSelectedHiring(request,opts);
       const student=await C('students').findOne({_id:grant.student_id},opts),user=student&&await C('student_users').findOne({_id:student.account_id},opts);if(!student||!user)throw new InputError('Student not found.',404);
       const mapping={email:user.email,phone:student.phone??null,college:student.college??null,degree:student.degree??null,graduationYear:student.graduation_year??null,location:student.location??null,resumeReference:student.resume_reference??null,linkedinUrl:student.linkedin_url??null};
       await g.audit({role:'company',id:req.session.account_id},'privacy.access',grant._id,{},opts);return Object.fromEntries(grant.fields.map(f=>[f,mapping[f]]));

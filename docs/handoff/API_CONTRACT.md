@@ -53,7 +53,7 @@ No public registration. `node server/scripts/bootstrap-admin.js` reads OSF_ADMIN
 
 ## Account recovery
 
-Company `/auth/forgot-password` accepts `{email}` and returns generic eligibility message. `/auth/reset-password` accepts `{email,otp,newPassword}`. Five-minute OTP, five wrong attempts, cooldown and IP limits; one-use atomic consume + credential update + all-session revocation. `/auth/logout-all` requires company session. Existing change-password retains current session and revokes other sessions. Student equivalents remain `/student/auth/*` with the same session options and existing verification/recovery validations. Password reset revokes every old session.
+Company `/auth/forgot-password` accepts `{email}` and returns generic eligibility message. `/auth/reset-password` accepts `{email,otp,newPassword}`. Five-minute OTP, five wrong attempts, cooldown and IP limits; one-use atomic consume + credential update + all-session revocation. `/auth/logout-all` requires company session. Company/student change-password rotates the current cookie and revokes every old token atomically; admins revoke all sessions and sign in again. Login checks the verified password hash transactionally to prevent a stale credential race. Student equivalents remain `/student/auth/*` with the same session options and existing verification/recovery validations. Password reset revokes every old session.
 
 ## Challenges and participation
 
@@ -103,3 +103,11 @@ GET `/company/dashboard`, `/student/dashboard`, `/admin/dashboard` return real s
 ## Integrity and runtime
 
 Critical V2 multi-document operations require replica set/sharded MongoDB; unsupported standalone returns 503 rather than partial approval/capacity/consent state. Company and challenge revision writes serialize suspension, acceptance, start and submission operations. Unique email/application/attempt/evaluation/saved/pending-consent indexes plus session/temporary-logo TTL indexes are in ensureIndexes.js. Authentication-only admin creation requires local CLI access. Never log passwords, session tokens, connection strings or released private values.
+
+
+## Final review clarifications
+
+- `GET /admin/companies/:id/logo` returns the reviewed company's private logo to admins only. Company detail includes an authorized `logoUrl` when present.
+- Major company identity changes hold active tasks just like company suspension. Reapproval does not automatically resume published/paused challenges; use the explicit admin resume route. Closed challenges preserve status while eligible active deadlines are compensated.
+- Date-only analytics `to=YYYY-MM-DD` includes the entire UTC day. Shortlist and selection timestamps represent actual manual actions.
+- General limiting uses verified unexpired MongoDB sessions for the per-session bucket; arbitrary cookies fall back to the IP limit. All three session checks and health are exempt.

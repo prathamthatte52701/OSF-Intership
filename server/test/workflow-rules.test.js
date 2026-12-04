@@ -27,3 +27,4 @@ test('logo validation rejects short/spoofed files and unsupported image types',(
   const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aJ1sAAAAASUVORK5CYII=','base64');
   assert.equal(validLogo(png,'image/png'),true);assert.equal(validLogo(png,'image/jpeg'),false);assert.equal(validLogo(png.subarray(0,20),'image/png'),false);assert.equal(validLogo(Buffer.from('<svg/>'),'image/svg+xml'),false);assert.equal(validLogo(Buffer.alloc(2*1024*1024+1),'image/png'),false);
 });
+test('date-only analytics ranges include the full selected end day',()=>{assert.deepEqual(dateFilter({from:'2026-12-05',to:'2026-12-05'},'applied_at'),{applied_at:{$gte:'2026-12-05T00:00:00.000Z',$lte:'2026-12-05T23:59:59.999Z'}});});

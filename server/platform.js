@@ -271,7 +271,7 @@ export function createPlatformRouter({ student, challenges, applications, assess
     failedLoginLimiter.reset(req, email);
     const remember = req.body?.rememberMe ?? false; const policy = sessionPolicy('student', remember);
     const token = newSecret(32); const expires = nowMs() + policy.seconds * 1000;
-    await student.createSession({ tokenHash: sha256(token), userId: user.id, expiresAt: expires, createdAt: nowIso() });
+    if(!await student.createSession({tokenHash:sha256(token),userId:user.id,expiresAt:expires,createdAt:nowIso(),passwordHash:user.password_hash}))throw new InputError('Credentials changed. Sign in again.',401);
     res.setHeader('Set-Cookie', sessionCookie('student', token, remember));
     res.json({ authenticated: true, email: user.email, expiresAt: new Date(expires).toISOString() });
   }));
@@ -297,7 +297,9 @@ export function createPlatformRouter({ student, challenges, applications, assess
     }
     failedLoginLimiter.reset(req, req.student.email);
     const hash = await hashPassword(newPassword); const timestamp = nowIso();
-    await student.changePassword(req.student.account_id, hash, timestamp, req.student.token_hash);
+    const replacement=newSecret(),expiresAt=nowMs()+studentSessionLifeMs;
+    await student.changePassword(req.student.account_id,hash,timestamp,{tokenHash:sha256(replacement),expiresAt,expectedHash:currentHash});
+    res.setHeader('Set-Cookie',sessionCookie('student',replacement));
     res.json({ changed: true });
   }));
   router.post('/student/auth/logout-all', studentAuth, asyncRoute(async (req, res) => {
@@ -471,7 +473,7 @@ export function createPlatformRouter({ student, challenges, applications, assess
     const submission = await applications.getSubmission(application.id, { submittedOnly: true });
     if (submission?.fileReference) submission.file = await applications.getFile(application.id, submission.fileReference) ? { id: submission.fileReference } : null;
     const evaluation = await applications.getEvaluation(application.id);
-    res.json({ application: { id: application.id, challengeId: application.challenge_id, appliedAt: application.applied_at, individualDeadline: application.individual_deadline, status: application.status, student: profile, submission, evaluation } });
+    res.json({ application: { id: application.id, challengeId: application.challenge_id, appliedAt: application.applied_at, individualDeadline: application.individual_deadline, status: application.status, student: profile, submission, evaluation,outcome:application.candidate_outcome??null,candidateNotes:application.candidate_notes??'' } });
   }));
   // Full profile + contact email, only for students who applied to one of this company's challenges.
   router.get('/company/applications/:id/student', companyAuth, asyncRoute(async (req, res) => {

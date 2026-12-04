@@ -9,6 +9,8 @@ process.env.OTP_HMAC_SECRET = 'test-only-otp-pepper-32-characters-long';
 const mongo = await useThrowawayDb();
 const { app, closeDatabase } = mongo ? await import('../index.js') : {};
 const security = await import('../security.js');
+const mail = await import('../mail.js');
+mail.setMailSenderForTests(async () => ({ messageId: 'login-test-only' }));
 const db = mongo?.db;
 const server = app && createServer(app);
 if (app) {
@@ -125,6 +127,8 @@ test('general limiter: anonymous 100/IP, session-keyed 600, health and session c
   assert.equal((await send('GET', '/api/health', { ip })).status, 200);
   assert.equal((await send('GET', '/api/auth/session', { ip, cookie: session.cookie })).status, 200);
   assert.equal((await send('GET', '/api/student/auth/session', { ip })).status, 401);
+  assert.equal((await send('GET', '/api/admin/auth/session', { ip })).status, 401);
+  assert.equal((await send('GET', '/api/nope', { ip, cookie: 'osf_session=made-up-token' })).status, 429, 'a forged cookie cannot bypass the anonymous bucket');
   // A signed-in session from the same IP has its own bucket.
   assert.equal((await send('GET', '/api/company/profile', { ip, cookie: session.cookie })).status, 200);
 });
@@ -148,4 +152,34 @@ test('error handler hides internal error text but keeps safe client messages', {
   const safe = await send('POST', '/api/auth/setup-password', { body: { token: 'short' }, ip: freshIp() });
   assert.equal(safe.status, 410);
   assert.equal(safe.json.error, 'This password setup link is invalid or expired.');
+});
+
+
+test('company password change rotates cookie and revokes every previous session', { skip }, async () => {
+  const userId = await addCompany();
+  const first = await companyLogin(userId), other = await companyLogin(userId);
+  const next = 'ReplacementPass!2027';
+  const result = await send('POST', '/api/auth/change-password', { cookie: first.cookie, body: { currentPassword: good, newPassword: next, confirmation: next } });
+  assert.equal(result.status, 200);
+  assert.notEqual(result.cookie, first.cookie);
+  assert.equal((await send('GET', '/api/auth/session', { cookie: result.cookie })).status, 200);
+  for (const cookie of [first.cookie, other.cookie]) assert.equal((await send('GET', '/api/auth/session', { cookie })).status, 401);
+  assert.equal((await companyLogin(userId)).status, 401);
+  assert.equal((await send('POST', '/api/auth/login', { body: { userId, password: next } })).status, 200);
+});
+
+test('a stale verified password hash cannot create a company or student session after reset', { skip }, async () => {
+  const { createAuthRepo } = await import('../repositories/mongo/auth.js');
+  const { createStudentRepo } = await import('../repositories/mongo/student.js');
+  const userId = await addCompany(), email = await addStudent();
+  const company = await db.collection('users').findOne({ user_id: userId });
+  const student = await db.collection('student_users').findOne({ email });
+  const changedHash = await security.hashPassword('ResetCredential!2027');
+  await db.collection('users').updateOne({ _id: company._id }, { $set: { password_hash: changedHash } });
+  await db.collection('student_users').updateOne({ _id: student._id }, { $set: { password_hash: changedHash } });
+  const common = { tokenHash: security.sha256('stale-login'), expiresAt: Date.now()+60000, createdAt: new Date().toISOString(), passwordHash: hash };
+  assert.equal(await createAuthRepo(mongo).createSession({ ...common, userRowId: company._id }), false);
+  assert.equal(await createStudentRepo(mongo).createSession({ ...common, userId: student._id }), false);
+  assert.equal(await db.collection('sessions').countDocuments({ user_id: company._id }), 0);
+  assert.equal(await db.collection('student_sessions').countDocuments({ student_user_id: student._id }), 0);
 });

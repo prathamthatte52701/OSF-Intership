@@ -38,16 +38,17 @@ test('mongo student repository: registration+OTP atomicity, login/session, profi
     await student.createSession({ tokenHash: 't1', userId: 's1', expiresAt: now + 60000, createdAt: stamp });
     await student.createSession({ tokenHash: 't2', userId: 's1', expiresAt: now + 60000, createdAt: stamp });
     assert.equal((await student.findSession('t1')).student_id, null); // no profile yet
-    await student.changePassword('s1', 'newhash', stamp, 't1');
+    await student.changePassword('s1', 'newhash', stamp, { expectedHash: 'x', tokenHash: 'rotated', expiresAt: now + 60000 });
     assert.equal(await student.getPasswordHash('s1'), 'newhash');
-    assert.ok(await student.findSession('t1'));
+    assert.equal(await student.findSession('t1'), undefined);
+    assert.ok(await student.findSession('rotated'));
     assert.equal(await student.findSession('t2'), undefined); // other sessions dropped
 
     const values = { profileVisible: null, fullName: 'Ada', profileImage: null, college: 'MIT', degree: null, graduationYear: 2027, about: null, resumeReference: null, githubUrl: null, linkedinUrl: null, portfolioUrl: null, location: null };
     let n = 0;
     const id = await student.saveProfile({ studentId: null, accountId: 's1', newStudentId: 'st1', newSkillId: () => `k${n++}`, values, skills: ['Rust', 'go'], timestamp: stamp });
     assert.equal(id, 'st1');
-    assert.equal((await student.findSession('t1')).student_id, 'st1');
+    assert.equal((await student.findSession('rotated')).student_id, 'st1');
     await student.saveProfile({ studentId: id, accountId: 's1', newStudentId: 'zz', newSkillId: () => `k${n++}`, values: { ...values, fullName: 'Ada L', profileVisible: 0 }, skills: ['Python'], timestamp: stamp });
     const profile = await student.buildStudentProfile('st1', { privateFields: true });
     assert.equal(profile.fullName, 'Ada L'); assert.equal(profile.profileVisible, false); assert.deepEqual(profile.skills, ['Python']); assert.equal(profile.graduationYear, 2027);

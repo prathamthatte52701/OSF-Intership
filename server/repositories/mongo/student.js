@@ -109,8 +109,15 @@ export function createStudentRepo(conn) {
       const u = await users.findOne({ email }, byEmail);
       return u ? { id: u._id, email: u.email, password_hash: u.password_hash, account_status: u.account_status, email_verified: u.email_verified } : undefined;
     },
-    async createSession({ tokenHash, userId, expiresAt, createdAt }) {
-      await sessions.insertOne({ token_hash: tokenHash, student_user_id: userId, expires_at: expiresAt, expires_at_date: new Date(expiresAt), created_at: createdAt });
+    async createSession({ tokenHash, userId, expiresAt, createdAt, passwordHash }) {
+      const document={token_hash:tokenHash,student_user_id:userId,expires_at:expiresAt,expires_at_date:new Date(expiresAt),created_at:createdAt};
+      if(!passwordHash){await sessions.insertOne(document);return true;}
+      if(!supportsTransactions)throw new InputError('Sign-in requires a MongoDB replica set.',503);
+      return atomic(async session=>{
+        const current=await users.updateOne({_id:userId,password_hash:passwordHash,account_status:'ACTIVE',email_verified:1},{$inc:{login_revision:1}},{session});
+        if(!current.matchedCount)return false;
+        await sessions.insertOne(document,{session});return true;
+      },()=>false);
     },
     async findSession(tokenHash) {
       const ss = await sessions.findOne({ token_hash: tokenHash });
@@ -124,18 +131,15 @@ export function createStudentRepo(conn) {
     async deleteAllSessions(accountId) { await sessions.deleteMany({ student_user_id: accountId }); },
 
     async getPasswordHash(accountId) { return (await users.findOne({ _id: accountId }, { projection: { password_hash: 1 } }))?.password_hash; },
-    // ATOMIC: new hash + drop other sessions. Fallback: hash first, then sessions (a crash between leaves old sessions alive
-    // for up to their 12h life but the password is already changed - fails safe for the new credential).
-    async changePassword(accountId, hash, timestamp, keepTokenHash) {
-      const set = { $set: { password_hash: hash, password_created_at: timestamp, updated_at: timestamp } };
-      const others = { student_user_id: accountId, token_hash: { $ne: keepTokenHash } };
-      await atomic(async session => {
-        await users.updateOne({ _id: accountId }, set, { session });
-        await sessions.deleteMany(others, { session });
-      }, async () => {
-        await users.updateOne({ _id: accountId }, set);
-        await sessions.deleteMany(others);
-      });
+    // Rotate the current cookie while revoking every previous token, atomically with the credential change.
+    async changePassword(accountId, hash, timestamp, replacement) {
+      if(!supportsTransactions)throw new InputError('Password changes require a MongoDB replica set.',503);
+      await atomic(async session=>{
+        const changed=await users.updateOne({_id:accountId,password_hash:replacement.expectedHash},{$set:{password_hash:hash,password_created_at:timestamp,updated_at:timestamp}},{session});
+        if(!changed.matchedCount)throw new InputError('Credentials changed. Sign in again before retrying.',409);
+        await sessions.deleteMany({student_user_id:accountId},{session});
+        await sessions.insertOne({token_hash:replacement.tokenHash,student_user_id:accountId,expires_at:replacement.expiresAt,expires_at_date:new Date(replacement.expiresAt),created_at:timestamp},{session});
+      },()=>{throw new InputError('Password changes require a replica set.',503);});
     },
 
     async findResetUser(email) {

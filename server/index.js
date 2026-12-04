@@ -2,7 +2,7 @@ import './env.js';
 import express from 'express';
 import helmet from 'helmet';
 import rateLimit from 'express-rate-limit';
-import { failedLoginLimiter, generalLimiter, loginBlockedMessage, sendTooMany } from './rateLimits.js';
+import { failedLoginLimiter, createGeneralLimiter, loginBlockedMessage, sendTooMany } from './rateLimits.js';
 import { randomBytes } from 'node:crypto';
 import { createRepositories } from './repositories/index.js';
 import { createPlatformRouter, requireStudent } from './platform.js';
@@ -49,7 +49,7 @@ if (process.env.TRUST_PROXY) {
   if (!Number.isInteger(hops) || hops < 0) throw new Error('TRUST_PROXY must be a non-negative integer (number of proxy hops).');
   app.set('trust proxy', hops);
 }
-app.use('/api/', generalLimiter);
+app.use('/api/', createGeneralLimiter(conn.db));
 app.use('/api/', protectOrigin);
 app.use('/api',createLogoUploadRouter(conn));
 const passwordSetupIpLimiter = rateLimit({
@@ -231,7 +231,7 @@ app.post('/api/auth/login', asyncRoute(async (req, res) => {
   failedLoginLimiter.reset(req, userId);
   const remember = req.body?.rememberMe ?? false; const policy = sessionPolicy('company', remember);
   const token = newSecret(32); const expiresAt = now() + policy.seconds * 1000;
-  await auth.createSession({ tokenHash: sha256(token), userRowId: user.id, expiresAt, createdAt: isoNow() });
+  if(!await auth.createSession({tokenHash:sha256(token),userRowId:user.id,expiresAt,createdAt:isoNow(),passwordHash:user.password_hash}))throw new InputError('Credentials changed. Sign in again.',401);
   res.setHeader('Set-Cookie', sessionCookie('company', token, remember));
   res.json({ authenticated: true, userId: user.user_id, expiresAt: new Date(expiresAt).toISOString() });
 }));
@@ -275,14 +275,16 @@ app.post('/api/company/profile', requireAuth, asyncRoute(async (req, res) => {
     throw new InputError('This legacy profile is read-only until its India location details are reviewed.', 409);
   }
   const data = validateCompanyProfile(req.body, existing.email);
-  const c = await conn.db.collection('companies').findOne({ _id: req.session.company_id });
-  const major = [['companyName','company_name'],['address1','address1'],['address2','address2'],['state','state'],['city','city'],['postal','postal'],['contactName','contact_name']].some(([a,b]) => (data[a] || '') !== (c[b] || ''));
   await governance.transaction(async opts => {
+    const c=await conn.db.collection('companies').findOne({_id:req.session.company_id},opts);
+    if(c.approval_status==='SUSPENDED')throw new InputError('Suspended applications require admin review.',403);
+    const major=[['companyName','company_name'],['address1','address1'],['address2','address2'],['state','state'],['city','city'],['postal','postal'],['contactName','contact_name']].some(([a,b])=>(data[a]||'')!==(c[b]||''));
     // Touch company to serialize profile changes against approval/suspension.
     await conn.db.collection('companies').updateOne({ _id: c._id }, { $set: { company_name: data.companyName, address1: data.address1, address2: data.address2, state: data.state, city: data.city, postal: data.postal, contact_name: data.contactName, phone_e164: data.phone, pan: data.pan, msme: data.msme, duplicate_name_key: data.companyName.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), ...(major && c.approval_status === 'APPROVED' ? { approval_status: 'PENDING_APPROVAL' } : {}) } }, opts);
     if (major && c.approval_status === 'APPROVED') {
+      await governance.holdCompany(c._id,isoNow(),opts);
       await conn.db.collection('approval_history').insertOne({ _id: newId(), company_id: c._id, actor_id: req.session.account_id, actor_role: 'company', previous_status: 'APPROVED', new_status: 'PENDING_APPROVAL', reason: 'Major profile identity change', created_at: isoNow() }, opts);
-      await governance.admins('PROFILE_REAPPROVAL', `${c._id}:${isoNow()}`, 'Company identity changed and requires review.', opts);
+      await governance.admins('PROFILE_REAPPROVAL', `${c._id}:${isoNow()}`, 'Company identity changed and requires review.', opts,`/admin/companies/${c._id}`);
     }
   });
   const company = await auth.getProfile(req.session.company_id, req.session.account_id);
@@ -297,7 +299,9 @@ app.post('/api/auth/change-password', requireAuth, asyncRoute(async (req, res) =
   if (newPassword === currentPassword) throw new InputError('Your new password must be different from the current password.');
   if (newPassword !== confirmation) throw new InputError('The password confirmation does not match.');
   const hash = await hashPassword(newPassword); const changedAt = isoNow();
-  await auth.setPassword(user.id, hash, changedAt, req.session.token_hash);
+  const replacement=newSecret();const expiresAt=now()+sessionLifeMs;
+  await auth.setPassword(user.id,hash,changedAt,{tokenHash:sha256(replacement),expiresAt,expectedHash:user.password_hash});
+  res.setHeader('Set-Cookie',sessionCookie('company',replacement));
   const company = await auth.getCompanyContact(req.session.company_id);
   let notification = 'sent';
   try { await sendPasswordChangedEmail({ to: company.email, contactName: company.contact_name, changedAt }); } catch { notification = 'failed'; }

@@ -24,7 +24,7 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
     if (!user || typeof req.body?.password !== 'string' || !await verifyPassword(user.password_hash, req.body.password).catch(() => false)) { failedLoginLimiter.fail(req, `admin:${email}`); throw new InputError('Email or password is incorrect.', 401); }
     failedLoginLimiter.reset(req, `admin:${email}`);
     const token = newSecret(); const expires = Date.now() + sessionPolicy('admin').seconds * 1000;
-    await collection('admin_sessions').insertOne({ _id: newId(), admin_id: user._id, token_hash: sha256(token), expires_at: expires, expires_at_date: new Date(expires), created_at: new Date().toISOString(), user_agent: (req.get('user-agent') || '').slice(0, 300) });
+    await g.transaction(async opts=>{const current=await collection('admin_users').updateOne({_id:user._id,password_hash:user.password_hash,account_status:'ACTIVE'},{$inc:{login_revision:1}},opts);if(!current.matchedCount)throw new InputError('Credentials changed. Sign in again.',401);await collection('admin_sessions').insertOne({ _id: newId(), admin_id: user._id, token_hash: sha256(token), expires_at: expires, expires_at_date: new Date(expires), created_at: new Date().toISOString(), user_agent: (req.get('user-agent') || '').slice(0, 300) },opts);});
     res.setHeader('Set-Cookie', sessionCookie('admin', token)); res.json({ authenticated: true, expiresAt: new Date(expires).toISOString() });
   }));
   r.get('/admin/auth/session', adminAuth, (req, res) => res.json({ authenticated: true, email: req.admin.email }));
@@ -37,7 +37,7 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
     const u = await collection('admin_users').findOne({ _id: req.admin.id });
     if (!await verifyPassword(u.password_hash, req.body?.currentPassword || '').catch(() => false)) throw new InputError('Current password is incorrect.', 400);
     if (!validatePassword(req.body?.newPassword) || req.body.newPassword === req.body.currentPassword) throw new InputError('Use a different strong password.');
-    await g.transaction(async opts => { await collection('admin_users').updateOne({ _id: u._id }, { $set: { password_hash: await hashPassword(req.body.newPassword) } }, opts); await collection('admin_sessions').deleteMany({ admin_id: u._id }, opts); });
+    await g.transaction(async opts => { const changed=await collection('admin_users').updateOne({ _id: u._id,password_hash:u.password_hash }, { $set: { password_hash: await hashPassword(req.body.newPassword) } }, opts);if(!changed.matchedCount)throw new InputError('Credentials changed. Sign in again.',409);await collection('admin_sessions').deleteMany({ admin_id: u._id }, opts); });
     res.setHeader('Set-Cookie', sessionCookie('admin', '', false, true)); res.json({ changed: true });
   }));
   r.get('/company/approval', requireCompanyAuth, route(async (req, res) => {
@@ -56,7 +56,7 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
       const values={...location,...metadata};const major=['companyName','address1','address2','country','countryCode','state','city','postal','contactName','designation'].some(key=>(values[key]||'')!==(c[map[key]]||''));
       const patch=Object.fromEntries(Object.entries(map).map(([key,col])=>[col,values[key]??null]));patch.duplicate_name_key=values.companyName.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
       if(major&&c.approval_status==='APPROVED'){
-        patch.approval_status='PENDING_APPROVAL';await collection('approval_history').insertOne({_id:newId(),company_id:c._id,actor_id:req.session.account_id,actor_role:'company',previous_status:'APPROVED',new_status:'PENDING_APPROVAL',reason:'Major identity change',created_at:new Date().toISOString()},opts);await g.admins('IDENTITY_REAPPROVAL',c._id,'Company identity changed; review required.',opts);
+        patch.approval_status='PENDING_APPROVAL';await g.holdCompany(c._id,new Date().toISOString(),opts);await collection('approval_history').insertOne({_id:newId(),company_id:c._id,actor_id:req.session.account_id,actor_role:'company',previous_status:'APPROVED',new_status:'PENDING_APPROVAL',reason:'Major identity change',created_at:new Date().toISOString()},opts);await g.admins('IDENTITY_REAPPROVAL',`${c._id}:${new Date().toISOString()}`,'Company identity changed; review required.',opts,`/admin/companies/${c._id}`);
       }
       await collection('companies').updateOne({_id:c._id},{$set:patch},opts);await g.audit({role:'company',id:req.session.account_id},'company.registration.update',c._id,{major},opts);return {updated:true,requiresReapproval:major&&c.approval_status==='APPROVED'};
     });res.json(result);
@@ -69,8 +69,9 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
   r.get('/admin/companies/:id', adminAuth, route(async (req, res) => {
     const company = await collection('companies').findOne({ _id: req.params.id }); if (!company) throw new InputError('Company not found.', 404);
     const possibleDuplicates = await collection('companies').find({ duplicate_name_key: company.duplicate_name_key ?? '', _id: { $ne: company._id } }, { projection: { _id: 1, company_name: 1 } }).limit(20).toArray();
-    const history = await collection('approval_history').find({ company_id: company._id }).sort({ created_at: -1 }).toArray(); res.json({ company, possibleDuplicates, history });
+    const history = await collection('approval_history').find({ company_id: company._id }).sort({ created_at: -1 }).toArray();const logo=await collection('company_logos').findOne({_id:company._id},{projection:{_id:1}}); res.json({ company, possibleDuplicates, history,logoUrl:logo?`/api/admin/companies/${company._id}/logo`:null });
   }));
+  r.get('/admin/companies/:id/logo',adminAuth,route(async(req,res)=>{const logo=await collection('company_logos').findOne({_id:req.params.id});if(!logo)throw new InputError('Logo not found.',404);res.set('Cache-Control','private, no-store').type(logo.mime).send(Buffer.from(logo.bytes.buffer));}));
   r.post('/admin/companies/:id/approval', adminAuth, route(async (req, res) => {
     const to = req.body?.status; if (!['UNDER_REVIEW', 'MORE_INFORMATION_REQUIRED', 'APPROVED', 'REJECTED', 'SUSPENDED'].includes(to)) throw new InputError('Invalid approval status.');
     res.json(await g.changeApproval(req.params.id, to, { role: 'admin', id: req.admin.id }, req.body?.reason ? field(req.body.reason, 'Reason', 2, 2000) : ''));

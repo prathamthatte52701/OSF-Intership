@@ -57,7 +57,7 @@ test.after(async () => {
   await mongo.drop();
 });
 
-test('change-password verifies current password and keeps only the current session', { skip }, async () => {
+test('change-password verifies current password, rotates current cookie and revokes all old tokens', { skip }, async () => {
   const email = 'change@example.com';
   await makeStudent(email);
   const current = await login(email); const other = await login(email);
@@ -69,7 +69,9 @@ test('change-password verifies current password and keeps only the current sessi
   const ok = await api('/student/auth/change-password', { cookie: current, body: { currentPassword: PASSWORD, newPassword: NEW_PASSWORD } });
   assert.equal(ok.status, 200);
   assert.equal(await sessionCount(email), 1);
-  assert.equal((await api('/student/auth/session', { method: 'GET', cookie: current })).status, 200);
+  const replacement=ok.headers.get('set-cookie').split(';')[0];assert.notEqual(replacement,current);
+  assert.equal((await api('/student/auth/session', { method: 'GET', cookie: replacement })).status, 200);
+  assert.equal((await api('/student/auth/session', { method: 'GET', cookie: current })).status, 401);
   assert.equal((await api('/student/auth/session', { method: 'GET', cookie: other })).status, 401);
   assert.equal((await api('/student/auth/login', { body: { email, password: PASSWORD } })).status, 401);
   await login(email, NEW_PASSWORD);
