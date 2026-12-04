@@ -23,7 +23,8 @@ export function createChallengesRepo({ db }) {
   async function withCompanyNames(docs) {
     const ids = [...new Set(docs.map(d => d.company_id))];
     const names = new Map((await companies.find({ _id: { $in: ids } }, { projection: { company_name: 1 } }).toArray()).map(c => [c._id, c.company_name]));
-    return docs.filter(d => names.has(d.company_id)).map(d => toRow(d, { company_name: names.get(d.company_id) })); // inner-join semantics
+    const approved = new Set((await companies.find({ _id: { $in: ids }, approval_status:'APPROVED' }, { projection:{_id:1} }).toArray()).map(c=>c._id));
+    return docs.filter(d => names.has(d.company_id) && approved.has(d.company_id)).map(d => toRow(d, { company_name: names.get(d.company_id) }));
   }
 
   return {

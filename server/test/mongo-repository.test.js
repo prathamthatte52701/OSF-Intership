@@ -49,8 +49,8 @@ test('mongo challenges repository: draft lifecycle, edit lock, open-window publi
   try {
     const { challenges } = await createMongoRepositories(conn);
     await conn.db.collection('companies').insertMany([
-      { _id: 'co1', company_name: 'Acme', email: 'co1@example.test' },
-      { _id: 'co2', company_name: 'Other', email: 'co2@example.test' },
+      { _id: 'co1', company_name: 'Acme', approval_status: 'APPROVED', email: 'co1@example.test' },
+      { _id: 'co2', company_name: 'Other', approval_status: 'APPROVED', email: 'co2@example.test' },
     ]);
     const day = 86400000, now = Date.now(), iso = ms => new Date(ms).toISOString();
     const mk = (title, skills = ['Node']) => ({ roleTitle: title, taskDescription: 'd', requiredSkills: skills, reference: null, language: null, extraInformation: null, isPaid: 0,

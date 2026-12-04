@@ -33,7 +33,7 @@ const send = async (method, path, { body, ip = freshIp(), cookie, raw } = {}) =>
 const good = 'StrongPass!2026';
 const hash = await security.hashPassword(good);
 let seq = 0;
-const addCompanyRow = (n, extra = {}) => db.collection('companies').insertOne({ _id: `co${n}`, company_name: 'Co', address1: 'x', country: 'India', country_code: 'IN', city: 'Pune', contact_name: 'A B', email: `co${n}@example.test`, status: 'VERIFIED', created_at: 'now', ...extra });
+const addCompanyRow = (n, extra = {}) => db.collection('companies').insertOne({ _id: `co${n}`, company_name: 'Co', address1: 'x', country: 'India', country_code: 'IN', city: 'Pune', contact_name: 'A B', email: `co${n}@example.test`, status: 'VERIFIED', approval_status: 'APPROVED', created_at: 'now', ...extra });
 async function addCompany(passwordHash = hash) {
   const n = ++seq; const userId = `OSF-90000${n}`;
   await addCompanyRow(n);

@@ -5,14 +5,23 @@ import rateLimit from 'express-rate-limit';
 import { failedLoginLimiter, generalLimiter, loginBlockedMessage, sendTooMany } from './rateLimits.js';
 import { randomBytes } from 'node:crypto';
 import { createRepositories } from './repositories/index.js';
-import { createPlatformRouter } from './platform.js';
+import { createPlatformRouter, requireStudent } from './platform.js';
+import { createGovernanceRouter } from './governance.js';
+import { createWorkflowRepo } from './repositories/mongo/workflow.js';
+import { createWorkflowRouter } from './workflow.js';
+import { createConsentRouter } from './consent.js';
+import { createNotificationRouter, sweepReminders } from './notifications.js';
+import { createAnalyticsRouter } from './analytics.js';
+import { createCompanyRecoveryRouter } from './companyRecovery.js';
+import { validLogo, createLogoUploadRouter } from './logos.js';
+import { protectOrigin, sessionCookie, sessionPolicy } from './sessions.js';
 import { sendOtpEmail, sendPasswordChangedEmail, sendSetupEmail } from './mail.js';
 import { hashOtp, hashPassword, newId, newOtp, newSecret, newUserId, otpMatches, sha256, validatePassword, verifyPassword, cookieValue } from './security.js';
 import { InputError, validateCompanyProfile, validateRegistration } from './validation.js';
 import { registrationV2, INDUSTRIES, COMPANY_SIZES, POLICIES } from './registration.js';
 
 // MongoDB is the only database (MONGODB_URI). See server/README.md and repositories/index.js.
-const { conn, auth, challenges, student, applications, assessments } = await createRepositories();
+const { conn, auth, challenges, student, applications, assessments, governance } = await createRepositories();
 const app = express();
 const port = Number(process.env.PORT || 4000);
 const otpLifeMs = 5 * 60 * 1000;
@@ -41,6 +50,8 @@ if (process.env.TRUST_PROXY) {
   app.set('trust proxy', hops);
 }
 app.use('/api/', generalLimiter);
+app.use('/api/', protectOrigin);
+app.use('/api',createLogoUploadRouter(conn));
 const passwordSetupIpLimiter = rateLimit({
   windowMs: resendWindowMs, limit: maxResends, standardHeaders: 'draft-8', legacyHeaders: false,
   handler: (_req, res) => res.status(429).json({ error: 'If the account is eligible, a setup link will be sent. Please wait before trying again.' }),
@@ -76,6 +87,15 @@ async function requireAuth(req, res, next) {
   req.session = session;
   next();
 }
+const requireApproved = asyncRoute(async (req, res, next) => {
+  await requireAuth(req, res, () => {
+    Promise.resolve().then(async()=>{
+      const c = await conn.db.collection('companies').findOne({ _id: req.session.company_id });
+      if (c?.approval_status !== 'APPROVED') throw new InputError('Company approval is required for operational access.', 403);
+      next();
+    }).catch(next);
+  });
+});
 
 function setupUrl(token) { return `${config.appOrigin}/set-password?token=${encodeURIComponent(token)}`; }
 
@@ -153,6 +173,7 @@ app.post('/api/registrations/:id/verify-email', asyncRoute(async (req, res) => {
   const userId = newUserId(); const setupToken = newSecret(32); const verifiedAt = isoNow();
   const done = await auth.completeVerification({ companyId: challenge.id, verifiedAt, userRowId: newId(), userId, setupTokenHash: sha256(setupToken), verifiedTime: now(), setupLifeMs });
   if (!done) throw new InputError('Registration is unavailable or already verified.', 409);
+  await governance.admins('COMPANY_VERIFIED', challenge.id, 'A verified company application needs review.');
   let emailDelivery = 'sent';
   try { await sendSetupEmail({ to: challenge.email, contactName: challenge.contact_name, companyName: challenge.company_name, userId, setupUrl: setupUrl(setupToken) }); }
   catch { emailDelivery = 'failed'; }
@@ -208,9 +229,10 @@ app.post('/api/auth/login', asyncRoute(async (req, res) => {
   }));
   if (!valid) { failedLoginLimiter.fail(req, userId); throw new InputError('The User ID or password is incorrect.', 401); }
   failedLoginLimiter.reset(req, userId);
-  const token = newSecret(32); const expiresAt = now() + sessionLifeMs;
+  const remember = req.body?.rememberMe ?? false; const policy = sessionPolicy('company', remember);
+  const token = newSecret(32); const expiresAt = now() + policy.seconds * 1000;
   await auth.createSession({ tokenHash: sha256(token), userRowId: user.id, expiresAt, createdAt: isoNow() });
-  res.setHeader('Set-Cookie', `${cookieName}=${encodeURIComponent(token)}; ${cookieOptions}`);
+  res.setHeader('Set-Cookie', sessionCookie('company', token, remember));
   res.json({ authenticated: true, userId: user.user_id, expiresAt: new Date(expiresAt).toISOString() });
 }));
 
@@ -222,6 +244,10 @@ app.post('/api/auth/logout', asyncRoute(async (req, res) => {
   res.setHeader('Set-Cookie', `${cookieName}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
   res.json({ loggedOut: true });
 }));
+app.post('/api/auth/logout-all', requireAuth, asyncRoute(async (req, res) => {
+  await conn.db.collection('sessions').deleteMany({ user_id: req.session.account_id });
+  res.setHeader('Set-Cookie', sessionCookie('company', '', false, true)); res.json({ loggedOut: true });
+}));
 
 app.get('/api/company/profile', requireAuth, asyncRoute(async (req, res) => {
   const company = await auth.getProfile(req.session.company_id, req.session.account_id);
@@ -231,10 +257,7 @@ app.get('/api/company/profile', requireAuth, asyncRoute(async (req, res) => {
 
 app.put('/api/company/logo', requireAuth, express.raw({ type: ['image/png', 'image/jpeg', 'image/webp'], limit: '2mb' }), asyncRoute(async (req, res) => {
   const b = req.body; const mime = req.get('content-type')?.split(';')[0];
-  const match = Buffer.isBuffer(b) && b.length > 0 && (
-    mime === 'image/png' && b.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ||
-    mime === 'image/jpeg' && b[0] === 255 && b[1] === 216 && b[2] === 255 ||
-    mime === 'image/webp' && b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP');
+  const match = validLogo(b,mime);
   if (!match) throw new InputError('Upload a PNG, JPEG or WebP logo of at most 2 MB.');
   await conn.db.collection('company_logos').updateOne({ _id: req.session.company_id }, { $set: { bytes: b, mime, updated_at: isoNow() } }, { upsert: true });
   res.json({ logoUrl: '/api/company/logo' });
@@ -252,7 +275,16 @@ app.post('/api/company/profile', requireAuth, asyncRoute(async (req, res) => {
     throw new InputError('This legacy profile is read-only until its India location details are reviewed.', 409);
   }
   const data = validateCompanyProfile(req.body, existing.email);
-  await auth.updateProfile(req.session.company_id, data);
+  const c = await conn.db.collection('companies').findOne({ _id: req.session.company_id });
+  const major = [['companyName','company_name'],['address1','address1'],['address2','address2'],['state','state'],['city','city'],['postal','postal'],['contactName','contact_name']].some(([a,b]) => (data[a] || '') !== (c[b] || ''));
+  await governance.transaction(async opts => {
+    // Touch company to serialize profile changes against approval/suspension.
+    await conn.db.collection('companies').updateOne({ _id: c._id }, { $set: { company_name: data.companyName, address1: data.address1, address2: data.address2, state: data.state, city: data.city, postal: data.postal, contact_name: data.contactName, phone_e164: data.phone, pan: data.pan, msme: data.msme, duplicate_name_key: data.companyName.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''), ...(major && c.approval_status === 'APPROVED' ? { approval_status: 'PENDING_APPROVAL' } : {}) } }, opts);
+    if (major && c.approval_status === 'APPROVED') {
+      await conn.db.collection('approval_history').insertOne({ _id: newId(), company_id: c._id, actor_id: req.session.account_id, actor_role: 'company', previous_status: 'APPROVED', new_status: 'PENDING_APPROVAL', reason: 'Major profile identity change', created_at: isoNow() }, opts);
+      await governance.admins('PROFILE_REAPPROVAL', `${c._id}:${isoNow()}`, 'Company identity changed and requires review.', opts);
+    }
+  });
   const company = await auth.getProfile(req.session.company_id, req.session.account_id);
   res.json({ company, message: 'Company profile updated.' });
 }));
@@ -265,16 +297,44 @@ app.post('/api/auth/change-password', requireAuth, asyncRoute(async (req, res) =
   if (newPassword === currentPassword) throw new InputError('Your new password must be different from the current password.');
   if (newPassword !== confirmation) throw new InputError('The password confirmation does not match.');
   const hash = await hashPassword(newPassword); const changedAt = isoNow();
-  await auth.setPassword(user.id, hash, changedAt);
+  await auth.setPassword(user.id, hash, changedAt, req.session.token_hash);
   const company = await auth.getCompanyContact(req.session.company_id);
   let notification = 'sent';
   try { await sendPasswordChangedEmail({ to: company.email, contactName: company.contact_name, changedAt }); } catch { notification = 'failed'; }
   res.json({ changed: true, notification });
 }));
 
-app.use('/api', createPlatformRouter({ student, challenges, applications, assessments, requireCompanyAuth: requireAuth }));
+const governanceRoutes = createGovernanceRouter({ conn, governance, requireCompanyAuth: requireAuth, requireStudentAuth: requireStudent(student) });
+app.use('/api', governanceRoutes.router);
+app.use('/api', createCompanyRecoveryRouter({conn,governance}));
+const workflow = createWorkflowRepo(conn, governance);
+const v2Context = { conn, governance, workflow, companyAuth: requireApproved, studentAuth: requireStudent(student), adminAuth: governanceRoutes.adminAuth };
+app.use('/api', createConsentRouter(v2Context));
+app.use('/api', createNotificationRouter({ ...v2Context, companyAuth: requireAuth }));
+app.use('/api', createAnalyticsRouter(v2Context));
+app.use('/api', createWorkflowRouter({ workflow, companyAuth: requireApproved, studentAuth: requireStudent(student) }));
+// Existing upload/draft/submission handlers retain their validation and use V2 activity guards.
+app.use('/api/student/applications/:id', requireStudent(student), asyncRoute(async (req, res, next) => {
+  if (['GET','HEAD'].includes(req.method)) return next();
+  const a = await applications.getForStudent(req.params.id, req.student.student_id);
+  if (!a) throw new InputError('Application not found.',404);
+  const c = await conn.db.collection('challenges').findOne({ _id:a.challenge_id });
+  const owner = c && await conn.db.collection('companies').findOne({ _id:c.company_id });
+  if (!c || c.status==='SUSPENDED' || owner?.approval_status!=='APPROVED') throw new InputError('Company activity is on hold; your work is preserved.',409);
+  if (req.path.endsWith('/file') && req.method==='PUT') {
+    const extension = String(req.get('x-file-name') || '').split('.').pop().toUpperCase().replace('JPEG','JPG');
+    if (!c.allowed_submission_formats?.includes(extension)) throw new InputError('This file format is not allowed for this challenge.');
+  }
+  if (req.body && (req.body.githubUrl || req.body.deployedUrl) && !c.allowed_submission_formats?.includes('LINK')) throw new InputError('Links are not allowed for this challenge.');
+  next();
+}));
+app.use('/api', createPlatformRouter({ student, challenges, applications, assessments, requireCompanyAuth: requireApproved }));
 
 if (process.env.NODE_ENV !== 'test') {
+  let reminding = false;
+  const remind = async () => { if (reminding) return; reminding = true; try { await sweepReminders(conn, governance); } catch { console.warn('Deadline reminder sweep failed; next sweep retries.'); } finally { reminding = false; } };
+  remind();
+  const reminderSweep = setInterval(remind, 60_000); reminderSweep.unref();
   const assessmentExpirySweep = setInterval(() => {
     assessments.expireAttempts().catch(() => { /* The next sweep retries without changing attempt data. */ });
   }, 15_000);

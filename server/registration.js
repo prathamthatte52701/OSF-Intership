@@ -17,6 +17,7 @@ export function webUrl(value, label, linkedin = false) {
   } catch { throw new InputError(`${label} must be a valid ${linkedin ? 'LinkedIn company' : 'HTTP/HTTPS'} URL.`); }
 }
 export function registrationV2(input, timestamp = new Date().toISOString()) {
+  if (input.country !== 'India' || input.countryCode !== 'IN') throw new InputError('Select the company headquarters country. India is currently supported.');
   if (!INDUSTRIES.includes(input.industry)) throw new InputError('Select a valid industry.');
   if (!COMPANY_SIZES.includes(input.companySize)) throw new InputError('Select a valid company size.');
   if (!input.phone || typeof input.phone !== 'string') throw new InputError('Company contact number is required.');
@@ -28,6 +29,7 @@ export function registrationV2(input, timestamp = new Date().toISOString()) {
     companySize: input.companySize, description: field(input.description, 'Company description', 20, 2000),
     website: webUrl(input.website, 'Company website'), linkedin: webUrl(input.linkedin, 'LinkedIn profile', true),
     designation: field(input.designation, 'Representative designation', 2, 100),
+    logoReference: input.logoReference == null ? null : field(input.logoReference,'Logo reference',40,100),
     policyAcceptance: { termsVersion: POLICIES.terms, privacyVersion: POLICIES.privacy, acceptedAt: timestamp },
   };
 }

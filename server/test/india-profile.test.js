@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { validateRegistration, validateCompanyProfile } from '../validation.js';
 import { skip, useThrowawayDb } from '../testSupport/mongo.js';
+import { registrationFields } from '../testSupport/v2-fixtures.js';
 
 process.env.NODE_ENV = 'test';
 process.env.OTP_HMAC_SECRET = 'test-only-otp-pepper-32-characters-long';
@@ -20,6 +21,7 @@ const baseRegistration = {
   postal: '000123', contactName: 'Aanya Sharma', email: 'india@company.example', phone: '',
 };
 const post = async (path, body, cookie = '') => {
+  if(path==='/api/registrations')body={...registrationFields,...body,phone:body.phone||registrationFields.phone};
   const response = await fetch(`${origin}${path}`, {
     method: 'POST', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) },
     body: JSON.stringify(body),
@@ -81,7 +83,7 @@ test('registration API enforces India and email uniqueness; profile API is authe
   const created = await post('/api/registrations', { ...baseRegistration, country: 'India', countryCode: 'IN', pan: '' });
   assert.equal(created.status, 201);
   const stored = await db.collection('companies').findOne({ _id: created.body.registrationId }, { projection: { _id: 0, pan: 1, country: 1, country_code: 1, postal: 1, phone_e164: 1 } });
-  assert.deepEqual(stored, { pan: null, country: 'India', country_code: 'IN', postal: '000123', phone_e164: null });
+  assert.deepEqual(stored, { pan: null, country: 'India', country_code: 'IN', postal: '000123', phone_e164: '+919876543210' });
   assert.equal((await post('/api/registrations', { ...baseRegistration, email: 'INDIA@COMPANY.EXAMPLE' })).status, 409);
 
   const companyId = created.body.registrationId;
@@ -116,7 +118,7 @@ test('registration API enforces India and email uniqueness; profile API is authe
   assert.throws(() => validateCompanyProfile({ ...payload, country: 'Singapore' }, 'india@company.example'), /Only companies based in India/);
   assert.equal((await post('/api/company/profile', payload)).status, 401);
 
-  await db.collection('companies').insertOne({ _id: 'legacy-company', company_name: 'Legacy Example', address1: '1 Old Road', country: 'Canada', country_code: 'CA', city: 'Toronto', contact_name: 'Legacy User', email: 'legacy@company.example', status: 'VERIFIED', created_at: new Date().toISOString() });
+  await db.collection('companies').insertOne({ _id: 'legacy-company', company_name: 'Legacy Example', address1: '1 Old Road', country: 'Canada', country_code: 'CA', city: 'Toronto', contact_name: 'Legacy User', email: 'legacy@company.example', status: 'VERIFIED', approval_status: 'APPROVED', created_at: new Date().toISOString() });
   await addUser('legacy-user', 'legacy-company', 'legacy-profile-user');
   const legacyToken = 'test-session-token-for-legacy-profile';
   await addSession(sha256(legacyToken), 'legacy-user');

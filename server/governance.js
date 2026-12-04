@@ -1,0 +1,107 @@
+import express from 'express';
+import { cookieValue, newId, newSecret, sha256, hashPassword, verifyPassword, validatePassword } from './security.js';
+import { sessionCookie, sessionPolicy } from './sessions.js';
+import { InputError, validateCompanyProfile } from './validation.js';
+import { field, registrationV2, POLICIES } from './registration.js';
+import { failedLoginLimiter, sendTooMany } from './rateLimits.js';
+
+const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth, requireStudentAuth }) {
+  const r = express.Router(); const { db } = conn;
+  const collection = n => db.collection(n);
+  const adminAuth = route(async (req, res, next) => {
+    const token = cookieValue(req, 'osf_admin_session');
+    const session = token && await collection('admin_sessions').findOne({ token_hash: sha256(token), expires_at: { $gt: Date.now() } });
+    const user = session && await collection('admin_users').findOne({ _id: session.admin_id, account_status: 'ACTIVE' });
+    if (!user) throw new InputError('Admin sign-in required.', 401);
+    req.admin = { id: user._id, email: user.email, sessionId: session._id }; next();
+  });
+  r.post('/admin/auth/login', route(async (req, res) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    sessionPolicy('admin', req.body?.rememberMe ?? false);
+    const wait = failedLoginLimiter.blockedFor(req, `admin:${email}`); if (wait) return sendTooMany(res, wait);
+    const user = await collection('admin_users').findOne({ email, account_status: 'ACTIVE' });
+    if (!user || typeof req.body?.password !== 'string' || !await verifyPassword(user.password_hash, req.body.password).catch(() => false)) { failedLoginLimiter.fail(req, `admin:${email}`); throw new InputError('Email or password is incorrect.', 401); }
+    failedLoginLimiter.reset(req, `admin:${email}`);
+    const token = newSecret(); const expires = Date.now() + sessionPolicy('admin').seconds * 1000;
+    await collection('admin_sessions').insertOne({ _id: newId(), admin_id: user._id, token_hash: sha256(token), expires_at: expires, expires_at_date: new Date(expires), created_at: new Date().toISOString(), user_agent: (req.get('user-agent') || '').slice(0, 300) });
+    res.setHeader('Set-Cookie', sessionCookie('admin', token)); res.json({ authenticated: true, expiresAt: new Date(expires).toISOString() });
+  }));
+  r.get('/admin/auth/session', adminAuth, (req, res) => res.json({ authenticated: true, email: req.admin.email }));
+  r.post('/admin/auth/logout', route(async (req, res) => { const token = cookieValue(req, 'osf_admin_session'); if (token) await collection('admin_sessions').deleteOne({ token_hash: sha256(token) }); res.setHeader('Set-Cookie', sessionCookie('admin', '', false, true)); res.json({ loggedOut: true }); }));
+  r.post('/admin/auth/logout-all', adminAuth, route(async (req, res) => { await collection('admin_sessions').deleteMany({ admin_id: req.admin.id }); res.setHeader('Set-Cookie', sessionCookie('admin', '', false, true)); res.json({ loggedOut: true }); }));
+  r.get('/admin/auth/sessions', adminAuth, route(async (req, res) => { const sessions = await collection('admin_sessions').find({ admin_id: req.admin.id, expires_at: { $gt: Date.now() } }, { projection: { token_hash: 0 } }).toArray(); res.json({ sessions: sessions.map(s => ({ id: s._id, current: s._id === req.admin.sessionId, userAgent: s.user_agent, createdAt: s.created_at, expiresAt: new Date(s.expires_at).toISOString() })) }); }));
+  r.delete('/admin/auth/sessions/:id', adminAuth, route(async (req, res) => { const hit = await collection('admin_sessions').deleteOne({ _id: req.params.id, admin_id: req.admin.id }); if (!hit.deletedCount) throw new InputError('Session not found.', 404); res.json({ revoked: true }); }));
+  r.get('/admin/settings', adminAuth, (req, res) => res.json({ email: req.admin.email }));
+  r.post('/admin/auth/change-password', adminAuth, route(async (req, res) => {
+    const u = await collection('admin_users').findOne({ _id: req.admin.id });
+    if (!await verifyPassword(u.password_hash, req.body?.currentPassword || '').catch(() => false)) throw new InputError('Current password is incorrect.', 400);
+    if (!validatePassword(req.body?.newPassword) || req.body.newPassword === req.body.currentPassword) throw new InputError('Use a different strong password.');
+    await g.transaction(async opts => { await collection('admin_users').updateOne({ _id: u._id }, { $set: { password_hash: await hashPassword(req.body.newPassword) } }, opts); await collection('admin_sessions').deleteMany({ admin_id: u._id }, opts); });
+    res.setHeader('Set-Cookie', sessionCookie('admin', '', false, true)); res.json({ changed: true });
+  }));
+  r.get('/company/approval', requireCompanyAuth, route(async (req, res) => {
+    const c = await collection('companies').findOne({ _id: req.session.company_id });
+    const history = await collection('approval_history').find({ company_id: c._id }).sort({ created_at: -1 }).limit(100).toArray();
+    res.json({ approvalStatus: c.approval_status || 'PENDING_APPROVAL', reason: c.approval_reason || '', history });
+  }));
+  r.post('/company/approval/resubmit', requireCompanyAuth, route(async (req, res) => { const reason = field(req.body?.reason, 'Resubmission explanation', 2, 2000); res.json(await g.changeApproval(req.session.company_id, 'PENDING_APPROVAL', { role: 'company', id: req.session.account_id }, reason, { reapply: req.body?.reapply === true })); }));
+  r.put('/company/registration', requireCompanyAuth, route(async(req,res)=>{
+    const result=await g.transaction(async opts=>{
+      const c=await collection('companies').findOne({_id:req.session.company_id},opts);if(!c)throw new InputError('Company not found.',404);
+      if(c.approval_status==='SUSPENDED')throw new InputError('Suspended applications require admin review.',403);
+      const map={companyName:'company_name',industry:'industry',industryOther:'industry_other',companySize:'company_size',description:'description',website:'website',linkedin:'linkedin',designation:'designation',address1:'address1',address2:'address2',country:'country',countryCode:'country_code',state:'state',city:'city',postal:'postal',contactName:'contact_name',phone:'phone_e164',pan:'pan',msme:'msme'};
+      const body=Object.fromEntries(Object.entries(map).map(([key,col])=>[key,Object.hasOwn(req.body||{},key)?req.body[key]:c[col]]));
+      const location=validateCompanyProfile(body,c.email);const metadata=registrationV2({...body,termsAccepted:true,privacyAccepted:true,termsVersion:POLICIES.terms,privacyVersion:POLICIES.privacy});
+      const values={...location,...metadata};const major=['companyName','address1','address2','country','countryCode','state','city','postal','contactName','designation'].some(key=>(values[key]||'')!==(c[map[key]]||''));
+      const patch=Object.fromEntries(Object.entries(map).map(([key,col])=>[col,values[key]??null]));patch.duplicate_name_key=values.companyName.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+      if(major&&c.approval_status==='APPROVED'){
+        patch.approval_status='PENDING_APPROVAL';await collection('approval_history').insertOne({_id:newId(),company_id:c._id,actor_id:req.session.account_id,actor_role:'company',previous_status:'APPROVED',new_status:'PENDING_APPROVAL',reason:'Major identity change',created_at:new Date().toISOString()},opts);await g.admins('IDENTITY_REAPPROVAL',c._id,'Company identity changed; review required.',opts);
+      }
+      await collection('companies').updateOne({_id:c._id},{$set:patch},opts);await g.audit({role:'company',id:req.session.account_id},'company.registration.update',c._id,{major},opts);return {updated:true,requiresReapproval:major&&c.approval_status==='APPROVED'};
+    });res.json(result);
+  }));
+  r.get('/admin/companies', adminAuth, route(async (req, res) => {
+    const filter = {}; if (req.query.status) filter.approval_status = String(req.query.status);
+    if (req.query.search) filter.$or = ['company_name', 'email'].map(k => ({ [k]: { $regex: String(req.query.search).slice(0,100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } }));
+    const companies = await collection('companies').find(filter, { projection: { policy_acceptance: 0 } }).sort({ created_at: -1 }).limit(100).toArray(); res.json({ companies });
+  }));
+  r.get('/admin/companies/:id', adminAuth, route(async (req, res) => {
+    const company = await collection('companies').findOne({ _id: req.params.id }); if (!company) throw new InputError('Company not found.', 404);
+    const possibleDuplicates = await collection('companies').find({ duplicate_name_key: company.duplicate_name_key ?? '', _id: { $ne: company._id } }, { projection: { _id: 1, company_name: 1 } }).limit(20).toArray();
+    const history = await collection('approval_history').find({ company_id: company._id }).sort({ created_at: -1 }).toArray(); res.json({ company, possibleDuplicates, history });
+  }));
+  r.post('/admin/companies/:id/approval', adminAuth, route(async (req, res) => {
+    const to = req.body?.status; if (!['UNDER_REVIEW', 'MORE_INFORMATION_REQUIRED', 'APPROVED', 'REJECTED', 'SUSPENDED'].includes(to)) throw new InputError('Invalid approval status.');
+    res.json(await g.changeApproval(req.params.id, to, { role: 'admin', id: req.admin.id }, req.body?.reason ? field(req.body.reason, 'Reason', 2, 2000) : ''));
+  }));
+  r.post('/admin/companies/:id/challenges/:challengeId/resume', adminAuth, route(async (req,res)=>{
+    const reason=field(req.body?.reason,'Resume reason',2,2000);
+    const c=await g.transaction(async opts=>{
+      const company=await collection('companies').findOneAndUpdate({_id:req.params.id,approval_status:'APPROVED'},{$inc:{operation_revision:1}},{...opts,returnDocument:'after'});if(!company)throw new InputError('Reinstate the company first.',409);
+      const ch=await collection('challenges').findOne({_id:req.params.challengeId,company_id:company._id,status:'SUSPENDED'},opts);if(!ch||!['PUBLISHED','PAUSED'].includes(ch.suspended_from))throw new InputError('Only company-suspended active challenges can resume.',409);
+      const duration=Date.now()-Date.parse(ch.suspended_at);const shifted=d=>new Date(Date.parse(d)+duration).toISOString();
+      await collection('challenges').updateOne({_id:ch._id},{$set:{status:ch.suspended_from,overall_deadline:shifted(ch.overall_deadline),application_closes_at:shifted(ch.application_closes_at),updated_at:new Date().toISOString()},$unset:{suspended_at:'',suspended_from:''}},opts);
+      for(const a of await collection('applications').find({challenge_id:ch._id,status:{$in:['IN_PROGRESS','SUBMITTED']}},opts).toArray()){
+        // Only time that overlaps an active task is restored; pre-suspension expired tasks stay expired.
+        if(a.individual_deadline&&Date.parse(a.individual_deadline)>Date.parse(ch.suspended_at))await collection('applications').updateOne({_id:a._id},{$set:{individual_deadline:shifted(a.individual_deadline)}},opts);
+        await g.notify('student',a.student_id,'CHALLENGE_RESUMED',`${ch._id}:${ch.suspended_at}`,'Challenge resumed. Active task deadlines were extended by the suspension duration.',`/student/applications/${a._id}`,opts);
+      }
+      await g.audit({role:'admin',id:req.admin.id},'challenge.resume',ch._id,{reason},opts);return {id:ch._id,status:ch.suspended_from};
+    });res.json({challenge:c});
+  }));
+  r.get('/admin/students', adminAuth, route(async (_req, res) => { res.json({ students: await collection('student_users').find({}, { projection: { _id: 1, email: 1, account_status: 1, created_at: 1 } }).limit(100).toArray() }); }));
+  r.post('/admin/students/:id/status', adminAuth, route(async (req, res) => {
+    if (!['ACTIVE', 'SUSPENDED'].includes(req.body?.status)) throw new InputError('Invalid account status.');
+    const reason = field(req.body.reason, 'Reason', 2, 2000);
+    await g.transaction(async opts => {
+      const hit = await collection('student_users').updateOne({ _id: req.params.id }, { $set: { account_status: req.body.status } }, opts); if (!hit.matchedCount) throw new InputError('Student not found.', 404);
+      await collection('student_sessions').deleteMany({ student_user_id: req.params.id }, opts);
+      await g.audit({ role: 'admin', id: req.admin.id }, 'student.status', req.params.id, { status: req.body.status, reason }, opts);
+    }); res.json({ updated: true });
+  }));
+  r.get('/admin/challenges', adminAuth, route(async (_req, res) => res.json({ challenges: await collection('challenges').find({}).sort({ created_at: -1 }).limit(100).toArray() })));
+  r.get('/admin/audit-logs', adminAuth, route(async (_req, res) => res.json({ entries: await collection('audit_logs').find({}).sort({ created_at: -1 }).limit(100).toArray() })));
+  // Other modules attach role-scoped routes using exactly these guards.
+  return { router: r, adminAuth, studentAuth: requireStudentAuth };
+}

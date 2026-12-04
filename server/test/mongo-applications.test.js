@@ -22,7 +22,7 @@ test('mongo applications repository: apply/duplicate, draft vs submit, evaluatio
     const { applications } = await createMongoRepositories(conn);
     const { db } = conn;
     const now = Date.now(), iso = new Date(now).toISOString(), ts = iso;
-    await db.collection('companies').insertMany([{ _id: 'co1', company_name: 'Acme', email: 'a@x.com' }, { _id: 'co2', company_name: 'Other', email: 'b@x.com' }]);
+    await db.collection('companies').insertMany([{ _id: 'co1', company_name: 'Acme', approval_status: 'APPROVED', email: 'a@x.com' }, { _id: 'co2', company_name: 'Other', approval_status: 'APPROVED', email: 'b@x.com' }]);
     await db.collection('challenges').insertMany([
       { _id: 'ch1', company_id: 'co1', role_title: 'Dev', task_description: 'Build', is_paid: 0, application_opens_at: new Date(now - 1e6).toISOString(), application_closes_at: new Date(now + 1e6).toISOString(), individual_task_duration_days: 3, status: 'PUBLISHED', required_skills: ['go'] },
       { _id: 'ch2', company_id: 'co1', role_title: 'Old', task_description: 'x', application_opens_at: new Date(now - 2e6).toISOString(), application_closes_at: new Date(now - 1e6).toISOString(), individual_task_duration_days: 3, status: 'PUBLISHED', required_skills: [] },
@@ -72,7 +72,10 @@ test('mongo applications repository: apply/duplicate, draft vs submit, evaluatio
     // Evaluation: stored, upserted, and its existence is what blocks further edits (route checks hasEvaluation).
     assert.equal(await applications.hasEvaluation('a1'), false);
     const ev = await applications.saveEvaluation({ id: 'e1', applicationId: 'a1', rating: 4, feedback: 'ok', isShortlisted: true, evaluatedBy: 'u', ts });
-    assert.equal(ev.rating, 4); assert.equal(ev.isShortlisted, 1);
+    // Legacy basic evaluations remain stored but are not exposed as published V2 scores.
+    const stored=await db.collection('evaluations').findOne({application_id:'a1'});
+    assert.equal(stored.rating,4); assert.equal(stored.is_shortlisted,1);
+    assert.equal((await applications.listForStudent('st1',now,ts))[0].evaluation,null);
     assert.equal(await applications.hasEvaluation('a1'), true);
     assert.equal((await applications.listForChallenge('ch1', now, ts))[0].isShortlisted, true);
   } finally {

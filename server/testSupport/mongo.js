@@ -5,6 +5,7 @@
 import '../env.js';
 import { randomBytes } from 'node:crypto';
 import { MongoClient } from 'mongodb';
+import { detectTransactionSupport } from '../repositories/mongo/connect.js';
 
 export const skip = process.env.MONGODB_URI ? false : 'MONGODB_URI not set';
 if (skip) console.log('SKIP live Mongo tests: MONGODB_URI is not set (no connection attempted).');
@@ -16,5 +17,5 @@ export async function useThrowawayDb() {
   const client = new MongoClient(process.env.MONGODB_URI, { serverSelectionTimeoutMS: 8000 });
   await client.connect();
   const db = client.db(dbName);
-  return { db, dbName, async drop() { await db.dropDatabase(); await client.close(); } };
+  return { db, dbName, client, supportsTransactions: await detectTransactionSupport(client), async drop() { await db.dropDatabase(); await client.close(); } };
 }

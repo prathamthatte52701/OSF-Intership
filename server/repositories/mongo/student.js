@@ -7,6 +7,8 @@
 // (first arg is the connection object from connectMongo(), i.e. anything with `.db`), and bound on the repo as
 // `student.buildStudentProfile(studentId, opts)`. Prefer the repo method.
 import { NOCASE } from './ensureIndexes.js';
+import { companyStudent } from '../../privacy.js';
+import { InputError } from '../../validation.js';
 
 const DUPLICATE = 11000;
 
@@ -31,7 +33,7 @@ export async function buildStudentProfile({ db }, studentId, { privateFields = f
   if (privateFields) profile.profileVisible = Boolean(s.profile_visible);
   profile.skills = await listSkills(db, studentId);
   profile.projects = await listProjects(db, studentId);
-  return profile;
+  return privateFields ? profile : companyStudent(profile);
 }
 
 export function createStudentRepo(conn) {
@@ -157,16 +159,19 @@ export function createStudentRepo(conn) {
     },
     // ATOMIC: new hash + drop OTP + drop all sessions. Fallback order: hash, sessions, then OTP last (OTP is the single-use
     // credential - if an earlier step fails it stays valid so the user can retry; a repeat attempt is idempotent).
-    async resetPassword(userId, hash, timestamp) {
+    async resetPassword(userId, hash, timestamp, expectedOtpHash) {
+      if(!supportsTransactions)throw new InputError('Password reset requires a MongoDB replica set.',503);
       const set = { $set: { password_hash: hash, password_created_at: timestamp, updated_at: timestamp } };
       await atomic(async session => {
+        const used = await otps.deleteOne({student_user_id:userId,otp_hash:expectedOtpHash,expires_at:{$gt:Date.now()},attempts:{$lt:5}},{session});
+        if(!used.deletedCount)throw new InputError('Reset code already used or expired.',410);
         await users.updateOne({ _id: userId }, set, { session });
-        await otps.deleteOne({ student_user_id: userId }, { session });
         await sessions.deleteMany({ student_user_id: userId }, { session });
       }, async () => {
+        const used = await otps.findOneAndDelete({student_user_id:userId,otp_hash:expectedOtpHash,expires_at:{$gt:Date.now()},attempts:{$lt:5}});
+        if(!used)throw new InputError('Reset code already used or expired.',410);
         await users.updateOne({ _id: userId }, set);
         await sessions.deleteMany({ student_user_id: userId });
-        await otps.deleteOne({ student_user_id: userId });
       });
     },
 

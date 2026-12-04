@@ -5,6 +5,17 @@ export const NOCASE = { locale: 'en', strength: 2 };
 
 export async function ensureIndexes(db) {
   const idx = (name, specs) => db.collection(name).createIndexes(specs);
+  await idx('registration_logos',[{key:{expires_at_date:1},expireAfterSeconds:0,name:'registration_logo_ttl'}]);
+  await idx('companies', [{ key: { approval_status: 1, created_at: -1 }, name: 'company_approval_idx' }, { key: { duplicate_name_key: 1 }, name: 'company_duplicate_name_idx' }]);
+  await idx('admin_users', [{ key: { email: 1 }, unique: true, name: 'admin_email_uq' }]);
+  await idx('admin_sessions', [{ key: { token_hash: 1 }, unique: true, name: 'admin_token_uq' }, { key: { expires_at_date: 1 }, expireAfterSeconds: 0, name: 'admin_session_ttl' }, { key: { admin_id: 1 }, name: 'admin_sessions_owner_idx' }]);
+  await idx('approval_history', [{ key: { company_id: 1, created_at: -1 }, name: 'approval_history_idx' }]);
+  await idx('audit_logs', [{ key: { created_at: -1 }, name: 'audit_time_idx' }]);
+  await idx('notifications', [{ key: { role: 1, account_id: 1, created_at: -1 }, name: 'notification_owner_idx' }, { key: { role: 1, account_id: 1, read_at: 1 }, name: 'notification_unread_idx' }]);
+  await idx('private_data_requests', [{ key: { company_id: 1, student_id: 1 }, unique: true, partialFilterExpression: { pending: true }, name: 'private_request_pending_uq' }, { key: { student_id: 1, created_at: -1 }, name: 'private_request_student_idx' }]);
+  await idx('private_data_grants', [{ key: { company_id: 1, student_id: 1, active: 1 }, name: 'private_grant_scope_idx' }]);
+  await idx('announcements', [{ key: { challenge_id: 1, created_at: -1 }, name: 'announcements_challenge_idx' }]);
+  await idx('evaluations', [{ key: { challenge_id: 1, publication_status: 1, weighted_total: -1 }, name: 'evaluation_ranking_idx' }]);
   await idx('companies', [{ key: { email: 1 }, unique: true, collation: NOCASE, name: 'companies_email_uq' }]);
   await idx('users', [
     { key: { company_id: 1 }, unique: true, name: 'users_company_uq' },

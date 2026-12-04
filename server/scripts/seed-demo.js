@@ -140,6 +140,7 @@ export async function seed(repos, { password, now = Date.now(), hashPassword, ne
 }
 
 async function main() {
+  await import('../env.js');
   if (process.env.NODE_ENV === 'production') { console.error('Refusing to run: NODE_ENV is production.'); process.exit(1); }
   if (!process.argv.includes('--yes')) {
     console.log(`DRY RUN (pass --yes to execute). Database: ${process.env.MONGODB_DB || '(the database named in MONGODB_URI)'}`);
@@ -147,7 +148,10 @@ async function main() {
     console.log('Would insert:', JSON.stringify(COUNTS));
     return;
   }
-  await import('../env.js');
+  const target = process.env.MONGODB_DB;
+  if (!target || !/^osf_(demo|dev|test)_[a-zA-Z0-9_-]+$/.test(target) || !process.argv.includes(`--confirm-database=${target}`)) {
+    throw new Error('Destructive demo cleanup requires an explicit MONGODB_DB named osf_demo_*, osf_dev_* or osf_test_* and matching --confirm-database=<name>.');
+  }
   const { createRepositories } = await import('../repositories/index.js'); // no email helpers are imported: nothing here can send mail
   const { hashPassword, newId, newUserId, validatePassword } = await import('../security.js');
   const password = process.env.DEMO_PASSWORD || generatePassword();
@@ -165,7 +169,7 @@ async function main() {
     const credFile = resolve(serverDir, 'data/demo-credentials.txt');
     mkdirSync(dirname(credFile), { recursive: true });
     writeFileSync(credFile, table + '\n');
-    console.log(`Seeded ${JSON.stringify(COUNTS)}\n\n${table}\n\nCredentials also saved to ${credFile}`);
+    console.log(`Seeded ${JSON.stringify(COUNTS)}. Credentials saved locally to ${credFile}; they are not printed.`);
   } finally {
     await repos.conn.close();
   }

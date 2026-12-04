@@ -1,0 +1,3 @@
+import { POLICIES,COMPANY_SIZES } from '../registration.js';
+export const registrationFields={country:'India',countryCode:'IN',industry:'Information Technology',companySize:COMPANY_SIZES[0],description:'Building useful software applications.',designation:'Founder',phone:'+919876543210',termsAccepted:true,privacyAccepted:true,termsVersion:POLICIES.terms,privacyVersion:POLICIES.privacy};
+export function challengeFields(){return {domain:'Software',expectedDeliverables:'Source code with documentation',candidateCount:10,overallDeadline:new Date(Date.now()+10*86400000).toISOString(),allowedSubmissionFormats:['LINK','PDF','TXT','ZIP','PNG','JPG'],evaluationCriteria:[{name:'Quality',maximumMarks:10,weightage:100}]};}

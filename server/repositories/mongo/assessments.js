@@ -159,7 +159,7 @@ export function createAssessmentsRepo({ db }) {
       return rows.filter(r => owners.has(r.student_id)).map(r => ({
         id: r._id, studentId: r.student_id, startedAt: r.started_at, submittedAt: r.submitted_at ?? null, status: r.status, reviewStatus: r.review_status,
         manualScore: r.manual_score ?? null, companyFeedback: r.company_feedback ?? null, reviewedAt: r.reviewed_at ?? null,
-        fullName: owners.get(r.student_id).full_name, college: owners.get(r.student_id).college ?? null,
+        fullName: owners.get(r.student_id).full_name,
       }));
     },
     async getOwnedAttempt(id, companyId) {
@@ -173,7 +173,7 @@ export function createAssessmentsRepo({ db }) {
       const picked = new Map((r.answers || []).map(x => [x.question_id, x.selected_option]));
       return {
         id: r._id, assessmentId: r.assessment_id, studentId: r.student_id, startedAt: r.started_at, submittedAt: r.submitted_at ?? null, status: r.status, reviewStatus: r.review_status,
-        manualScore: r.manual_score ?? null, companyFeedback: r.company_feedback ?? null, reviewedAt: r.reviewed_at ?? null, fullName: s?.full_name, college: s?.college ?? null,
+        manualScore: r.manual_score ?? null, companyFeedback: r.company_feedback ?? null, reviewedAt: r.reviewed_at ?? null, fullName: s?.full_name,
         questions: qs.map(q => ({ ...qView(q, { key: true }), selectedOption: picked.get(q._id) ?? null })),
       };
     },

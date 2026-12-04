@@ -4,6 +4,7 @@ import { rmSync, existsSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { skip, useThrowawayDb } from '../testSupport/mongo.js';
+import { challengeFields } from '../testSupport/v2-fixtures.js';
 
 process.env.NODE_ENV = 'test';
 process.env.OTP_HMAC_SECRET = 'platform-test-only-otp-pepper-32-characters-long';
@@ -35,7 +36,7 @@ async function request(path, { method = 'GET', body, cookie, headers = {}, raw }
 async function companySession(companyId, email) {
   const timestamp = new Date().toISOString();
   const accountId = newId(); const token = newSecret();
-  await db.collection('companies').insertOne({ _id: companyId, company_name: 'Test Company', address1: '1 Test Road', country: 'India', country_code: 'IN', city: 'Pune', contact_name: 'Company Owner', email, status: 'VERIFIED', created_at: timestamp, verified_at: timestamp });
+  await db.collection('companies').insertOne({ _id: companyId, company_name: 'Test Company', address1: '1 Test Road', country: 'India', country_code: 'IN', city: 'Pune', contact_name: 'Company Owner', email, status: 'VERIFIED', approval_status: 'APPROVED', created_at: timestamp, verified_at: timestamp });
   await db.collection('users').insertOne({ _id: accountId, company_id: companyId, user_id: `OSF-${companyId}`, password_hash: 'test-only-hash', created_at: timestamp, email_verified: 1, must_change_password: 0, password_setup_status: 'COMPLETED' });
   const expires = Date.now() + 10 * 60 * 1000; // generous margin: tests make many real round-trips to Mongo
   await db.collection('sessions').insertOne({ token_hash: sha256(token), user_id: accountId, expires_at: expires, expires_at_date: new Date(expires), created_at: timestamp });
@@ -57,7 +58,7 @@ test('T14 audit fixes: edit lock, public window, assessment privacy, drafts, upl
   const company = await companySession('audit-co', 'audit@co.example');
   const student = await studentSession('audit-student@example.com');
   const now = Date.now();
-  const base = { roleTitle: 'Audit Role', taskDescription: 'Do the thing.', requiredSkills: ['JavaScript'], applicationOpensAt: new Date(now - 3600000).toISOString(), applicationClosesAt: new Date(now + 86400000).toISOString(), individualTaskDurationDays: 2 };
+  const base = { ...challengeFields(), roleTitle: 'Audit Role', taskDescription: 'Build and document the required application.', requiredSkills: ['JavaScript'], applicationOpensAt: new Date(now - 3600000).toISOString(), applicationClosesAt: new Date(now + 86400000).toISOString(), individualTaskDurationDays: 2 };
   const create = async overrides => (await request('/api/company/challenges', { method: 'POST', cookie: company.cookie, body: { ...base, ...overrides } }));
 
   // F5: empty skills rejected; edit only while DRAFT
@@ -66,7 +67,7 @@ test('T14 audit fixes: edit lock, public window, assessment privacy, drafts, upl
   assert.equal((await request(`/api/company/challenges/${challengeId}`, { method: 'PUT', cookie: company.cookie, body: { requiredSkills: [] } })).status, 400);
   assert.equal((await request(`/api/company/challenges/${challengeId}`, { method: 'PUT', cookie: company.cookie, body: { roleTitle: 'Edited' } })).status, 200);
   assert.equal((await request(`/api/company/challenges/${challengeId}/publish`, { method: 'POST', cookie: company.cookie })).status, 200);
-  assert.equal((await request(`/api/company/challenges/${challengeId}`, { method: 'PUT', cookie: company.cookie, body: { roleTitle: 'Late edit' } })).status, 409);
+  assert.equal((await request(`/api/company/challenges/${challengeId}`, { method: 'PUT', cookie: company.cookie, body: { roleTitle: 'Minor title correction' } })).status, 200);
 
   // F7: only open windows are listed; limit/offset supported
   const futureId = (await create({ roleTitle: 'Future', applicationOpensAt: new Date(now + 3600000).toISOString(), applicationClosesAt: new Date(now + 7200000).toISOString() })).body.challenge.id;
@@ -95,6 +96,7 @@ test('T14 audit fixes: edit lock, public window, assessment privacy, drafts, upl
   const applicationId = (await request(`/api/student/challenges/${challengeId}/applications`, { method: 'POST', cookie: student.cookie, body: {} })).body.application.id;
   const draftPath = `/api/student/applications/${applicationId}/draft`;
   assert.equal((await request(draftPath, { method: 'PUT', cookie: student.cookie, body: { supportingInformation: 'x' } })).status, 409);
+  assert.equal((await request(`/api/company/applications/${applicationId}/accept`, {method:'POST',cookie:company.cookie})).status,200);
   await request(`/api/student/applications/${applicationId}/start`, { method: 'POST', cookie: student.cookie, body: {} });
   assert.equal((await request(draftPath, { method: 'PUT', cookie: student.cookie, body: { supportingInformation: 'work in progress', githubUrl: 'https://github.com/a/b' } })).status, 200);
   assert.equal((await request(draftPath, { method: 'PUT', cookie: student.cookie, body: { githubUrl: 'not a url' } })).status, 400);
@@ -116,9 +118,10 @@ test('T14 audit fixes: edit lock, public window, assessment privacy, drafts, upl
   assert.equal((await request(`/api/student/applications/${applicationId}/submission`, { method: 'PUT', cookie: student.cookie, body: { githubUrl: 'https://github.com/a/b' } })).status, 200);
   assert.equal((await request(draftPath, { method: 'PUT', cookie: student.cookie, body: { supportingInformation: 'late' } })).status, 409);
 
-  assert.equal((await request(`/api/company/applications/${applicationId}/evaluation`, { method: 'PUT', cookie: company.cookie, body: { rating: 4, isShortlisted: false } })).status, 200);
-  assert.equal((await upload('three')).status, 400);
-  assert.equal((await request(`/api/student/applications/${applicationId}/submission`, { method: 'PUT', cookie: student.cookie, body: { githubUrl: 'https://github.com/a/c' } })).status, 400);
-  assert.equal((await request(draftPath, { method: 'PUT', cookie: student.cookie, body: { supportingInformation: 'after eval' } })).status, 400);
+  await db.collection('applications').updateOne({_id:applicationId},{$set:{individual_deadline:new Date(Date.now()-1000).toISOString()}});
+  assert.equal((await request(`/api/company/applications/${applicationId}/evaluation/publish`, { method: 'POST', cookie: company.cookie, body: { scores:[{criterionId:'1',marks:8}] } })).status, 200);
+  assert.equal((await upload('three')).status, 409);
+  assert.equal((await request(`/api/student/applications/${applicationId}/submission`, { method: 'PUT', cookie: student.cookie, body: { githubUrl: 'https://github.com/a/c' } })).status, 409);
+  assert.equal((await request(draftPath, { method: 'PUT', cookie: student.cookie, body: { supportingInformation: 'after eval' } })).status, 409);
   rmSync(filePath(secondKey), { force: true });
 });

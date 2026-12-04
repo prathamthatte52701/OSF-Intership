@@ -11,6 +11,7 @@ import { challengeOwnedByCompany } from './repositories/challengeOwnership.js';
 import { hashOtp, hashPassword, newId, newOtp, newSecret, otpMatches, sha256, validatePassword, verifyPassword } from './security.js';
 import { sendStudentOtpEmail, sendStudentPasswordResetEmail } from './mail.js';
 import { failedLoginLimiter, loginBlockedMessage, sendTooMany } from './rateLimits.js';
+import { sessionPolicy, sessionCookie } from './sessions.js';
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const validEmail = value => typeof value === 'string' && value.trim().length <= 254 && emailPattern.test(value.trim());
@@ -45,7 +46,7 @@ function parseCookie(req, name) {
   if (!part) return '';
   try { return decodeURIComponent(part.slice(name.length + 1)); } catch { return ''; }
 }
-function requireStudent(student) {
+export function requireStudent(student) {
   return asyncRoute(async (req, res, next) => {
     const token = parseCookie(req, studentCookie);
     const session = token ? await student.findSession(sha256(token)) : null;
@@ -112,6 +113,7 @@ async function ownedApplication(applications, applicationId, companyId) {
   return row;
 }
 async function syncExpiredApplication(applications, application) {
+  if (await applications.isSuspended?.(application.challenge_id)) return application;
   if (application.status !== 'SUBMITTED' && application.status !== 'EXPIRED' && Date.parse(application.individual_deadline) <= nowMs()) {
     await applications.markExpired(application.id, nowIso());
     application.status = 'EXPIRED';
@@ -195,6 +197,8 @@ function challengeView(row) { // row comes from the challenges repository (alrea
     candidateCount: row.candidate_count, applicationOpensAt: row.application_opens_at,
     applicationClosesAt: row.application_closes_at, individualTaskDurationDays: row.individual_task_duration_days,
     status: row.status, createdAt: row.created_at, updatedAt: row.updated_at,
+    challengeType: row.challenge_type, domain:row.domain, expectedDeliverables:row.expected_deliverables, difficulty:row.difficulty,
+    opportunityType:row.opportunity_type, allowedSubmissionFormats:row.allowed_submission_formats, overallDeadline:row.overall_deadline, evaluationCriteria:row.evaluation_criteria,
   };
 }
 
@@ -265,9 +269,10 @@ export function createPlatformRouter({ student, challenges, applications, assess
     }));
     if (!valid) { failedLoginLimiter.fail(req, email); throw new InputError('The email or password is incorrect.', 401); }
     failedLoginLimiter.reset(req, email);
-    const token = newSecret(32); const expires = nowMs() + studentSessionLifeMs;
+    const remember = req.body?.rememberMe ?? false; const policy = sessionPolicy('student', remember);
+    const token = newSecret(32); const expires = nowMs() + policy.seconds * 1000;
     await student.createSession({ tokenHash: sha256(token), userId: user.id, expiresAt: expires, createdAt: nowIso() });
-    res.setHeader('Set-Cookie', `${studentCookie}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${studentSessionLifeMs / 1000}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
+    res.setHeader('Set-Cookie', sessionCookie('student', token, remember));
     res.json({ authenticated: true, email: user.email, expiresAt: new Date(expires).toISOString() });
   }));
   router.get('/student/auth/session', studentAuth, (req, res) => res.json({ authenticated: true, email: req.student.email, profileCreated: Boolean(req.student.student_id) }));
@@ -328,7 +333,7 @@ export function createPlatformRouter({ student, challenges, applications, assess
       throw new InputError('That reset code is incorrect.', 400);
     }
     const hash = await hashPassword(newPassword); const timestamp = nowIso();
-    await student.resetPassword(record.id, hash, timestamp);
+    await student.resetPassword(record.id, hash, timestamp, record.otp_hash);
     res.json({ reset: true });
   }));
 
@@ -453,7 +458,12 @@ export function createPlatformRouter({ student, challenges, applications, assess
   // Company applicant, submission, and evaluation views always join through owned challenges.
   router.get('/company/challenges/:id/applications', companyAuth, asyncRoute(async (req, res) => {
     const challenge = await challengeOwnedByCompany(challenges, req.params.id, req.session.company_id);
-    res.json({ applications: await applications.listForChallenge(challenge.id, nowMs(), nowIso()) });
+    let rows=await applications.listForChallenge(challenge.id, nowMs(), nowIso());
+    if(req.query.status)rows=rows.filter(a=>a.status===String(req.query.status));
+    if(req.query.evaluated==='true')rows=rows.filter(a=>a.evaluationStatus==='PUBLISHED');
+    if(req.query.evaluated==='false')rows=rows.filter(a=>a.evaluationStatus!=='PUBLISHED');
+    if(req.query.search)rows=rows.filter(a=>a.fullName.toLowerCase().includes(String(req.query.search).slice(0,100).toLowerCase()));
+    res.json({ applications: rows });
   }));
   router.get('/company/applications/:id', companyAuth, asyncRoute(async (req, res) => {
     const application = await syncExpiredApplication(applications, await ownedApplication(applications, req.params.id, req.session.company_id));
@@ -468,7 +478,6 @@ export function createPlatformRouter({ student, challenges, applications, assess
     const application = await ownedApplication(applications, req.params.id, req.session.company_id);
     const profile = await student.buildStudentProfile(application.student_id, { includeResume: true });
     if (!profile) throw new InputError('Application not found.', 404);
-    profile.contactEmail = await applications.studentContactEmail(application.student_id);
     res.json({ student: profile });
   }));
   router.get('/company/applications/:id/file', companyAuth, asyncRoute(async (req, res) => {
@@ -716,7 +725,8 @@ export function createPlatformRouter({ student, challenges, applications, assess
   // Hidden profiles (profile_visible=0) are only visible to companies whose challenges the student applied to (enforced in the repo).
   router.get('/company/talent', companyAuth, asyncRoute(async (req, res) => {
     const requestedSkills = [...new Map((typeof req.query.skills === 'string' ? req.query.skills.split(',').map(value => text(value, 60)).filter(Boolean).slice(0, 20) : []).map(skill => [skill.toLowerCase(), skill])).values()];
-    const college = typeof req.query.college === 'string' ? text(req.query.college, 200) : '';
+    if (req.query.college) throw new InputError('Filtering by private student information is not permitted.', 403);
+    const college = '';
     const limit = Math.min(Math.max(Math.trunc(Number(req.query.limit)) || 24, 1), 50);
     const offset = Math.max(Math.trunc(Number(req.query.offset)) || 0, 0);
     const { rows, total } = await assessments.searchTalent({ companyId: req.session.company_id, skills: requestedSkills, college, limit, offset });
@@ -742,7 +752,7 @@ export function createPlatformRouter({ student, challenges, applications, assess
     res.json({ students: list.filter(Boolean) });
   }));
   router.post('/company/saved-students/:studentId', companyAuth, asyncRoute(async (req, res) => {
-    if (!await assessments.studentExists(req.params.studentId)) throw new InputError('Student profile not found.', 404);
+    if (!await assessments.isTalentVisible(req.params.studentId, req.session.company_id)) throw new InputError('Student profile not found.', 404);
     const note = optionalText(req.body?.note, 'Note', 1000);
     await assessments.saveStudent(req.session.company_id, req.params.studentId, note, nowIso());
     res.status(201).json({ saved: true });

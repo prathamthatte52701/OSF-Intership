@@ -23,7 +23,7 @@ async function request(path, { method = 'GET', body, cookie } = {}) {
 async function company(id) {
   const { db } = mongo;
   const ts = new Date().toISOString(); const acc = newId(); const token = newSecret();
-  await db.collection('companies').insertOne({ _id: id, company_name: id, address1: '1 Rd', country: 'India', country_code: 'IN', city: 'Pune', contact_name: 'Owner', email: `${id}@x.example`, status: 'VERIFIED', created_at: ts, verified_at: ts });
+  await db.collection('companies').insertOne({ _id: id, company_name: id, address1: '1 Rd', country: 'India', country_code: 'IN', city: 'Pune', contact_name: 'Owner', email: `${id}@x.example`, status: 'VERIFIED', approval_status: 'APPROVED', created_at: ts, verified_at: ts });
   await db.collection('users').insertOne({ _id: acc, company_id: id, user_id: `OSF-${id}`, password_hash: 'h', created_at: ts, email_verified: 1, must_change_password: 0, password_setup_status: 'COMPLETED' });
   const expires = Date.now() + 10 * 60 * 1000; // generous margin: tests make many real round-trips to Mongo
   await db.collection('sessions').insertOne({ token_hash: sha256(token), user_id: acc, expires_at: expires, expires_at_date: new Date(expires), created_at: ts });
@@ -41,18 +41,21 @@ test('applicant evaluation requires submission; student profile is scoped to own
   await db.collection('challenges').insertOne({ _id: chId, company_id: 'co-one', role_title: 'Role', task_description: 'Task', required_skills: [], status: 'PUBLISHED', application_opens_at: ts, application_closes_at: future, individual_task_duration_days: 2, created_at: ts, updated_at: ts });
   await db.collection('applications').insertOne({ _id: appId, challenge_id: chId, student_id: sid, applied_at: ts, individual_deadline: future, status: 'IN_PROGRESS', created_at: ts, updated_at: ts });
 
-  const evalBody = { rating: 4, feedback: 'ok', isShortlisted: true };
-  assert.equal((await request(`/api/company/applications/${appId}/evaluation`, { method: 'PUT', cookie: one, body: evalBody })).status, 400);
+  const evalBody = { scores: [{criterionId:'1',marks:8}], feedback: 'ok' };
+  assert.equal((await request(`/api/company/applications/${appId}/evaluation`, { method: 'PUT', cookie: one, body: evalBody })).status, 409);
   await db.collection('submissions').insertOne({ _id: newId(), application_id: appId, created_at: ts, updated_at: ts });
-  assert.equal((await request(`/api/company/applications/${appId}/evaluation`, { method: 'PUT', cookie: one, body: evalBody })).status, 400);
+  assert.equal((await request(`/api/company/applications/${appId}/evaluation`, { method: 'PUT', cookie: one, body: evalBody })).status, 409);
   await db.collection('submissions').updateOne({ application_id: appId }, { $set: { submitted_at: ts } });
   await db.collection('applications').updateOne({ _id: appId }, { $set: { status: 'SUBMITTED' } });
+  await db.collection('applications').updateOne({_id:appId},{$set:{individual_deadline:new Date(Date.now()-1000).toISOString()}});
+  await db.collection('challenges').updateOne({_id:chId},{$set:{evaluation_criteria:[{id:'1',name:'Quality',maximumMarks:10,weightage:100}]}});
   assert.equal((await request(`/api/company/applications/${appId}/evaluation`, { method: 'PUT', cookie: one, body: evalBody })).status, 200);
 
   const ok = await request(`/api/company/applications/${appId}/student`, { cookie: one });
   assert.equal(ok.status, 200);
   assert.equal(ok.body.student.fullName, 'Asha Student');
-  assert.equal(ok.body.student.contactEmail, 'stud@example.com');
+  assert.equal(ok.body.student.contactEmail, undefined);
+  assert.equal(ok.body.student.college, undefined);
   assert.equal((await request(`/api/company/applications/${appId}/student`, { cookie: two })).status, 404);
   assert.equal((await request(`/api/company/applications/${appId}/student`)).status, 401);
 });

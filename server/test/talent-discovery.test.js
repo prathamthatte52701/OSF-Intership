@@ -25,7 +25,7 @@ async function call(path, cookie, method = 'GET', body) {
 const now = () => new Date().toISOString();
 async function company(id) {
   const t = now(); const accountId = newId(); const token = newSecret();
-  await db.collection('companies').insertOne({ _id: id, company_name: id, address1: '1 Road', country: 'India', country_code: 'IN', city: 'Pune', contact_name: 'Owner', email: `${id}@x.example`, status: 'VERIFIED', created_at: t, verified_at: t });
+  await db.collection('companies').insertOne({ _id: id, company_name: id, address1: '1 Road', country: 'India', country_code: 'IN', city: 'Pune', contact_name: 'Owner', email: `${id}@x.example`, status: 'VERIFIED', approval_status: 'APPROVED', created_at: t, verified_at: t });
   await db.collection('users').insertOne({ _id: accountId, company_id: id, user_id: `OSF-${id}`, password_hash: 'x', created_at: t, email_verified: 1, must_change_password: 0, password_setup_status: 'COMPLETED' });
   const expires = Date.now() + 10 * 60 * 1000; // generous margin: tests make many real round-trips to Mongo
   await db.collection('sessions').insertOne({ token_hash: sha256(token), user_id: accountId, expires_at: expires, expires_at_date: new Date(expires), created_at: t });

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registrationV2, POLICIES, COMPANY_SIZES, INDUSTRIES, webUrl } from '../registration.js';
-const valid = () => ({ industry: 'Information Technology', companySize: COMPANY_SIZES[0], description: 'A company building useful software.', designation: 'Founder', phone: '+919876543210', address1: 'Office 1', termsAccepted: true, privacyAccepted: true, termsVersion: POLICIES.terms, privacyVersion: POLICIES.privacy });
+const valid = () => ({ country:'India',countryCode:'IN',industry: 'Information Technology', companySize: COMPANY_SIZES[0], description: 'A company building useful software.', designation: 'Founder', phone: '+919876543210', address1: 'Office 1', termsAccepted: true, privacyAccepted: true, termsVersion: POLICIES.terms, privacyVersion: POLICIES.privacy });
 test('registration V2 accepts standardized options and timestamps consent on server', () => {
   const d = registrationV2({ ...valid(), acceptedAt: 'forged', approvalStatus: 'APPROVED' }, 'server-time');
   assert.equal(d.policyAcceptance.acceptedAt, 'server-time'); assert.equal(d.approvalStatus, undefined);

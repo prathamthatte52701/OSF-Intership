@@ -1,10 +1,10 @@
-# API contract — in progress
+# OSF API contract
 
 Base `/api`; JSON errors `{ "error": "..." }`. Session cookies are HTTP-only, SameSite=Lax, Secure in production. Never return raw session tokens. 400 validation, 401 unauthenticated, 403 forbidden, 404 absent/not owned, 409 transition/conflict, 413 size, 429 throttled.
 
 Existing routes: `server/index.js` (company auth/profile) and `server/platform.js` (student auth/profile/projects, challenges, applications/submissions, assessments, talent/saved students).
 
-This contract will be expanded per phase; it does not yet describe a completed V2 backend. Frontend integration belongs to Prompt 02.
+Authentication is role-specific: company `osf_session`, student `osf_student_session`, admin `osf_admin_session`. Normal cookies are session cookies with server limits of 12h (company/student), 4h (admin). Boolean `rememberMe: true` extends company/student only to 30d with matching cookie Max-Age. Origin and Sec-Fetch-Site protection rejects cross-origin mutations. All company operational routes below require current APPROVED status. Profile, approval, authentication and notifications remain available while locked.
 
 ## Registration V2
 
@@ -13,3 +13,93 @@ This contract will be expanded per phase; it does not yet describe a completed V
 `POST /registrations` keeps existing India company/address/contact/email/PAN/MSME fields and additionally requires `industry`, `companySize`, `description` (20–2000), `designation` (2–100), `phone`, `termsAccepted: true`, `privacyAccepted: true`, and matching `termsVersion`/`privacyVersion`. `industryOther` required for Other. `website`/`linkedin` optional HTTP(S), no embedded credentials; LinkedIn restricted to company URLs. Address lines max 200. Acceptance timestamp comes from the server. Email remains case-insensitively unique; normalized company name is indexed for admin duplicate review, not rejected for similarity.
 
 `PUT /company/logo` (company session, approval not required): raw PNG/JPEG/WebP, matching MIME/signature, max 2MB. `GET /company/logo`: authenticated own image; private/no-store. Stored in `company_logos`, no publicly guessed file path. Existing OTP/setup/login endpoints unchanged. Prompt 02 must replace old registration inputs with this contract; no legacy registration bypass.
+
+`POST /registration-logo`: raw image before registration, 2MB max, returns one-use `logoReference` (30-minute expiry). Include it in registration. Backend atomically claims it and stores the company logo; no public image retrieval. Invalid/expired/replayed references return 409, registration is rolled back.
+
+## Approval and profile
+
+| Method | Path | Request / response |
+| --- | --- | --- |
+| GET | `/company/approval` | `{approvalStatus,reason,history}`; history has actor, previous/new status and time |
+| PUT | `/company/registration` | Partial allowed registration/profile fields, immutable email and policy acceptance; validates merged full record; `{updated,requiresReapproval}` |
+| POST | `/company/approval/resubmit` | `{reason,reapply?:boolean}`; MORE_INFORMATION_REQUIRED → PENDING_APPROVAL. Rejected reapplication explicitly sets reapply, waits 24h, max 3 |
+| GET / POST | `/company/profile` | Existing camelCase profile / validated legacy location/contact update; identity changes reset APPROVED to pending |
+
+Approval: PENDING_APPROVAL → UNDER_REVIEW → MORE_INFORMATION_REQUIRED / APPROVED / REJECTED. Approved → SUSPENDED; suspended → APPROVED. Reinstatement alone never resumes challenges. Email verification remains separate. Missing approval is pending; no grandfathering.
+
+Major identity: name, representative name/designation, headquarters country/state/city/PIN/address. Minor: industry, size, description, website, LinkedIn, logo, phone, PAN/MSME. Major approved changes require reapproval; metadata corrections use PUT /company/registration. Suspended corrections require admin review.
+
+## Admin
+
+No public registration. `node server/scripts/bootstrap-admin.js` reads OSF_ADMIN_EMAIL/OSF_ADMIN_PASSWORD from process environment. First-admin lock prevents another bootstrap. CLI reset: add `--reset-password` and OSF_ADMIN_RESET_CONFIRM equal to OSF_ADMIN_EMAIL. Reset revokes sessions; no raw password/token logged.
+
+| Method | Path | Contract |
+| --- | --- | --- |
+| POST | `/admin/auth/login` | `{email,password}`; rejects rememberMe; returns authenticated and expiresAt |
+| GET | `/admin/auth/session` | authenticated, email |
+| POST | `/admin/auth/logout`, `/admin/auth/logout-all` | Revoke current/all own sessions |
+| GET | `/admin/auth/sessions` | `{sessions:[{id,current,userAgent,createdAt,expiresAt}]}`; no hashes/tokens |
+| DELETE | `/admin/auth/sessions/:id` | Revoke only own session |
+| POST | `/admin/auth/change-password` | `{currentPassword,newPassword}`; revoke all sessions |
+| GET | `/admin/settings` | Own email |
+| GET | `/admin/companies?status=&search=` | Up to 100 companies, escaped search |
+| GET | `/admin/companies/:id` | Company, possible normalized-name duplicates and approval history |
+| POST | `/admin/companies/:id/approval` | `{status,reason?}`; rejection/more-info/suspension require reason; approve only after verified email + completed password setup |
+| POST | `/admin/companies/:id/challenges/:challengeId/resume` | `{reason}`; approved owner, company-suspended challenge only; restore previous PUBLISHED/PAUSED, compensate active deadlines |
+| GET | `/admin/students` | Account ID/email/status/time, no password fields |
+| POST | `/admin/students/:id/status` | `{status:ACTIVE|SUSPENDED,reason}`; revoke sessions; preserve work |
+| GET | `/admin/challenges` | Monitoring, no standalone suspend action |
+| GET | `/admin/audit-logs` | Latest 100 audit events |
+
+## Account recovery
+
+Company `/auth/forgot-password` accepts `{email}` and returns generic eligibility message. `/auth/reset-password` accepts `{email,otp,newPassword}`. Five-minute OTP, five wrong attempts, cooldown and IP limits; one-use atomic consume + credential update + all-session revocation. `/auth/logout-all` requires company session. Existing change-password retains current session and revokes other sessions. Student equivalents remain `/student/auth/*` with the same session options and existing verification/recovery validations. Password reset revokes every old session.
+
+## Challenges and participation
+
+Company `POST /company/challenges` creates DRAFT. `PUT /company/challenges/:id` updates. `GET /company/challenges/:id` supports preview; existing list route returns all owned records. Public GET `/challenges` and `/challenges/:id` only show published challenges from approved companies; list honors application window and skill/limit/offset filters.
+
+Create/update body: `roleTitle` (2–150), `taskDescription` (20–12000), `requiredSkills` (1–40), `challengeType` HIRING/SKILL_DEVELOPMENT, `domain`, `expectedDeliverables`, `difficulty` BEGINNER/INTERMEDIATE/ADVANCED, `opportunityType`, `allowedSubmissionFormats` from LINK/PDF/TXT/ZIP/PNG/JPG, `isPaid`, `compensationDetails`, `candidateCount` (1–100000), ISO `applicationOpensAt`, `applicationClosesAt`, `overallDeadline`, integer `individualTaskDurationDays` (1–365), `evaluationCriteria:[{name,description?,maximumMarks,weightage}]`. Criteria receive stable positional string IDs; total weight 100. Existing reference/language/extraInformation supported.
+
+POST actions `/company/challenges/:id/{publish,pause,resume,close,archive}`. DRAFT → PUBLISHED/ARCHIVED; PUBLISHED → PAUSED/CLOSED/ARCHIVED; PAUSED → PUBLISHED/CLOSED/ARCHIVED; CLOSED → ARCHIVED; archived terminal. Suspended challenges require admin resume. Pausing blocks new applications, existing work continues. Material requirements lock once any application exists. Published deadlines may only extend. POST `.../extend-deadline` accepts applicationClosesAt and/or overallDeadline; existing individual deadlines stay fixed unless suspension compensation applies. No accidental shortened timers.
+
+| Method | Path | Contract |
+| --- | --- | --- |
+| POST | `/student/challenges/:id/applications` | Active complete profile; PENDING application, no timer; one application per student/challenge |
+| POST | `/company/applications/:id/accept` | Reserve capacity atomically, PENDING → ACCEPTED |
+| POST | `/company/applications/:id/reject` | `{reason?}`; PENDING → REJECTED |
+| POST | `/student/applications/:id/withdraw` | Pending/accepted only; releases accepted slot |
+| POST | `/student/applications/:id/start` | ACCEPTED → IN_PROGRESS; backend sets startedAt/deadline; full duration must fit final deadline |
+| PUT | `/student/applications/:id/draft` | `{githubUrl?,deployedUrl?,supportingInformation?}`; no submission transition |
+| PUT | `/student/applications/:id/file` | Existing raw file protocol, 10MB, MIME/extension/signature, allowed challenge format |
+| PUT | `/student/applications/:id/submission` | Existing link/fileReference/notes protocol; revisions allowed before individual deadline |
+| GET | `/student/applications` | Own participation, safe published evaluation and outcome; no internal notes |
+| GET | `/company/challenges/:id/applications` | Own participants, minimal student fields, status/outcome; query status/search/evaluated=true or false |
+
+Existing authorized submission/file downloads remain in platform.js. No public static upload directory. Suspension blocks mutations and expiry while preserving data. Admin resume restores time overlapping suspension. Closed challenges reject new applications but accepted participants can finish. Deadlines use backend time; TTL cleanup never authorizes access.
+
+## Evaluations and outcomes
+
+PUT `/company/applications/:id/evaluation`: `{scores:[{criterionId,marks}],feedback?,internalNotes?}`; incomplete draft allowed. POST same path `/publish` requires all criteria. Only submitted work after individual deadline; published immutable. GET same base path retrieves owning company's draft/published evaluation. Weighted total = sum(marks / max × weight); four-decimal precision. Student response includes only published scores, weightedTotal, feedback, evaluatedAt.
+
+GET `/company/challenges/:id/rankings` returns published totals with competition ranks (1,1,3 ties). POST `/company/applications/:id/decision` with `{outcome:SHORTLISTED|SELECTED|NOT_SELECTED,internalNotes?}` is manual, not ranking-driven. Selection only on hiring challenges. Student receives outcome notification, never internal notes.
+
+## Privacy and consent
+
+Default company student DTO: `{id,fullName,skills,projects:[{id,title,description,projectUrl}]}` plus authorized challenge participation/submission data. No email/college/degree/location/resume/profile links. College query filter is rejected (403). Students should avoid sensitive information in voluntarily shared previous-work links/descriptions and submission content; platform cannot sanitize externally hosted pages.
+
+POST `/company/private-data-requests` body `{studentId,fields,reason}` only after SELECTED on owned HIRING challenge. Supported fields: email, phone, college, degree, graduationYear, location, resumeReference, linkedinUrl. One pending request per company/student. GET same collection path lists own requests. Admin GET `/admin/private-data-requests` lists requests.
+
+POST `/admin/private-data-requests/:id/request-consent`: pending → awaiting student. GET `/student/private-data-requests`: only own. POST `.../:id/consent` with explicit `{accept:boolean}`: CONSENTED or DECLINED. Admin POST `.../:id/approve` requires CONSENTED; cannot add fields. Admin `.../:id/deny` requires reason. Approval creates exact-scope grant and audit events. Company GET `/company/private-data-requests/:id/data`: only requesting approved company with active grant; allow-listed fields, no-store. Student POST `.../:id/withdraw` revokes future access and is serialized with reads. Previously obtained external copies cannot automatically be recalled. Neither admin approval nor analytics/CSV bypasses consent.
+
+## Notifications, announcements and analytics
+
+For each role (`company`, `student`, `admin`): GET `/:role/notifications`, GET `.../unread-count`, POST `.../read-all`, POST `.../:id/read`. Own recipient only; response notification ID/event/message/destination/readAt/createdAt. Destinations are constructed by server, never arbitrary client URLs. Company notifications remain available while approval-locked.
+
+POST `/company/challenges/:id/announcements` with `{message}` (2–2000) notifies only own non-rejected/non-withdrawn participants. Reminders scan MongoDB at startup and every 60s, deduplicated by recipient/application/deadline/threshold; 24h and 1h; no event email. Authentication emails remain SMTP/stubbed in tests.
+
+GET `/company/dashboard`, `/student/dashboard`, `/admin/dashboard` return real scoped counts, trends, deadlines and recent notifications. Company accepts `from`, `to`, `challengeId`, `status`; student/admin support date ranges. GET `/company/challenges/:id/results.csv` exports own results, optional evaluated filter, no private student fields; quotes and spreadsheet formula prefixes escaped.
+
+## Integrity and runtime
+
+Critical V2 multi-document operations require replica set/sharded MongoDB; unsupported standalone returns 503 rather than partial approval/capacity/consent state. Company and challenge revision writes serialize suspension, acceptance, start and submission operations. Unique email/application/attempt/evaluation/saved/pending-consent indexes plus session/temporary-logo TTL indexes are in ensureIndexes.js. Authentication-only admin creation requires local CLI access. Never log passwords, session tokens, connection strings or released private values.

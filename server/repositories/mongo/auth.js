@@ -1,5 +1,7 @@
 // MongoDB implementation of the company-auth repository.
 import { NOCASE } from './ensureIndexes.js';
+import { sha256 } from '../../security.js';
+import { InputError } from '../../validation.js';
 
 const SETUP_ELIGIBLE = { email_verified: 1, password_setup_status: 'PENDING', must_change_password: 1, password_hash: null };
 
@@ -26,6 +28,7 @@ export function createAuthRepo({ db, client, supportsTransactions }) {
 
     // ATOMIC (company + OTP). Fallback: insert company, then OTP; delete the company if the OTP insert fails.
     async createRegistration(data, id, createdAt, otp) {
+      if(data.logoReference&&!supportsTransactions)throw new InputError('Registration with a logo requires a MongoDB replica set.',503);
       const company = {
         _id: id, company_name: data.companyName, pan: data.pan ?? null, msme: data.msme ?? null, address1: data.address1, address2: data.address2 ?? null,
         country: data.country, country_code: data.countryCode, state: data.state ?? null, city: data.city, postal: data.postal ?? null,
@@ -39,6 +42,11 @@ export function createAuthRepo({ db, client, supportsTransactions }) {
       await atomic(async session => {
         await companies.insertOne(company, { session });
         await otps.insertOne(challenge, { session });
+        if(data.logoReference){
+          const logo=await db.collection('registration_logos').findOneAndDelete({_id:sha256(data.logoReference),expires_at_date:{$gt:new Date()}},{session});
+          if(!logo)throw new InputError('Logo upload expired or was already used. Upload it again.',409);
+          await db.collection('company_logos').insertOne({_id:id,bytes:logo.bytes,mime:logo.mime,updated_at:createdAt},{session});
+        }
       }, async () => {
         await companies.insertOne(company); // unique email index -> E11000 -> 409 in the error handler
         try { await otps.insertOne(challenge); } catch (error) { await companies.deleteOne({ _id: id }); throw error; }
@@ -126,7 +134,15 @@ export function createAuthRepo({ db, client, supportsTransactions }) {
       return u ? { id: u._id, user_id: u.user_id, password_hash: u.password_hash } : undefined;
     },
     async getUserById(id) { const u = await users.findOne({ _id: id }); return u ? { id: u._id, password_hash: u.password_hash } : undefined; },
-    async setPassword(userRowId, hash, changedAt) { await users.updateOne({ _id: userRowId }, { $set: { password_hash: hash, password_changed_at: changedAt } }); },
+    async setPassword(userRowId, hash, changedAt, keepTokenHash) {
+      await atomic(async session=>{
+        await users.updateOne({_id:userRowId},{$set:{password_hash:hash,password_changed_at:changedAt}},{session});
+        await sessions.deleteMany({user_id:userRowId,...(keepTokenHash?{token_hash:{$ne:keepTokenHash}}:{})},{session});
+      },async()=>{
+        await users.updateOne({_id:userRowId},{$set:{password_hash:hash,password_changed_at:changedAt}});
+        await sessions.deleteMany({user_id:userRowId,...(keepTokenHash?{token_hash:{$ne:keepTokenHash}}:{})});
+      });
+    },
 
     async createSession({ tokenHash, userRowId, expiresAt, createdAt }) {
       await sessions.insertOne({ token_hash: tokenHash, user_id: userRowId, expires_at: expiresAt, expires_at_date: new Date(expiresAt), created_at: createdAt });
@@ -144,7 +160,8 @@ export function createAuthRepo({ db, client, supportsTransactions }) {
       const c = user && await companies.findOne({ _id: companyId });
       if (!c) return undefined;
       return { companyName: c.company_name, pan: c.pan, msme: c.msme, address1: c.address1, address2: c.address2, country: c.country, countryCode: c.country_code,
-        state: c.state, city: c.city, postal: c.postal, contactName: c.contact_name, email: c.email, phone: c.phone_e164, registeredAt: c.created_at, emailVerified: user.email_verified };
+        state: c.state, city: c.city, postal: c.postal, contactName: c.contact_name, email: c.email, phone: c.phone_e164, registeredAt: c.created_at, emailVerified: user.email_verified,
+        industry:c.industry,industryOther:c.industry_other,companySize:c.company_size,description:c.description,website:c.website,linkedin:c.linkedin,designation:c.designation,approvalStatus:c.approval_status||'PENDING_APPROVAL',policyAcceptance:c.policy_acceptance };
     },
     async getCompanyLocation(companyId) { const c = await companies.findOne({ _id: companyId }); return c ? { email: c.email, country: c.country, country_code: c.country_code } : undefined; },
     async getCompanyContact(companyId) { const c = await companies.findOne({ _id: companyId }); return c ? { email: c.email, contact_name: c.contact_name } : undefined; },

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { registrationFields } from '../testSupport/v2-fixtures.js';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { skip, useThrowawayDb } from '../testSupport/mongo.js';
@@ -40,9 +41,10 @@ const extractSetupToken = message => new URL(message.text.match(/https?:\/\/\S+/
 async function registerAndVerify(email, { deliverInitialSetup = true, resendOtp = false } = {}) {
   const registrationMessageCount = sent.length;
   const registration = await request('/api/registrations', {
+    ...registrationFields,
     companyName: 'Northstar Labs', pan: 'ABCPC1234F', msme: '', address1: '10 Main Street', address2: '',
     country: 'India', countryCode: 'IN', state: 'Maharashtra', city: 'Pune', postal: '411001',
-    contactName: 'Aanya Sharma', email, phone: '',
+    contactName: 'Aanya Sharma', email, phone: registrationFields.phone,
   });
   assert.equal(registration.status, 201);
   let otpMessage = sent[registrationMessageCount];
@@ -96,6 +98,7 @@ test('password setup delivery recovery persists, rotates tokens, rate-limits, co
   const failed = await registerAndVerify('second@company.example', { deliverInitialSetup: false });
   assert.equal(failed.user.password_setup_status, 'PENDING');
   assert.equal((await request('/api/registrations', {
+    ...registrationFields,
     companyName: 'Duplicate Co', pan: 'ABCPC1234F', address1: '10 Main Street', country: 'India', countryCode: 'IN',
     state: 'Maharashtra', city: 'Pune', postal: '411001', contactName: 'Aanya Sharma', email: 'second@company.example',
   })).status, 409, 'recovery must not create another registration');

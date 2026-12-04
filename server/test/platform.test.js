@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { skip, useThrowawayDb } from '../testSupport/mongo.js';
+import { challengeFields } from '../testSupport/v2-fixtures.js';
 
 process.env.NODE_ENV = 'test';
 process.env.OTP_HMAC_SECRET = 'platform-test-only-otp-pepper-32-characters-long';
@@ -34,7 +35,7 @@ async function request(path, { method = 'GET', body, cookie, headers = {}, raw }
 async function companySession(companyId, email) {
   const timestamp = new Date().toISOString();
   const accountId = newId(); const token = newSecret();
-  await db.collection('companies').insertOne({ _id: companyId, company_name: 'Test Company', address1: '1 Test Road', country: 'India', country_code: 'IN', city: 'Pune', contact_name: 'Company Owner', email, status: 'VERIFIED', created_at: timestamp, verified_at: timestamp });
+  await db.collection('companies').insertOne({ _id: companyId, company_name: 'Test Company', address1: '1 Test Road', country: 'India', country_code: 'IN', city: 'Pune', contact_name: 'Company Owner', email, status: 'VERIFIED', approval_status: 'APPROVED', created_at: timestamp, verified_at: timestamp });
   await db.collection('users').insertOne({ _id: accountId, company_id: companyId, user_id: `OSF-${companyId}`, password_hash: 'test-only-hash', created_at: timestamp, email_verified: 1, must_change_password: 0, password_setup_status: 'COMPLETED' });
   const expires = Date.now() + 10 * 60 * 1000; // generous margin: this test makes many real round-trips to Mongo
   await db.collection('sessions').insertOne({ token_hash: sha256(token), user_id: accountId, expires_at: expires, expires_at_date: new Date(expires), created_at: timestamp });
@@ -97,6 +98,7 @@ test('schema indexes and student/company flows preserve ownership and answer-key
 
   const now = Date.now();
   const challengeResponse = await request('/api/company/challenges', { method: 'POST', cookie: company.cookie, body: {
+    ...challengeFields(),
     roleTitle: 'Frontend Challenge', taskDescription: 'Build a small responsive page.', requiredSkills: ['JavaScript', 'CSS'],
     applicationOpensAt: new Date(now - 3600000).toISOString(), applicationClosesAt: new Date(now + 86400000).toISOString(),
     individualTaskDurationDays: 2,
@@ -121,7 +123,7 @@ test('schema indexes and student/company flows preserve ownership and answer-key
   const applicationResponse = await request(`/api/student/challenges/${challengeId}/applications`, { method: 'POST', cookie: studentCookie, body: {} });
   assert.equal(applicationResponse.status, 201);
   const application = applicationResponse.body.application;
-  assert.equal(Date.parse(application.individualDeadline) - Date.parse(application.appliedAt), 2 * 86400000);
+  assert.equal(application.individualDeadline, null); // Timer starts after company acceptance and explicit start.
   assert.equal((await request(`/api/student/challenges/${challengeId}/applications`, { method: 'POST', cookie: studentCookie, body: {} })).status, 409);
   assert.equal((await request(`/api/student/applications/${application.id}/submission`, { method: 'PUT', cookie: studentCookie, body: { githubUrl: 'https://github.com/aarav/project' } })).status, 409);
   assert.equal((await request(`/api/student/applications/${application.id}/file`, { method: 'PUT', cookie: studentCookie, raw: Buffer.from('test file'), headers: { 'content-type': 'text/plain', 'x-file-name': 'notes.txt' } })).status, 409);
@@ -134,8 +136,11 @@ test('schema indexes and student/company flows preserve ownership and answer-key
   assert.equal(history[0].isPaid, false);
   assert.ok(history[0].applicationOpensAt);
   assert.deepEqual((await request('/api/student/applications', { cookie: secondStudentCookie })).body.applications, []);
-  assert.equal((await request(`/api/student/applications/${application.id}/start`, { method: 'POST', cookie: studentCookie, body: {} })).body.application.status, 'IN_PROGRESS');
-  assert.equal((await request(`/api/student/applications/${application.id}/start`, { method: 'POST', cookie: studentCookie, body: {} })).body.application.individualDeadline, application.individualDeadline);
+  assert.equal((await request(`/api/company/applications/${application.id}/accept`,{method:'POST',cookie:company.cookie})).status,200);
+  const started=await request(`/api/student/applications/${application.id}/start`, { method: 'POST', cookie: studentCookie, body: {} });
+  assert.equal(started.body.application.status,'IN_PROGRESS');application.individualDeadline=started.body.application.individualDeadline;
+  assert.equal(Date.parse(application.individualDeadline)-Date.parse(started.body.application.startedAt),2*86400000);
+  assert.equal((await request(`/api/student/applications/${application.id}/start`, { method: 'POST', cookie: studentCookie, body: {} })).status,409);
   assert.equal((await request(`/api/company/challenges/${challengeId}/applications`, { cookie: otherCompany.cookie })).status, 404);
   assert.equal((await request(`/api/company/applications/${application.id}`, { cookie: otherCompany.cookie })).status, 404);
   assert.equal((await request(`/api/company/challenges/${challengeId}`, { method: 'PUT', cookie: company.cookie, body: { individualTaskDurationDays: 5 } })).status, 409);
@@ -180,8 +185,9 @@ test('schema indexes and student/company flows preserve ownership and answer-key
   assert.equal((await request(`/api/company/applications/${application.id}/file`, { cookie: company.cookie })).status, 200);
   assert.equal((await request(`/api/student/applications/${application.id}/submission`, { cookie: studentCookie })).body.submission.file.name, 'notes.txt');
   assert.equal((await request(`/api/student/applications/${application.id}/submission`, { method: 'PUT', cookie: studentCookie, body: { githubUrl: 'https://github.com/aarav/updated', fileReference: upload.body.file.id } })).status, 200);
-  assert.equal((await request(`/api/company/applications/${application.id}/evaluation`, { method: 'PUT', cookie: company.cookie, body: { rating: 5, feedback: 'Clear work.', isShortlisted: true } })).status, 200);
-  assert.equal((await request('/api/student/applications', { cookie: studentCookie })).body.applications[0].evaluation.isShortlisted, 1);
+  await db.collection('applications').updateOne({_id:application.id},{$set:{individual_deadline:new Date(Date.now()-1000).toISOString()}});
+  assert.equal((await request(`/api/company/applications/${application.id}/evaluation/publish`, { method: 'POST', cookie: company.cookie, body: { scores:[{criterionId:'1',marks:10}], feedback: 'Clear work.' } })).status, 200);
+  assert.equal((await request('/api/student/applications', { cookie: studentCookie })).body.applications[0].evaluation.weightedTotal,100);
   assert.equal((await request(`/api/company/applications/${application.id}/file`, { cookie: otherCompany.cookie })).status, 404);
 
   const assessmentResponse = await request('/api/company/assessments', { method: 'POST', cookie: company.cookie, body: { title: 'JavaScript Basics', relatedSkill: 'JavaScript', durationMinutes: 30 } });
@@ -252,11 +258,13 @@ test('schema indexes and student/company flows preserve ownership and answer-key
   assert.equal((await request(`/api/student/assessment-attempts/${expiringAttemptId}/answers`, { method: 'PUT', cookie: studentCookie, body: { answers: [], finalize: true } })).status, 409);
   assert.equal((await request(`/api/student/assessments/${expiringId}/attempts`, { method: 'POST', cookie: studentCookie, body: {} })).status, 409);
 
-  const talent = await request('/api/company/talent?skills=JavaScript,CSS&college=Institute', { cookie: company.cookie });
+  assert.equal((await request('/api/company/talent?college=Institute',{cookie:company.cookie})).status,403);
+  const talent = await request('/api/company/talent?skills=JavaScript,CSS', { cookie: company.cookie });
   assert.equal(talent.status, 200);
   assert.equal(talent.body.students[0].matchCount, 1);
   assert.deepEqual(talent.body.students[0].matchedSkills, ['JavaScript']);
-  assert.equal(talent.body.students[0].resumeReference, 'https://example.com/aarav-resume.pdf');
+  assert.equal(talent.body.students[0].resumeReference, undefined);
+  assert.equal(talent.body.students[0].college,undefined);
   assert.equal((await request(`/api/company/talent/${studentId}`)).status, 401);
   assert.equal((await request(`/api/company/talent/${studentId}`, { cookie: company.cookie })).status, 200);
   assert.equal((await request(`/api/company/talent/${studentId}`, { cookie: otherCompany.cookie })).status, 200);
@@ -266,6 +274,7 @@ test('schema indexes and student/company flows preserve ownership and answer-key
   assert.equal((await request('/api/company/saved-students', { cookie: otherCompany.cookie })).body.students[0].id, secondStudentId);
 
   const expiredChallenge = await request('/api/company/challenges', { method: 'POST', cookie: company.cookie, body: {
+    ...challengeFields(),
     roleTitle: 'Expired State Check', taskDescription: 'Test server-side application expiry.', requiredSkills: ['JavaScript'],
     applicationOpensAt: new Date(Date.now() - 3600000).toISOString(), applicationClosesAt: new Date(Date.now() + 86400000).toISOString(), individualTaskDurationDays: 1,
   } });
@@ -273,6 +282,7 @@ test('schema indexes and student/company flows preserve ownership and answer-key
   assert.equal((await request(`/api/company/challenges/${expiredChallengeId}/publish`, { method: 'POST', cookie: company.cookie })).status, 200);
   const secondApplication = await request(`/api/student/challenges/${expiredChallengeId}/applications`, { method: 'POST', cookie: secondStudentCookie, body: {} });
   const secondApplicationId = secondApplication.body.application.id;
+  assert.equal((await request(`/api/company/applications/${secondApplicationId}/accept`,{method:'POST',cookie:company.cookie})).status,200);
   assert.equal((await request(`/api/company/challenges/${expiredChallengeId}/close`, { method: 'POST', cookie: company.cookie })).status, 200);
   assert.equal((await request(`/api/student/applications/${secondApplicationId}/submission`, { method: 'PUT', cookie: secondStudentCookie, body: { githubUrl: 'https://github.com/another/project' } })).status, 409);
   assert.equal((await request(`/api/student/applications/${secondApplicationId}/start`, { method: 'POST', cookie: secondStudentCookie, body: {} })).status, 200);

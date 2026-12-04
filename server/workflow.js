@@ -1,0 +1,30 @@
+import express from 'express';
+import { field } from './registration.js';
+const route=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
+export function challengeResponse(c) {
+  return {id:c._id,companyId:c.company_id,roleTitle:c.role_title,taskDescription:c.task_description,requiredSkills:c.required_skills,status:c.status,
+    challengeType:c.challenge_type,domain:c.domain,expectedDeliverables:c.expected_deliverables,difficulty:c.difficulty,opportunityType:c.opportunity_type,
+    allowedSubmissionFormats:c.allowed_submission_formats,isPaid:Boolean(c.is_paid),compensationDetails:c.compensation_details,candidateCount:c.candidate_count,
+    acceptedCount:c.accepted_count||0,applicationOpensAt:c.application_opens_at,applicationClosesAt:c.application_closes_at,overallDeadline:c.overall_deadline,
+    individualTaskDurationDays:c.individual_task_duration_days,evaluationCriteria:c.evaluation_criteria,reference:c.reference,language:c.language,extraInformation:c.extra_information,
+    createdAt:c.created_at,updatedAt:c.updated_at};
+}
+const appResponse=a=>({id:a._id,challengeId:a.challenge_id,status:a.status,appliedAt:a.applied_at,startedAt:a.started_at,individualDeadline:a.individual_deadline});
+export function createWorkflowRouter({workflow:w,companyAuth,studentAuth}) {
+  const r=express.Router();
+  r.get('/company/challenges/:id',companyAuth,route(async(req,res)=>res.json({challenge:challengeResponse(await w.read(req.params.id,req.session.company_id))})));
+  r.get('/company/applications/:id/evaluation',companyAuth,route(async(req,res)=>res.json({evaluation:await w.review(req.params.id,req.session.company_id)})));
+  r.post('/company/challenges',companyAuth,route(async(req,res)=>res.status(201).json({challenge:challengeResponse(await w.create(req.body,req.session.company_id))})));
+  r.put('/company/challenges/:id',companyAuth,route(async(req,res)=>res.json({challenge:challengeResponse(await w.edit(req.params.id,req.body,req.session.company_id))})));
+  for(const [action,to] of Object.entries({publish:'PUBLISHED',pause:'PAUSED',resume:'PUBLISHED',close:'CLOSED',archive:'ARCHIVED'}))r.post(`/company/challenges/:id/${action}`,companyAuth,route(async(req,res)=>res.json({challenge:challengeResponse(await w.transition(req.params.id,to,req.session.company_id))})));
+  r.post('/company/challenges/:id/extend-deadline',companyAuth,route(async(req,res)=>res.json({challenge:challengeResponse(await w.edit(req.params.id,{applicationClosesAt:req.body.applicationClosesAt,overallDeadline:req.body.overallDeadline},req.session.company_id))})));
+  r.post('/student/challenges/:id/applications',studentAuth,route(async(req,res)=>res.status(201).json({application:appResponse(await w.apply(req.params.id,req.student.student_id))})));
+  r.post('/student/applications/:id/start',studentAuth,route(async(req,res)=>res.json({application:appResponse(await w.start(req.params.id,req.student.student_id))})));
+  r.post('/student/applications/:id/withdraw',studentAuth,route(async(req,res)=>res.json(await w.withdraw(req.params.id,req.student.student_id))));
+  for(const [action,accept] of Object.entries({accept:true,reject:false}))r.post(`/company/applications/:id/${action}`,companyAuth,route(async(req,res)=>res.json({application:appResponse(await w.decide(req.params.id,req.session.company_id,accept,req.body?.reason?field(req.body.reason,'Reason',1,2000):''))})));
+  r.put('/company/applications/:id/evaluation',companyAuth,route(async(req,res)=>res.json({evaluation:await w.evaluate(req.params.id,req.session.company_id,req.body,false)})));
+  r.post('/company/applications/:id/evaluation/publish',companyAuth,route(async(req,res)=>res.json({evaluation:await w.evaluate(req.params.id,req.session.company_id,req.body,true)})));
+  r.post('/company/applications/:id/decision',companyAuth,route(async(req,res)=>res.json(await w.candidateDecision(req.params.id,req.session.company_id,req.body?.outcome,req.body?.internalNotes?field(req.body.internalNotes,'Notes',1,5000):''))));
+  r.get('/company/challenges/:id/rankings',companyAuth,route(async(req,res)=>res.json({rankings:await w.ranking(req.params.id,req.session.company_id)})));
+  return r;
+}
