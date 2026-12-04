@@ -1,5 +1,7 @@
 # OSF Portal Implementation Progress
 
+> Historical implementation notes, retained for context. SQLite, mock-only authentication, dark themes and earlier missing-feature statements below describe old phases, not the current platform. Current implementation and verification live in README.md, docs/MASTER_PLAN.md and docs/handoff/STATE.md. MongoDB is now the only database.
+
 ## Scope and repository findings
 
 - The supplied `E:\OSF-Intership` workspace was empty: no source files, framework, routes, backend, or package scripts were present.

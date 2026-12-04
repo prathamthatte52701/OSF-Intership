@@ -1,315 +1,135 @@
-# OSF Company Portal
+# OSF Platform
 
-A company registration and account portal for **Our Startup Freelancer (OSF)**. The application supports India-only company registration, email verification, secure password setup, authenticated sign-in, and company profile management.
+A working student, company and admin platform for **Our Startup Freelancer**. Companies publish practical challenges, accept participants, review work against transparent criteria, and make manual hiring decisions. Students keep control over their private information.
 
-> **Project status:** Local development application. Configure and verify production hosting, database operations, email delivery, domain security, and operational monitoring before using this portal in production.
+The stack is React, Vite, JavaScript, Node.js, Express and MongoDB. MongoDB is the only database. The portals share a light design system: lavender for students/companies and green for admin. The existing landing page is preserved, with policy links added.
 
-## Features
+## Start locally
 
-### Company registration
-- Registration is restricted to companies in India.
-- Company name, contact person, email, address, state, city, and six-digit PIN Code are required.
-- PAN, MSME registration, address line 2, and Indian phone number are optional.
-- PAN is validated when provided.
-- State and city selections use the India location dataset; the backend validates that the city belongs to the selected state.
-- Email addresses are checked for duplicates without case sensitivity.
+The verified development runtime is Node.js **24.13.1**. Install workspace dependencies from the repository root:
 
-### Email verification and account setup
-- A six-digit OTP is sent to the registered email address.
-- OTP values are stored as HMAC-SHA-256 hashes and expire after five minutes.
-- After email verification, the user receives a one-time password setup link.
-- Password setup links expire after 30 minutes and can only be used once.
-- Passwords are hashed using Argon2id.
-
-### Account and company profile
-- Sign in using the OSF User ID and password.
-- Authenticated sessions use an HTTP-only cookie and server-side session records.
-- View and update company profile information.
-- The verified company email is read-only in the profile editor.
-- Change the account password.
-- Log out by invalidating the server-side session and clearing the session cookie.
-- Light and dark themes are available.
-
-### Student and platform foundation
-- Student accounts are separate from the company-only `users` table and use email verification, Argon2id password hashes, and their own HTTP-only session cookie.
-- Student profiles store searchable skills and linked projects; professional links, resume references, education, and location remain optional.
-- Companies can publish live challenges, review applicants and submissions, record manual ratings/feedback/shortlists, and create manually reviewed MCQ assessments.
-- Talent discovery filters stored student skills and college information and reports the matching skills directly. Companies can save student profiles.
-- Task files are stored under the ignored local `server/uploads/` directory; MongoDB stores metadata and an opaque file reference.
-
-### Contact page
-- The Contact Us page is present.
-- Support email, phone, and office address are currently marked as **not configured**. These are placeholders, not real OSF contact details.
-- The page does not currently submit a contact message.
-
-## Technology stack
-
-| Layer | Technology |
-| --- | --- |
-| Frontend | React, Vite, JavaScript |
-| Backend | Node.js, Express |
-| Database | MongoDB (official `mongodb` driver) |
-| Email | Nodemailer with Gmail SMTP |
-| Password hashing | Argon2id |
-| OTP protection | HMAC-SHA-256 |
-| Phone validation | libphonenumber-js |
-| India location data | country-state-city |
-| HTTP security | Helmet, express-rate-limit, HTTP-only session cookies |
-
-## Repository structure
-
-```text
-.
-├── client/
-│   ├── public/              # Static assets, including OSF branding
-│   ├── src/
-│   │   ├── api.js            # Frontend API client
-│   │   ├── india.js          # India state, city and phone helpers
-│   │   ├── CompanyProfile.jsx
-│   │   ├── ContactUs.jsx
-│   │   ├── main.jsx          # Application entry and page flows
-│   │   └── styles.css
-│   └── vite.config.js        # Vite server and /api proxy
-├── server/
-│   ├── env.js                # Root .env loading
-│   ├── index.js              # Express API and routes
-│   ├── mail.js               # Nodemailer email templates and transport
-│   ├── repositories/mongo/   # MongoDB repositories and index definitions
-│   ├── platform.js           # Student, challenge, assessment, and talent APIs
-│   ├── security.js           # OTP, token and password security helpers
-│   └── validation.js         # Server-side registration/profile validation
-├── .env.example
-├── .gitignore
-└── package.json              # npm workspaces and root scripts
-```
-
-## Prerequisites
-
-- Node.js (use a current LTS release).
-- npm.
-- A Gmail account with 2-Step Verification enabled and a Gmail App Password, if real email delivery is required.
-
-## Run locally
-
-### 1. Install dependencies
-
-Run these commands from the repository root:
-
-```bash
-npm install
-```
-
-### 2. Configure environment variables
-
-Create a root-level `.env` file by copying the example:
-
-**Windows PowerShell**
 ```powershell
+npm install
 Copy-Item .env.example .env
 ```
 
-**macOS / Linux**
-```bash
-cp .env.example .env
-```
-
-Configure the values:
+Fill in the ignored root `.env` file. Use a development MongoDB replica set or Atlas cluster; critical approval, capacity, consent and reset operations require transactions and fail closed on unsupported standalone servers.
 
 ```dotenv
 PORT=4000
 VITE_AUTH_MODE=api
-MONGODB_URI=mongodb+srv://USER:PASSWORD@CLUSTER_HOST
+VITE_UI_PREVIEW=false
+MONGODB_URI=<your-private-development-connection-string>
+MONGODB_DB=osf_dev_local
 APP_ORIGIN=http://localhost:3000
-
-EMAIL_USER=your-gmail-address@gmail.com
-EMAIL_APP_PASSWORD=your-gmail-app-password
+OTP_HMAC_SECRET=<random-secret-at-least-32-characters>
+EMAIL_USER=<gmail-sender-if-real-email-is-needed>
+EMAIL_APP_PASSWORD=<gmail-app-password>
 EMAIL_FROM_NAME=OSF Admin
-
-OTP_HMAC_SECRET=replace-with-a-random-secret-of-at-least-32-characters
 ```
 
-Environment variable reference:
+Never put real credentials in tracked files. URL-encode special characters in MongoDB passwords. Set an explicit database name so deployment does not silently use MongoDB's default `test` database. `TRUST_PROXY` is optional and must equal the number of reverse proxies you control; leave it unset locally. Set `NODE_ENV=production` only for a properly configured HTTPS deployment. Production cookies are Secure, HTTP-only and SameSite=Lax.
 
-| Variable | Purpose |
-| --- | --- |
-| `PORT` | Express API port. Defaults to `4000`. |
-| `VITE_AUTH_MODE` | Use `api` for backend authentication. The explicit `mock` value selects the browser demo mode. |
-| `VITE_UI_PREVIEW` | Set to `true` only for an explicitly enabled preview build to show the Desktop/Mobile preview switcher; Vite development shows it automatically. |
-| `MONGODB_URI` | Required. MongoDB connection string (URL-encode special characters in the password). |
-| `MONGODB_DB` | Optional database name; defaults to the one in the URI. |
-| `APP_ORIGIN` | Frontend origin used to create password setup links. |
-| `EMAIL_USER` | Gmail account used as the sender. |
-| `EMAIL_APP_PASSWORD` | Gmail App Password used by Nodemailer. |
-| `EMAIL_FROM_NAME` | Display name shown as the email sender. |
-| `OTP_HMAC_SECRET` | Random server-side secret used to HMAC OTP values. Must contain at least 32 characters. |
-
-**Email configuration:** The backend can start without Gmail credentials, but real OTP and password setup emails will not be delivered. The health endpoint reports whether the email credentials are configured; this is not a delivery test.
-
-**Secret handling:** Never commit `.env`, expose Gmail credentials in frontend code, or share the Gmail App Password. The repository ignores local environment files.
-
-### 3. Start the frontend and backend
-
-From the repository root:
-
-```bash
+```powershell
 npm run dev
 ```
 
-Run from the repository root to start both services:
+- Website and company portal: [localhost:3000](http://localhost:3000)
+- Student portal: [localhost:3000/student/login](http://localhost:3000/student/login)
+- Admin: [localhost:3000/admin/login](http://localhost:3000/admin/login)
+- API health: [localhost:4000/api/health](http://localhost:4000/api/health)
 
-- Frontend: http://localhost:3000
-- Backend API: http://localhost:4000
-- API health check: http://localhost:4000/api/health
+Vite proxies `/api` to port 4000. `OSF_API_ORIGIN` can override the proxy target. `npm run server` starts only the API. `npm run build` builds the client into `dist/`; `npm run preview` previews it. A production host must serve SPA deep links and forward `/api` to Express; this repository is not an automatically deployed hosting configuration.
 
-Vite proxies requests beginning with `/api` to the backend.
+## Company journey
 
-Stop the development processes with `Ctrl+C`.
+Registration has four steps: company information, representative, headquarters, review and policy acceptance. Industry, size, description, representative designation and phone are required; Gmail/public email providers are accepted. Optional logo uploads support PNG/JPEG/WebP up to 2 MB with a single-use temporary upload reference. India is currently supported, with centralized country/location validation. PAN and MSME remain optional.
 
-### Run each service separately
+Terms and Privacy are versioned **drafts for OSF legal review**. Both must be actively accepted, and the server records the versions and timestamp. These drafts are not legally verified.
 
-Start only the Express API from the `server/` directory:
+Email OTP verification and a single-use password setup link lead to company sign-in. Email verification does not imply company approval. Pending, under review, more-information-required, rejected and suspended companies can manage permitted account/profile functions, but operational APIs are locked. Admin decisions, corrections, controlled reapplication, identity reapproval, suspension and history are implemented on the server.
 
-```bash
-npm run server
+Approved companies create draft hiring or skill-development challenges, preview, publish, pause, resume, close, extend deadlines and archive them. Requirements include deliverables, allowed formats, accepted capacity, application window, individual duration, final deadline and weighted criteria. Material requirements lock after applications exist.
+
+Students apply first. Companies accept or reject; acceptance reserves a slot atomically. Students can withdraw before starting. An accepted student explicitly starts their timer, only if the full duration fits before the final deadline. Pausing blocks new applications while existing participants continue. Company suspension preserves work and remaining time; admin resumption never reopens previously closed/archived challenges.
+
+Evaluation starts only after the individual's deadline. Companies can save incomplete drafts, publish complete criterion scores, keep internal notes separate from public feedback, inspect tied rankings and manually shortlist/select/not-select. Published evaluations are immutable. Rankings never select candidates automatically.
+
+## Students, privacy and consent
+
+Students retain account verification/recovery, profiles, searchable skills, projects, challenge discovery, drafts, uploads and skill assessments. They can view their own published scores, feedback, decisions, deadlines and performance history. Submission revisions are allowed until the individual deadline.
+
+Companies normally see only the student's name, skills and previous work, plus authorized challenge participation/submission data. Contact details, education, location and resumes are not exposed through talent discovery, saved profiles, applicant lists, analytics or CSV. College filtering is rejected. Students should avoid putting sensitive contact information in voluntarily shared project descriptions, external links or submitted work.
+
+Private information requires a selected hiring candidate, specific requested fields and reason, admin review, explicit student consent, then admin approval of that exact scope. Grants are company/student/scope-specific. Withdrawal blocks future platform access. Previously obtained external copies cannot automatically be recalled.
+
+## Admin and session security
+
+There is one admin role and no public signup. Create the first account using process-only environment variables, not command-line passwords:
+
+```powershell
+# Set OSF_ADMIN_EMAIL and OSF_ADMIN_PASSWORD privately in this process first.
+node server/scripts/bootstrap-admin.js
+# Clear those environment variables afterwards.
 ```
 
-Or run the server workspace script from the repository root:
+Bootstrap is single-use. For local-operator password recovery, set `OSF_ADMIN_RESET_CONFIRM` to exactly the admin email and run `node server/scripts/bootstrap-admin.js --reset-password`; all admin sessions are revoked. Never commit or paste the password into logs.
 
-```bash
-npm run dev --workspace @osf/server
-```
+Admin provides company review/approval, student suspension/reinstatement, challenge monitoring, consent review, audit logs, real analytics and session controls. There is no standalone admin suspension of individual challenges.
 
-Start only the Vite frontend from the `client/` directory:
-
-```bash
-npm run dev
-```
-
-Or run the client workspace script from the repository root:
-
-```bash
-npm run dev --workspace @osf/client
-```
-
-When running the client on its own, start the API separately so `/api` requests have a backend to reach.
-
-## Available scripts
-
-Run scripts from the repository root:
-
-| Command | Description |
-| --- | --- |
-| `npm install` | Install workspace dependencies. |
-| `npm run dev` | Start the API and Vite frontend together. |
-| `npm run server` | Start only the Express API. |
-| `npm run build` | Build the frontend for production. |
-| `npm run preview` | Preview the built frontend using Vite. |
-
-The frontend build output is written to the root `dist/` directory.
-
-## Registration and authentication flow
-
-1. **Register:** The React application sends company details to `POST /api/registrations`.
-2. **Validate and store:** Express validates the submitted data and saves the registration in MongoDB.
-3. **Send OTP:** The backend generates a six-digit OTP and uses Nodemailer with Gmail SMTP to send the verification email.
-4. **Verify email:** The user submits the OTP to `POST /api/registrations/:id/verify-email`. The backend checks its hash, expiry, and attempt limit.
-5. **Set password:** After verification, the backend creates a one-time setup token and sends a password setup link by email.
-6. **Create credentials:** The user submits a password and setup token to `POST /api/auth/setup-password`. The password is hashed using Argon2id.
-7. **Sign in:** The user signs in through `POST /api/auth/login` using the generated OSF User ID and password.
-8. **Use protected pages:** The browser sends the HTTP-only session cookie with API requests. The backend validates the session before returning profile data.
-9. **Sign out:** `POST /api/auth/logout` deletes the server-side session and expires the cookie.
-
-## API overview
-
-| Method | Endpoint | Purpose |
+| Account | Normal session | Remember Me |
 | --- | --- | --- |
-| GET | `/api/health` | API health and email-configuration status |
-| POST | `/api/registrations` | Create a company registration and send OTP |
-| POST | `/api/registrations/:id/resend-otp` | Send a replacement OTP |
-| POST | `/api/registrations/:id/verify-email` | Verify the registration email |
-| POST | `/api/registrations/:id/resend-setup` | Resend the password setup link |
-| POST | `/api/auth/resend-password-setup` | Request password setup recovery |
-| POST | `/api/auth/setup-password` | Set the account password |
-| POST | `/api/auth/login` | Authenticate with OSF User ID and password |
-| GET | `/api/auth/session` | Check the current authenticated session |
-| POST | `/api/auth/logout` | Invalidate the current session |
-| GET | `/api/company/profile` | Get the authenticated company's profile |
-| POST | `/api/company/profile` | Update the authenticated company's profile |
-| POST | `/api/auth/change-password` | Change the authenticated user's password |
+| Student | Session cookie, up to 12h | Persistent cookie, up to 30d |
+| Company | Session cookie, up to 12h | Persistent cookie, up to 30d |
+| Admin | Session cookie, up to 4h | Unavailable |
 
-Platform APIs use the authenticated student or company session as the owner identity; request body IDs are never used to select a company or student owner.
+All roles have logout, sign out all devices and credential-change/reset revocation. Company/student password changes rotate the current cookie and invalidate every old token; admin password changes require a new sign-in. Admins alone can inspect/revoke individual own sessions. Raw session tokens are never returned by session APIs or stored in MongoDB; secure hashes are used. Request-origin checks, authorization, rate limits, Argon2id, OTP HMAC and expiration checks remain server-side.
 
-| Method | Endpoint | Purpose |
-| --- | --- | --- |
-| POST | `/api/student/auth/register` | Create a student account and send an email verification code |
-| POST | `/api/student/auth/verify-email` | Verify a student email using its six-digit code |
-| POST | `/api/student/auth/resend-otp` | Resend the student verification code |
-| POST | `/api/student/auth/login` | Sign in with student email and password |
-| GET | `/api/student/auth/session` | Check the student session |
-| POST | `/api/student/auth/logout` | Revoke the student session |
-| GET / PUT | `/api/student/profile` | Get or update the signed-in student's profile |
-| POST / PUT / DELETE | `/api/student/projects`, `/api/student/projects/:id` | Manage the signed-in student's projects |
-| GET | `/api/students/:id` | Retrieve permitted public profile fields |
-| GET | `/api/challenges`, `/api/challenges/:id` | Browse published challenges |
-| POST | `/api/company/challenges` | Create a draft challenge |
-| GET / PUT | `/api/company/challenges`, `/api/company/challenges/:id` | List or update owned challenges |
-| POST | `/api/company/challenges/:id/publish` | Publish an owned challenge |
-| POST | `/api/company/challenges/:id/close` | Close an owned challenge to new applications |
-| POST | `/api/student/challenges/:id/applications` | Apply during the challenge application window |
-| POST | `/api/student/applications/:id/start` | Mark an active task as in progress |
-| GET | `/api/student/applications` | View own applications, submissions, and permitted evaluations |
-| GET | `/api/company/challenges/:id/applications`, `/api/company/applications/:id` | Review applicants to owned challenges |
-| PUT | `/api/student/applications/:id/file` | Upload a task file as raw bytes with `X-File-Name` and MIME type headers |
-| PUT | `/api/student/applications/:id/submission` | Submit GitHub/deployed links, file reference, or supporting information |
-| GET | `/api/student/applications/:id/submission`, `/api/company/applications/:id/submission` | Retrieve a submission for its student or challenge owner |
-| GET | `/api/student/applications/:id/file`, `/api/company/applications/:id/file` | Download an authorized submission file |
-| PUT | `/api/company/applications/:id/evaluation` | Record a manual 1–5 rating, feedback, and shortlist decision |
-| POST / GET | `/api/company/assessments` | Create or list owned MCQ assessments |
-| PUT | `/api/company/assessments/:id` | Update an owned draft assessment |
-| POST / PUT / DELETE | `/api/company/assessments/:id/questions` | Manage questions on an owned draft assessment |
-| POST | `/api/company/assessments/:id/publish`, `/api/company/assessments/:id/close` | Publish or close an owned assessment |
-| GET | `/api/student/assessments`, `/api/student/assessments/:id` | Browse available assessments without answer keys |
-| POST | `/api/student/assessments/:id/attempts` | Start one attempt for an assessment |
-| GET | `/api/student/assessment-attempts`, `/api/student/assessment-attempts/:id` | View own assessment attempts |
-| PUT | `/api/student/assessment-attempts/:id/answers` | Save draft answers with `{ "finalize": false }`; finalize with `{ "finalize": true }` (omitting `finalize` preserves the original final-submit behavior) |
-| GET | `/api/company/assessments/:id/attempts`, `/api/company/assessment-attempts/:id` | Review attempts for an owned assessment |
-| PUT | `/api/company/assessment-attempts/:id/evaluation` | Record a manual assessment score and feedback |
-| GET | `/api/company/talent`, `/api/company/talent/:id` | Search profiles and inspect skill overlaps/projects |
-| GET / POST / DELETE | `/api/company/saved-students`, `/api/company/saved-students/:studentId` | Manage saved student profiles |
+## Notifications and analytics
 
-Protected endpoints require a valid session cookie. The backend derives company ownership from the authenticated session; clients do not select the company record to read or update.
+Database-backed in-app notifications cover applications, submissions, decisions, approval, consent and suspension. Each role has unread counts and read-one/read-all controls. Companies can announce updates to their own participants. A startup/60-second durable scan delivers idempotent 24h and 1h deadline reminders. These events do not send email; authentication-related emails remain unchanged.
 
-## Security notes
+Role dashboards use actual scoped data. Company includes KPIs, deadlines, activity and a challenge funnel; student includes participation and published results; admin includes review queues, account totals and trends. Date-only end filters include the full selected UTC day. CSV exports exclude private student fields and escape spreadsheet formulas.
 
-- Registration and profile data are validated on the backend; frontend validation is for user experience only.
-- The backend enforces India-only registration and validates state/city combinations.
-- OTPs are stored as HMAC-SHA-256 hashes, expire after five minutes, and have a limited number of verification attempts.
-- OTP resend requests have a 60-second cooldown and a maximum of five sends per hour.
-- Password setup tokens are stored as hashes, expire after 30 minutes, and are single-use.
-- Passwords are hashed using Argon2id.
-- API requests are rate-limited, and Helmet supplies common HTTP security headers.
-- Session identifiers are stored as hashes in MongoDB. The browser cookie is HTTP-only and uses SameSite=Lax; the Secure attribute is enabled in production.
-- Student session identifiers use a separate table and cookie; student emails are verified with HMAC-protected OTPs before login.
-- Challenge applicant task deadlines are snapshotted at apply time and are independent from the public application window.
-- Submission uploads are limited to 10 MB and accepted only for matching PDF, TXT, ZIP, PNG, or JPG extension/MIME/content signatures. Files are saved under `server/uploads/`; the directory is not served publicly.
-- Assessment answer keys are returned only to the owning company. Student APIs return questions and selected answers without correct answers; scores and reviews are entered manually.
-- The default session lifetime is 12 hours.
-- Keep all credentials and secrets on the server.
+## Test and review
 
-## Database and local data
+```powershell
+# Existing and new backend unit/integration/break tests; each database is isolated.
+npm test --workspace @osf/server
+# Real Edge browser: registration through consent withdrawal + responsive/a11y checks.
+npm run test:browser --workspace @osf/client
+npm run build
+```
 
-The application uses MongoDB (for example MongoDB Atlas) via `MONGODB_URI`. Collections are created on first write and indexes are (re)created idempotently at server startup from `server/repositories/mongo/ensureIndexes.js`; there are no migrations to run. Back up the database (Atlas backups or `mongodump`) before manual changes. Tests that need a database (`npm test` in `server/`) run against a throwaway `osf_test_<random>` database and are skipped when `MONGODB_URI` is not set.
+The browser harness uses Playwright and installed Microsoft Edge (`msedge` channel), starts its own loopback API/Vite on port 3010, stubs SMTP, creates an `osf_test_<random>` database, and drops it afterwards. Close another test harness using port 3010 before running. Install Edge if the channel is unavailable; no production browser mocks are substituted.
 
-## Current limitations and production checklist
+Backend DB tests require `MONGODB_URI` and are explicitly skipped when absent. Skips are never counted as passes. Browser integration fails clearly without MongoDB. Authentication mail stubs prove application flow, not actual SMTP inbox delivery. No lint script is configured.
 
-- Real email delivery depends on valid Gmail SMTP credentials and must be tested with an approved recipient address.
-- A configured email sender does not guarantee inbox delivery; messages may be delayed, rejected, or filtered as spam.
-- Contact Us currently displays unconfigured placeholders and does not send messages. Add verified OSF support information before launch.
-- Configure a production MongoDB cluster (network access, credentials, backups) before deployment.
-- Configure the production frontend origin, HTTPS, secure environment variables, database persistence, and deployment-specific session settings.
-- Run end-to-end tests for registration, OTP delivery and verification, password setup, login, profile updates, password changes, and logout in the target environment.
-- Review the third-party package licences and deployment requirements before redistributing or hosting the application.
+Browser coverage includes the company/student/admin chain, direct-role and expired-session handling, native registration validation, consent boundaries, and 320/390/768/1024/1440px overflow/mobile keyboard checks. Final full regression: **58 backend tests and 4 Edge integration tests passed**, with zero backend skips; the production build passed. The final development dataset also passed all 7 account logins and 15 dashboard viewport checks, 3 loaded mobile detail screens and keyboard table scrolling. Screenshots and traces are ignored under `artifacts/`; see the final report for additional final-fixture checks and verification limits.
 
-## Licence
+## Development data and backup
 
-No project licence is currently specified in this repository. All rights reserved unless a licence is added by the repository owner.
+Do not use production data for tests. The legacy `seed:demo` script remains guarded and destructive; it is not the final 3/3/1 fixture workflow.
+
+The final development workflow backs up BSON Extended JSON documents and index definitions, verifies readback, then transactionally replaces only known OSF development collections. It installs **3 company accounts, 3 student accounts and 1 admin** with individually generated passwords and synthetic participation. It does not send emails. It preserves indexes/collection structure and refuses production/unidentified targets or unrelated nonempty collections.
+
+```powershell
+# Dry run: no database changes.
+node server/scripts/development-data.js
+# Run only against a positively identified development target you intend to replace.
+node server/scripts/development-data.js --database=osf_dev_local --execute
+```
+
+A named `osf_dev_*`, `osf_demo_*` or `osf_test_*` target is explicit development context. The default database named `test` is accepted only with the exact known legacy OSF demo fingerprint or its OSF development marker. An arbitrary database marker does not authorize production cleanup. Backups are kept under ignored `server/data/backups/`; credentials only in ignored `server/data/development-credentials.json`, never terminal output or Git. Verify the manifest/database name before any manual restore and restore only to an isolated development database.
+
+## Code and handoff
+
+- `client/src/workspace/`: shared shell, design system, registration/account flows, company/admin workflows, dashboards, notifications and consent.
+- `client/src/student/`: preserved student profile/projects, participation/submissions, assessments and settings.
+- `server/index.js`, `platform.js`: existing authentication/platform integration.
+- `server/governance.js`, `workflow.js`, `consent.js`, `notifications.js`, `analytics.js`: role-scoped backend APIs.
+- `server/repositories/mongo/`: MongoDB repositories and idempotent index definitions.
+- `server/test/`, `client/test/`: backend and real-browser verification.
+- [API contract](docs/handoff/API_CONTRACT.md), [state](docs/handoff/STATE.md), [feature decisions](docs/handoff/FEATURE_DECISIONS.md), [final report](docs/handoff/FINAL_REPORT.md), [endpoint inventory](docs/handoff/ENDPOINTS.md), [database](docs/handoff/DATABASE.md), [backend report](docs/handoff/BACKEND_PHASE_REPORT.md), [pending study](docs/handoff/STUDY_PENDING.md).
+
+Before a public production release: complete OSF legal review of policies, verify actual SMTP delivery, configure HTTPS/hosting/backup operations, and review monitoring/retention. Rate limiting uses a single-process memory store; multiple API instances need a shared limiter store. No interview scheduling, direct chat, AI evaluation or payment processing is implemented. Landing-page promotional sections do not imply those backend modules exist. No project licence has been specified.

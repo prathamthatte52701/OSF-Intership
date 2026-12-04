@@ -1,25 +1,25 @@
-# Master Prompt 01 — backend implementation
+# OSF integrated implementation plan
 
-Scope: backend, MongoDB, authorization, business logic, tests and handoff. No frontend redesign.
-
-Execution: implement → positive/negative/authorization/concurrency tests → fix → document → commit → continue.
+Scope follows the user's execution order and the two supplied master documents: backend first, functional frontend, shared light UI, review/fix loop, README, second review, backed-up development fixtures, commits and push. The latest requested fixture is 3 companies, 3 students and 1 admin; it supersedes the earlier no-demo instruction.
 
 | Phase | Work | Status |
 | --- | --- | --- |
-| 0 | Repository inspection and baseline | Build passed; Mongo tests network retry pending |
-| 1 | Registration V2, policies, logo, duplicate flags | In progress |
-| 2 | Company approval, correction, suspension | Pending |
-| 3 | Separate admin authentication and APIs | Pending |
-| 4 | Session lifetimes, remember me, revocation, origins | Pending |
-| 5 | Challenge lifecycle, criteria, deadlines | Pending |
-| 6 | Acceptance, atomic capacity, start timers, withdrawal | Pending |
-| 7 | Evaluation drafts/publication, rankings, decisions | Pending |
-| 8 | Allow-listed student views, consent and grants | Pending |
-| 9 | Notifications, announcements, durable reminders | Pending |
-| 10 | Scoped dashboards, analytics, CSV | Pending |
-| 11 | Security/integrity review and indexes | Pending |
-| 12 | Full integration, regression, break tests, handoff | Pending |
+| 0 | Repository, endpoint, index and existing UI inspection | Complete; baseline 31 backend tests passed |
+| 1 | Registration V2, versioned policies and private logo | Implemented and integration tested |
+| 2 | Approval, correction, reapplication, suspension and reapproval | Implemented; task-time holds and explicit resumption reviewed |
+| 3 | Independent admin authentication and oversight | Implemented and tested |
+| 4 | Session limits, remember me, rotation, revocation and origins | Complete; final backend regression 58/58 passed |
+| 5 | Challenge lifecycle, deadlines, criteria and formats | Implemented and tested |
+| 6 | Atomic acceptance/capacity, explicit timers and withdrawal | Implemented; concurrency/rollback tests passed |
+| 7 | Draft/final evaluations, rankings and manual outcomes | Implemented and tested |
+| 8 | Minimal company views and scoped student consent | Implemented; cross-role and withdrawal tests passed |
+| 9 | Notifications, announcements and durable reminders | Implemented; restart deduplication tested |
+| 10 | Role-scoped dashboards, UTC filters and private-safe CSV | Implemented and tested |
+| 11 | Security, indexes and credential race review | Complete; final backend regression 58/58 passed |
+| 12 | Backend handoff and integrated frontend | Implemented; production client build passes |
+| 13 | Four-step registration and all three responsive portals | Complete; real Edge 4/4 and final-fixture UI checks passed |
+| 14 | README then second frontend/backend/UI review | Complete; second review fixes and retests passed |
+| 15 | Verified development backup and exact 3/3/1 fixtures | Complete; verified test database, backed up, 7 logins/index preservation passed |
+| 16 | Final report, reviewed commits and verified push to main | Complete; final delivery verification recorded in report |
 
-Existing: company/student auth, profiles/projects, challenges/applications/submissions, manual assessment review, talent and saved students. Missing: approval, admin, consent, notification infrastructure, V2 acceptance/evaluation lifecycle.
-
-Preserve six unrelated untracked root PNGs. Never run seed cleanup against the configured database automatically.
+Preserve six unrelated untracked root PNGs. Tests create and drop only their own osf_test_* databases. Actual application cleanup requires positive development identity and a verified backup, and preserves indexes/collections. Production/unrelated databases are excluded. Study remains pending; actual SMTP and public production deployment are separate verification limits.
