@@ -1,0 +1,2 @@
+import {defineConfig} from '@playwright/test';
+export default defineConfig({testDir:'./test',timeout:600000,expect:{timeout:20000},workers:1,retries:0,fullyParallel:false,outputDir:'../artifacts/browser',reporter:[['list'],['html',{outputFolder:'../artifacts/browser-report',open:'never'}]],use:{browserName:'chromium',channel:'msedge',headless:true,baseURL:'http://127.0.0.1:3010',viewport:{width:1440,height:1000},actionTimeout:20000,navigationTimeout:30000,screenshot:'only-on-failure',trace:'retain-on-failure'}});

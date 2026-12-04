@@ -131,7 +131,7 @@ export default function AssessmentFormPage({ go, assessmentId }) {
             <input type="text" value={form.relatedSkill} maxLength={80} onChange={set('relatedSkill')} placeholder="e.g. JavaScript" aria-invalid={!!fieldErrors.relatedSkill} />
             {fieldErrors.relatedSkill && <small className="cp-field-error">{fieldErrors.relatedSkill}</small>}</label>
           <label className="cp-field"><span>Time limit</span>
-            <select value={form.duration} onChange={set('duration')} aria-invalid={!!fieldErrors.duration}>
+            <select aria-label="Time limit" value={form.duration} onChange={set('duration')} aria-invalid={!!fieldErrors.duration}>
               <option value="" disabled>Select...</option>
               <option value="none">No limit</option>
               {DURATIONS.map(m => <option key={m} value={m}>{m} minutes</option>)}

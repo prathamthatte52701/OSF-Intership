@@ -12,19 +12,21 @@ const contactChannels = [
   {
     label: 'Enterprise Email Support',
     mark: '@',
-    status: 'Channels Under Configuration',
-    detail: 'Direct verification desk will be announced prior to production launch.',
+    status: 'contact@ourstartupfreelancer.com',
+    href: 'mailto:contact@ourstartupfreelancer.com',
+    detail: 'Company registration, verification and platform enquiries.',
   },
   {
     label: 'Dedicated Telephone Helpline',
     mark: '+91',
-    status: 'Channels Under Configuration',
-    detail: 'Toll-free business assistance desk across Indian timezones.',
+    status: '+91 94248 71885',
+    href: 'tel:+919424871885',
+    detail: 'The same public contact number listed on the OSF website.',
   },
   {
     label: 'Corporate Office Address',
     mark: 'OSF',
-    status: 'Channels Under Configuration',
+    status: 'India',
     detail: 'Our Startup Freelancer, India.',
   },
 ];
@@ -44,27 +46,27 @@ export default function ContactUs({ onBack }) {
       <div className="eyebrow">OSF SUPPORT & ASSISTANCE</div>
       <h2>Contact Us</h2>
       <p className="page-lead">
-        We are preparing official enterprise support channels for company registration and verification enquiries.
+        Contact OSF using the public channels listed on our website.
       </p>
 
       <div className="alert alert-info" role="status">
         <div>
-          <strong>Support Channels Under Verification</strong>
+          <strong>Choose how to reach us</strong>
           <p style={{ margin: '4px 0 0', fontSize: '14.3px', color: 'var(--text-secondary)' }}>
-            Official OSF support details will be published here upon final verification. Please note that no automated messages or contact forms are submitted from this page.
+            Email opens your mail application and phone opens your calling application. This page does not submit an automated contact form.
           </p>
         </div>
       </div>
 
       <div className="contact-grid">
-        {contactChannels.map(({ label, mark, status, detail }) => (
+        {contactChannels.map(({ label, mark, status, detail, href }) => (
           <article className="contact-card" key={label}>
             <div className="contact-card-icon" aria-hidden="true">
               {mark}
             </div>
             <div className="contact-card-info">
               <h4>{label}</h4>
-              <span className="contact-status-tag">{status}</span>
+              {href?<a className="contact-status-tag" href={href}>{status}</a>:<span className="contact-status-tag">{status}</span>}
               <p style={{ margin: '8px 0 0', fontSize: '13.8px', color: 'var(--text-secondary)', lineHeight: '1.45' }}>
                 {detail}
               </p>

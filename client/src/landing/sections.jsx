@@ -453,7 +453,7 @@ export function Footer({ route }) {
           <small>Build · Launch · Scale</small>
         </div>
         <div><h2>Platform</h2><a href="#opportunities">For Students</a><a href="#business">For Businesses</a><a href="#journey">Verify Skills</a><a href="#ecosystem">AI Features</a></div>
-        <div><h2>Support</h2><a href="#community">About OSF</a><a href="/contact" onClick={route('/contact')}>Talk to Us</a><a href="#hackathon">OSF Hackathon</a></div>
+        <div><h2>Support</h2><a href="#community">About OSF</a><a href="/contact" onClick={route('/contact')}>Talk to Us</a><a href="#hackathon">OSF Hackathon</a><a href="/terms" onClick={route('/terms')}>Terms & Conditions</a><a href="/privacy" onClick={route('/privacy')}>Privacy Policy</a></div>
         <div>
           <h2>Headquarters</h2>
           <p className="lv-address"><Icon name="pin" size={16} /><span>Navlakha, Indore,<br />Madhya Pradesh, 452001<br />India</span></p>

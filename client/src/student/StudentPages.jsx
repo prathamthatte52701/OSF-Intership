@@ -3,8 +3,10 @@ import { studentApi } from './studentApi.js';
 import { Skeleton } from '../ui/Skeleton.jsx';
 import './student-overview.css';
 import { errorMessage, Field, formatDate, LoadingState, PageTitle, StateBlock, StatusPill, StudentIcon } from './StudentUI.jsx';
+import {Confirm} from '../workspace/UI.jsx';
+import {mutate} from '../workspace/api.js';
 
-const statusTone = status => ({ SUBMITTED: 'success', IN_PROGRESS: 'info', APPLIED: 'neutral', EXPIRED: 'warning', REVIEWED: 'success', IN_PROGRESS_ASSESSMENT: 'info' })[status] || 'neutral';
+const statusTone = status => ({ PENDING:'neutral', ACCEPTED:'success', REJECTED:'warning',WITHDRAWN:'neutral', SUBMITTED: 'success', IN_PROGRESS: 'info', APPLIED: 'neutral', EXPIRED: 'warning', REVIEWED: 'success', IN_PROGRESS_ASSESSMENT: 'info' })[status] || 'neutral';
 const isShortlisted = evaluation => evaluation?.isShortlisted === true || evaluation?.isShortlisted === 1;
 const matchEmail = value => /^\S+@\S+\.\S+$/.test(value);
 const validUrl = value => {
@@ -157,7 +159,7 @@ export function StudentProfilePage({ profile, profileLoading, onSaved, onRefresh
     {!profile && <StateBlock title="Start with your name and a few skills" >Your other profile fields can stay empty until you are ready to add them.</StateBlock>}
     <div className="sp-profile-layout">
       <form className="sp-panel sp-profile-form" onSubmit={saveProfile}>
-        <div className="sp-section-heading"><span className="sp-eyebrow">PROFILE DETAILS</span><h2>About you</h2><p>Only the details you provide are shown to companies in Talent Discovery.</p></div>
+        <div className="sp-section-heading"><span className="sp-eyebrow">PROFILE DETAILS</span><h2>About you</h2><p>Companies see your name, skills and projects. Private details require your consent and admin approval.</p></div>
         <div className="sp-profile-identity"><div className="sp-large-avatar">{form.profileImage ? <img src={form.profileImage} alt="Profile" /> : (form.fullName || 'S').charAt(0).toUpperCase()}</div><div><strong>{form.fullName || 'Your name'}</strong><small>Profile image uses a public image URL; file upload is not available for profile images.</small></div></div>
         <div className="sp-form-grid">
           <Field label="Full name" value={form.fullName} onChange={event => setField('fullName', event.target.value)} maxLength={150} required autoComplete="name" />
@@ -178,7 +180,7 @@ export function StudentProfilePage({ profile, profileLoading, onSaved, onRefresh
       </form>
 
       <aside className="sp-profile-aside"><section className="sp-panel"><span className="sp-eyebrow">PROFILE PREVIEW</span><h2>{profile?.fullName || 'Your profile'}</h2><p>{profile?.college || 'College not added'}{profile?.degree ? ` · ${profile.degree}` : ''}</p><p className="sp-profile-preview-about">{profile?.about || 'Your introduction will appear here after you save it.'}</p><div className="sp-chip-list">{profile?.skills?.length ? profile.skills.map(skill => <span className="sp-chip" key={skill}>{skill}</span>) : <span className="sp-muted">No skills yet</span>}</div><div className="sp-profile-links">{[['GitHub', profile?.githubUrl], ['LinkedIn', profile?.linkedinUrl], ['Portfolio', profile?.portfolioUrl], ['Resume', profile?.resumeReference]].filter(([, href]) => href).map(([label, href]) => <a key={label} href={href} target="_blank" rel="noreferrer">{label}<StudentIcon name="arrow" size={14} /></a>)}</div></section>
-        <section className="sp-panel sp-project-panel"><div className="sp-section-heading"><span className="sp-eyebrow">YOUR WORK</span><h2>Projects</h2><p>Add projects with optional descriptions and links.</p></div>
+        <section className="sp-panel sp-project-panel"><div className="sp-section-heading"><span className="sp-eyebrow">YOUR WORK</span><h2>Projects</h2><p>Add projects with optional descriptions and links. Previous work is visible to companies; avoid sharing private contact details in descriptions or public links.</p></div>
           {profile?.projects?.length ? <div className="sp-project-list">{profile.projects.map(project => <article className="sp-project-item" key={project.id}><div className="sp-project-item-heading"><strong>{project.title}</strong><div><button type="button" className="sp-text-action" onClick={() => startProjectEdit(project)}>Edit</button><button type="button" className="sp-text-action is-danger" onClick={() => deleteProject(project.id)} disabled={projectsBusy}>Remove</button></div></div><p>{project.description || 'No description added.'}</p>{project.projectUrl && <a href={project.projectUrl} target="_blank" rel="noreferrer">Open project <StudentIcon name="arrow" size={14} /></a>}</article>)}</div> : <StateBlock title="No projects added yet">Projects are optional. Add one when you are ready to showcase your work.</StateBlock>}
           <form className="sp-project-form" onSubmit={saveProject}><h3>{editingProject ? 'Edit project' : 'Add a project'}</h3><Field label="Project title" value={projectForm.title} onChange={event => setProjectForm(value => ({ ...value, title: event.target.value }))} maxLength={150} required /><Field label="Project URL" type="url" value={projectForm.projectUrl} onChange={event => setProjectForm(value => ({ ...value, projectUrl: event.target.value }))} maxLength={2048} placeholder="https://…" /><Field label="Description" as="textarea" rows={3} value={projectForm.description} onChange={event => setProjectForm(value => ({ ...value, description: event.target.value }))} maxLength={3000} />{projectError && <div className="student-alert student-alert-error" role="alert">{projectError}</div>}<div className="sp-project-actions"><button className="sp-button sp-button-primary" type="submit" disabled={projectsBusy || !profile}>{projectsBusy ? 'Saving…' : editingProject ? 'Save project' : 'Add project'}</button>{editingProject && <button className="sp-button sp-button-secondary" type="button" onClick={resetProjectForm}>Cancel</button>}</div>{!profile && <small>Save your profile before adding projects.</small>}</form>
         </section>
@@ -238,7 +240,7 @@ export function MyApplicationsPage({ go }) {
   useEffect(() => { load(); }, []);
   return <>
     <PageTitle eyebrow="YOUR OPPORTUNITY TRACKER" title="My applications" description="Follow each application and its individual task deadline." action={<button className="sp-button sp-button-secondary" onClick={() => go('/student/challenges')}>Explore challenges <StudentIcon name="arrow" size={15} /></button>} />
-    {loading ? <LoadingState label="Loading your applications…" /> : error ? <StateBlock title="Applications couldn’t be loaded" tone="error" action={<button className="sp-button sp-button-secondary" onClick={load}>Retry</button>}>{error}</StateBlock> : applications.length ? <div className="sp-application-list">{applications.map(application => <ApplicationCard key={application.id} application={application} companyName={companyByChallenge[application.challengeId]} onOpen={() => go(`/student/applications/${encodeURIComponent(application.id)}`)} />)}</div> : <StateBlock title="You haven’t applied to a challenge yet" action={<button className="sp-button sp-button-primary" onClick={() => go('/student/challenges')}>Explore challenges <StudentIcon name="arrow" size={15} /></button>}>When you apply, the challenge and your task deadline will appear here.</StateBlock>}
+    {loading ? <LoadingState label="Loading your applications…" /> : error ? <StateBlock title="Applications couldn’t be loaded" tone="error" action={<button className="sp-button sp-button-secondary" onClick={load}>Retry</button>}>{error}</StateBlock> : applications.length ? <div className="sp-application-list">{applications.map(application => <ApplicationCard key={application.id} application={application} companyName={application.companyName||companyByChallenge[application.challengeId]} onOpen={() => go(`/student/applications/${encodeURIComponent(application.id)}`)} />)}</div> : <StateBlock title="You haven’t applied to a challenge yet" action={<button className="sp-button sp-button-primary" onClick={() => go('/student/challenges')}>Explore challenges <StudentIcon name="arrow" size={15} /></button>}>When you apply, the challenge and your task deadline will appear here.</StateBlock>}
   </>;
 }
 
@@ -247,46 +249,33 @@ function ApplicationCard({ application, companyName, onOpen }) {
 }
 
 export function ApplicationDetailsPage({ applicationId, go, notify }) {
-  const [application, setApplication] = useState(null);
-  const [companyName, setCompanyName] = useState('');
-  const [submission, setSubmission] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [starting, setStarting] = useState(false);
-  async function load() {
-    setLoading(true); setError('');
-    try {
-      const [applicationResult, submissionResult, challengeResult] = await Promise.all([
-        studentApi.applications(), studentApi.submission(applicationId), studentApi.challenges(),
-      ]);
-      const found = (applicationResult.applications || []).find(item => item.id === applicationId);
-      if (!found) throw new Error('This application could not be found in your account.');
-      setApplication(found); setSubmission(submissionResult.submission);
-      setCompanyName((challengeResult.challenges || []).find(challenge => challenge.id === found.challengeId)?.companyName || '');
-    } catch (loadError) { setError(errorMessage(loadError)); }
-    finally { setLoading(false); }
-  }
-  useEffect(() => { load(); }, [applicationId]);
-  async function startTask() {
-    setStarting(true); setError('');
-    try { const result = await studentApi.startApplication(applicationId); setApplication(current => ({ ...current, status: result.application.status })); notify('success', 'Your task is now in progress.'); }
-    catch (startError) { setError(startError.message); }
-    finally { setStarting(false); }
-  }
-  if (loading) return <LoadingState label="Loading your application…" />;
-  if (error && !application) return <><PageTitle eyebrow="APPLICATION" title="Application unavailable" /><StateBlock title="We couldn’t open this application" tone="error" action={<button className="sp-button sp-button-secondary" onClick={() => go('/student/applications')}>Back to applications</button>}>{error}</StateBlock></>;
-  const deadlinePassed = Date.parse(application.individualDeadline) <= Date.now();
-  const canEditSubmission = !deadlinePassed && application.status !== 'EXPIRED';
-  const isSubmitted = application.status === 'SUBMITTED' || Boolean(submission?.submittedAt);
-  const challenge = { roleTitle: application.roleTitle || 'Challenge application', companyName, applicationClosesAt: application.applicationClosesAt };
-
+  const [application,setApplication]=useState(null),[submission,setSubmission]=useState(null),[loading,setLoading]=useState(true),[error,setError]=useState(''),[busy,setBusy]=useState(false),[confirm,setConfirm]=useState(null),[now,setNow]=useState(Date.now());
+  async function load(){setError('');try{const [apps,sub]=await Promise.all([studentApi.applications(),studentApi.submission(applicationId)]);const a=apps.applications.find(a=>a.id===applicationId);if(!a)throw new Error('Application not found in your account.');setApplication(a);setSubmission(sub.submission);}catch(e){setError(errorMessage(e));}finally{setLoading(false);}}
+  useEffect(()=>{load();},[applicationId]);
+  useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),1000);const refresh=()=>load();window.addEventListener('focus',refresh);return()=>{clearInterval(timer);window.removeEventListener('focus',refresh);};},[applicationId]);
+  async function act(){setBusy(true);setError('');try{if(confirm==='start')await studentApi.startApplication(applicationId);else await mutate(`/student/applications/${applicationId}/withdraw`);setConfirm(null);await load();notify('success',confirm==='start'?'Task started. Your deadline is set by the server.':'Application withdrawn.');}catch(e){setError(errorMessage(e));}finally{setBusy(false);}}
+  if(loading)return <LoadingState label="Loading your application…"/>;
+  if(!application)return <StateBlock title="Application unavailable" tone="error" action={<button className="sp-button sp-button-secondary" onClick={load}>Retry</button>}>{error}</StateBlock>;
+  const suspended=application.challengeStatus==='SUSPENDED'||application.companySuspended,started=['IN_PROGRESS','SUBMITTED','EXPIRED'].includes(application.status),deadline=Date.parse(application.individualDeadline),deadlinePassed=Number.isFinite(deadline)&&deadline<=now;
+  const canEdit=['IN_PROGRESS','SUBMITTED'].includes(application.status)&&!deadlinePassed&&!suspended;
+  const isSubmitted=application.status==='SUBMITTED'||Boolean(submission?.submittedAt);
+  const remaining=Math.max(0,deadline-now),hours=Math.floor(remaining/3600000),minutes=Math.floor(remaining/60000)%60,seconds=Math.floor(remaining/1000)%60;
   return <>
-    <button className="sp-back-link" onClick={() => go('/student/applications')}>← My applications</button>
-    <PageTitle eyebrow="APPLICATION DETAILS" title={application.roleTitle || 'Challenge application'} description={companyName || 'Company information unavailable'} action={<StatusPill tone={statusTone(application.status)}>{prettyStatus(application.status)}</StatusPill>} />
-    <div className="sp-application-detail-grid"><div className="sp-panel"><div className="sp-panel-heading"><div><span className="sp-eyebrow">YOUR TASK</span><h2>Individual deadline</h2></div><StudentIcon name="clock" size={22} /></div><div className="sp-deadline-highlight"><strong>{formatDate(application.individualDeadline, true)}</strong><span>{deadlinePassed ? 'Deadline passed' : 'Calculated by OSF when you applied'}</span></div><div className="sp-detail-facts"><div><span>Applied</span><strong>{formatDate(application.appliedAt, true)}</strong></div><div><span>Challenge application window closes</span><strong>{formatDate(application.applicationClosesAt, true)}</strong></div></div><p className="sp-muted">Your individual task deadline is independent from the public application window.</p>{application.status === 'APPLIED' && canEditSubmission && !submission && <button className="sp-button sp-button-primary" onClick={startTask} disabled={starting}>{starting ? 'Starting…' : 'Start task'} <StudentIcon name="arrow" size={15} /></button>}{error && <div className="student-alert student-alert-error" role="alert">{error}</div>}</div>
-      <div className="sp-panel"><span className="sp-eyebrow">COMPANY REVIEW</span><h2>Evaluation</h2>{application.evaluation ? <div className="sp-review-card"><div className="sp-review-top">{application.evaluation.rating != null && <strong className="sp-rating">{application.evaluation.rating}<small>/5</small></strong>}{isShortlisted(application.evaluation) && <StatusPill tone="gold">Shortlisted</StatusPill>}</div><p>{application.evaluation.feedback || 'No written feedback was provided.'}</p><small>Reviewed {formatDate(application.evaluation.evaluatedAt)}</small></div> : <StateBlock title="No company review yet">Evaluation and shortlist information will appear here when the company updates your application.</StateBlock>}</div>
-    </div>
-    <SubmissionPanel application={application} submission={submission} canEdit={canEditSubmission} isSubmitted={isSubmitted} onSaved={async result => { setSubmission(result); setApplication(current => ({ ...current, status: 'SUBMITTED', submission: { submittedAt: result.submittedAt } })); await load(); notify('success', 'Your submission was saved.'); }} />
+    <button className="sp-back-link" onClick={()=>go('/student/applications')}>Back to applications</button>
+    <PageTitle eyebrow="YOUR CHALLENGE JOURNEY" title={application.roleTitle||'Challenge application'} description={application.companyName} action={<StatusPill tone={statusTone(application.status)}>{prettyStatus(application.status)}</StatusPill>}/>
+    {error&&<div className="student-alert student-alert-error" role="alert">{error}</div>}
+    {suspended&&<div className="student-alert" role="status">Company activity is suspended. Your saved work is preserved. Active task time will be compensated when an administrator authorizes resumption.</div>}
+    {application.rejectionReason&&<div className="student-alert" role="status">Company reason: {application.rejectionReason}</div>}
+    <div className="sp-application-detail-grid"><section className="sp-panel"><span className="sp-eyebrow">YOUR TASK</span><h2>{started?'Task timeline':'Application status'}</h2>
+      <p>Applied {formatDate(application.appliedAt,true)}</p>
+      {application.startedAt&&<p>Started {formatDate(application.startedAt,true)}</p>}
+      {application.individualDeadline?<><strong>Individual deadline: {formatDate(application.individualDeadline,true)}</strong><p>{suspended?'Timer on hold during suspension':deadlinePassed?'Deadline passed':`${hours}h ${minutes}m ${seconds}s remaining`}</p></>:<p>Your timer has not started. Company acceptance comes first, then you explicitly start your {application.individualTaskDurationDays}-day task.</p>}
+      <p>Overall final deadline: {formatDate(application.overallDeadline,true)}</p>
+      <div className="ws-actions">{application.status==='ACCEPTED'&&<button className="sp-button sp-button-primary" disabled={suspended||busy} onClick={()=>setConfirm('start')}>Start task</button>}{['PENDING','ACCEPTED'].includes(application.status)&&<button className="sp-button sp-button-secondary" disabled={suspended||busy} onClick={()=>setConfirm('withdraw')}>Withdraw application</button>}<button className="sp-button sp-button-secondary" disabled={busy} onClick={load}>Refresh status</button></div>
+    </section><section className="sp-panel"><span className="sp-eyebrow">COMPANY REVIEW</span><h2>Published result</h2>{application.evaluation?<><strong className="sp-rating">{application.evaluation.weightedTotal}<small>/100</small></strong><p>{application.evaluation.feedback||'No written feedback provided.'}</p>{application.evaluation.scores?.map(score=><p key={score.criterionId}>{application.evaluationCriteria?.find(c=>c.id===score.criterionId)?.name||'Criterion'}: {score.marks}</p>)}</>:<StateBlock title="No published evaluation yet">The company can evaluate submitted work only after your individual deadline.</StateBlock>}{application.outcome&&<p><StatusPill tone="success">{prettyStatus(application.outcome)}</StatusPill></p>}</section></div>
+    <section className="sp-panel"><h2>Challenge requirements</h2><p style={{whiteSpace:'pre-wrap'}}>{application.taskDescription||application.taskSnippet}</p><h3>Expected deliverables</h3><p>{application.expectedDeliverables}</p><p>Allowed formats: {application.allowedSubmissionFormats?.join(', ')}</p><p>Do not include private contact details in voluntarily shared work unless needed for the task.</p></section>
+    {started?<SubmissionPanel key={application.id} application={application} submission={submission} canEdit={canEdit} isSubmitted={isSubmitted} onSaved={async()=>{await load();notify('success','Your submission was confirmed by the server.');}}/>:<StateBlock title={application.status==='PENDING'?'Waiting for company acceptance':application.status==='ACCEPTED'?'Ready when you are':'This application is closed'}>{application.status==='ACCEPTED'?'Start your task to enable drafts and submissions.':'You can follow the current application status above.'}</StateBlock>}
+    {confirm&&<Confirm title={confirm==='start'?'Start your task now?':'Withdraw this application?'} busy={busy} onCancel={()=>setConfirm(null)} onConfirm={act}><p>{confirm==='start'?`Your ${application.individualTaskDurationDays}-day timer begins after the server confirms this action. The full duration must fit before the overall deadline.`:'You can withdraw only before starting. An accepted participant slot will be released. Duplicate applications are not allowed.'}</p>{error&&<p role="alert">{error}</p>}</Confirm>}
   </>;
 }
 

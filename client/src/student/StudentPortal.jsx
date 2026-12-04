@@ -11,6 +11,8 @@ import { StudentSettingsPage } from './StudentSettings.jsx';
 import StudentForgotPasswordPage from './StudentForgotPassword.jsx';
 import './student.css';
 import './student-auth.css';
+import Shell from '../workspace/Shell.jsx';
+import {Dashboard,Notifications,PrivacyCenter,AccountSettings} from '../workspace/SharedPages.jsx';
 
 const menu = [
   { label: 'Overview', path: '/student/dashboard', icon: 'dashboard' },
@@ -19,6 +21,8 @@ const menu = [
   { label: 'My applications', path: '/student/applications', icon: 'briefcase' },
   { label: 'Skill verification', path: '/student/skills', icon: 'medal' },
   { label: 'Settings', path: '/student/settings', icon: 'settings' },
+  { label: 'Privacy & consent', path: '/student/privacy', icon: 'user' },
+  { label: 'Notifications', path: '/student/notifications', icon: 'medal' },
 ];
 
 const authPaths = new Set(['/student/login', '/student/register', '/student/verify-email', '/student/forgot-password']);
@@ -47,7 +51,7 @@ export default function StudentPortal({ path, go }) {
     if (session && authPaths.has(path)) { go(returnPath('/student/') || '/student/dashboard'); return; }
     if (!session && !authPaths.has(path)) { go('/student/login'); return; }
     if (!authPaths.has(path) && path !== '/student' && path !== '/student/dashboard'
-      && !/^\/student\/(profile|challenges|applications|skills|settings)(\/|$)/.test(path)
+      && !/^\/student\/(profile|challenges|applications|skills|settings|privacy|notifications)(\/|$)/.test(path)
       && !/^\/student\/assessments\/[^/]+$/.test(path)) go('/student/dashboard');
   }, [path, session, sessionLoading, sessionError]);
 
@@ -95,44 +99,21 @@ export default function StudentPortal({ path, go }) {
   const activeLabel = menu.find(item => path === item.path || (path.startsWith(item.path + '/') && item.path !== '/student/dashboard'))?.label
     || (path.startsWith('/student/challenges/') ? 'Explore challenges' : path.startsWith('/student/applications/') ? 'My applications' : path.startsWith('/student/assessments/') ? 'Skill verification' : 'Overview');
 
-  return (
-    <div className="student-root">
-      <div className="student-shell">
-        <aside className="student-sidebar">
-          <a className="student-brand" href="/" onClick={event => { event.preventDefault(); go('/'); }} aria-label="OSF home"><img src="/landing/osf-brand.png" alt="Our Startup Freelancer" /></a>
-          <div className="student-nav-caption">STUDENT WORKSPACE</div>
-          <nav className="student-nav" aria-label="Student portal navigation">
-            {menu.map(item => <button key={item.path} className={`student-nav-item ${activeLabel === item.label ? 'is-active' : ''}`} onClick={() => go(item.path)}><StudentIcon name={item.icon} /><span>{item.label}</span></button>)}
-          </nav>
-          <div className="student-sidebar-bottom">
-            <button className="student-account-badge" aria-label="Open my profile" onClick={() => go('/student/profile')}><span className="student-avatar">{(profile?.fullName || session.email || 'S').charAt(0).toUpperCase()}</span><span className="student-account-copy"><strong>{profile?.fullName || 'Student account'}</strong><small>{session.email}</small></span><StudentIcon name="chevron" size={16} /></button>
-            <button className="student-signout" onClick={logout}><StudentIcon name="logout" size={17} /> Sign out</button>
-          </div>
-        </aside>
-
-        <div className="student-main">
-          <header className="student-topbar"><div><span className="student-topbar-kicker">OSF · STUDENT PORTAL</span><strong>{activeLabel}</strong></div><div className="student-topbar-right"><span className="student-session-email">{session.email}</span><button className="student-mobile-signout" onClick={logout} aria-label="Sign out"><StudentIcon name="logout" /></button></div></header>
-          <nav className="student-mobile-nav" aria-label="Student portal navigation">
-            {menu.map(item => <button key={item.path} title={item.label} aria-label={item.label} className={activeLabel === item.label ? 'is-active' : ''} onClick={() => go(item.path)}><StudentIcon name={item.icon} size={19} /><span>{item.label}</span></button>)}
-          </nav>
-          <main className="student-content">
-            {profileError && <div className="student-alert student-alert-error" role="alert">{profileError} <button onClick={refreshProfile}>Retry</button></div>}
-            {path === '/student' || path === '/student/dashboard' ? <StudentOverviewPage profile={profile} session={session} go={go} />
-              : path === '/student/profile' ? <StudentProfilePage profile={profile} profileLoading={profileLoading} onSaved={updateProfile} onRefresh={refreshProfile} notify={notify} />
-                : path === '/student/challenges' ? <ExploreChallengesPage go={go} />
-                  : path.startsWith('/student/challenges/') ? <StudentChallengeDetail challengeId={path.split('/')[3]} go={go} notify={notify} profile={profile} profileLoading={profileLoading} />
-                    : path === '/student/applications' ? <MyApplicationsPage go={go} />
-                      : path.startsWith('/student/applications/') ? <ApplicationDetailsPage applicationId={path.split('/')[3]} go={go} notify={notify} />
-                        : path === '/student/skills' ? <SkillVerificationPage go={go} />
-                          : path.startsWith('/student/assessments/') ? <AssessmentPage assessmentId={path.split('/')[3]} go={go} notify={notify} />
-                            : <StudentSettingsPage session={session} profile={profile} onLogout={logout} onProfileSaved={updateProfile} notify={notify} />}
-          </main>
-          <footer className="student-footer"><span>© {new Date().getFullYear()} Our Startup Freelancer</span><span>Build · Launch · Scale</span></footer>
-        </div>
-      </div>
-      {notice && <div className={`student-toast student-toast-${notice.tone}`} role={notice.tone === 'error' ? 'alert' : 'status'}>{notice.message}</div>}
-    </div>
-  );
+  return <Shell role="student" name={profile?.fullName || 'Student workspace'} email={session.email} path={path} go={go} logout={logout} nav={menu.map(item=>({title:item.label,path:item.path}))}>
+    {profileError && <div className="student-alert student-alert-error" role="alert">{profileError} <button onClick={refreshProfile}>Retry</button></div>}
+    {path === '/student' || path === '/student/dashboard' ? <Dashboard role="student" go={go}/>
+      : path === '/student/profile' ? <StudentProfilePage profile={profile} profileLoading={profileLoading} onSaved={updateProfile} onRefresh={refreshProfile} notify={notify}/>
+      : path === '/student/challenges' ? <ExploreChallengesPage go={go}/>
+      : path.startsWith('/student/challenges/') ? <StudentChallengeDetail challengeId={path.split('/')[3]} go={go} notify={notify} profile={profile} profileLoading={profileLoading}/>
+      : path === '/student/applications' ? <MyApplicationsPage go={go}/>
+      : path.startsWith('/student/applications/') ? <ApplicationDetailsPage applicationId={path.split('/')[3]} go={go} notify={notify}/>
+      : path === '/student/skills' ? <SkillVerificationPage go={go}/>
+      : path.startsWith('/student/assessments/') ? <AssessmentPage assessmentId={path.split('/')[3]} go={go} notify={notify}/>
+      : path.startsWith('/student/privacy') ? <PrivacyCenter role="student"/>
+      : path === '/student/notifications' ? <Notifications role="student" go={go}/>
+      : <StudentSettingsPage session={session} profile={profile} onLogout={logout} onProfileSaved={updateProfile} notify={notify}/>}
+    {notice && <div className={`student-toast student-toast-${notice.tone}`} role={notice.tone === 'error' ? 'alert' : 'status'}>{notice.message}</div>}
+  </Shell>;
 }
 
 function AuthPage({ path, go, onLogin, notify, pendingEmail, setPendingEmail }) {
@@ -140,6 +121,7 @@ function AuthPage({ path, go, onLogin, notify, pendingEmail, setPendingEmail }) 
   const isVerify = path === '/student/verify-email';
   const [email, setEmail] = useState(() => new URLSearchParams(location.search).get('email') || pendingEmail || '');
   const [password, setPassword] = useState('');
+  const [rememberMe,setRememberMe]=useState(false);
   const [confirmation, setConfirmation] = useState('');
   const [otp, setOtp] = useState('');
   const [busy, setBusy] = useState(false);
@@ -175,7 +157,7 @@ function AuthPage({ path, go, onLogin, notify, pendingEmail, setPendingEmail }) 
         go('/student/login');
         notify('success', 'Email verified. Sign in to continue.');
       } else {
-        const result = await studentApi.login({ email: email.trim(), password });
+        const result = await studentApi.login({ email: email.trim(), password,rememberMe });
         onLogin(result);
         go('/student/dashboard');
       }
@@ -224,6 +206,7 @@ function AuthPage({ path, go, onLogin, notify, pendingEmail, setPendingEmail }) 
           {isRegister && <label className="sp-field"><span>Confirm password</span><input type="password" autoComplete="new-password" value={confirmation} onChange={event => setConfirmation(event.target.value)} required minLength={12} maxLength={128} /></label>}
           {error && <div className="student-alert student-alert-error" role="alert">{error}</div>}
           {message && <div className="student-alert student-alert-success" role="status">{message}</div>}
+          {!isRegister && !isVerify && <label className="ws-check"><input type="checkbox" checked={rememberMe} onChange={event=>setRememberMe(event.target.checked)}/>Remember me for up to 30 days</label>}
           <button className="sp-button sp-button-primary sp-button-wide" type="submit" disabled={busy}>{busy ? <><span className="sa-spinner" aria-hidden="true" />Please wait…</> : isRegister ? 'Create student account' : isVerify ? 'Verify email' : 'Sign in'}</button>
         </form>
         {!isRegister && !isVerify && <a className="sa-forgot" href="/student/forgot-password" onClick={event => { event.preventDefault(); go('/student/forgot-password'); }}>Forgot password?</a>}

@@ -5,6 +5,9 @@ import ContactUs from './ContactUs.jsx';
 import LandingPage from './LandingPage.jsx';
 import StudentPortal from './student/StudentPortal.jsx';
 import CompanyPortal from './company/CompanyPortal.jsx';
+import CompanyWorkspace from './workspace/CompanyWorkspace.jsx';
+import AdminWorkspace from './workspace/AdminWorkspace.jsx';
+import {Registration,Login,CompanyRecovery,PolicyPage} from './workspace/AccountFlows.jsx';
 import { citiesForState, INDIAN_STATES, normalizeIndianPhone } from './india.js';
 import { api, returnPath } from './api.js';
 import './styles.css';
@@ -662,6 +665,17 @@ function App() {
   const previewClass = previewSwitcherEnabled && previewMode === 'mobile' && page !== '/' ? ' preview-mobile' : '';
 
   if (page.startsWith('/student')) return <StudentPortal path={page} go={go} />;
+  if (page.startsWith('/admin')) return <AdminWorkspace path={page} go={go}/>;
+  if (page==='/terms'||page==='/privacy') return <PolicyPage go={go} kind={page.slice(1)}/>;
+  if (page==='/register') return <Registration go={go} onRegistered={(result,values)=>{
+    setForm({...EMPTY_FORM,...values,company:values.companyName,contact:values.contactName});
+    setPendingRegistration({id:result.registrationId,email:values.email});setEmailDeliveryFailed(result.emailDelivery!=='sent');setOtpExpiry(Date.now()+300000);setCooldown(60);go('/verify-email');
+  }}/>;
+  if (page==='/login') return <Login go={go} onLogin={async result=>{
+    const profile=await api.profile();setSession({userId:result.userId});setAccount({userId:result.userId,profile:toUiProfile(profile.company)});go(returnPath('/dashboard')||'/dashboard');
+  }}/>;
+  if (page==='/forgot-password') return <CompanyRecovery go={go}/>;
+  if (isDashboard) return authLoading||!session?<div className="auth-v2"><div className="ws-skeleton" role="status">Loading company workspace…</div></div>:<CompanyWorkspace path={page} go={go} account={account} onProfileUpdated={company=>setAccount(current=>({...current,profile:toUiProfile(company)}))} logout={async()=>{await api.logout();setSession(null);setAccount(null);go('/login');}}/>;
 
   if (page === '/') {
     return (

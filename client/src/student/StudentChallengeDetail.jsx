@@ -10,7 +10,7 @@ const fmt = value => new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: '
 
 // Apply is blocked until the basics are filled in. The overview's 10-field score is a nudge, not a gate;
 // we require its essential subset only.
-export const profileReady = p => Boolean(p && p.fullName && p.college && p.degree && p.skills?.length);
+export const profileReady = p => Boolean(p && p.fullName && p.skills?.length);
 
 function countdown(closes, now) {
   const ms = closes - now;
@@ -23,17 +23,16 @@ function countdown(closes, now) {
 
 function ConfirmDialog({ challenge, busy, error, onConfirm, onCancel }) {
   const ref = useDialog({ onCancel, busy, initialFocus: 'button.scd-primary' });
-  const deadline = Date.now() + challenge.individualTaskDurationDays * DAY;
   return <div className="scd-backdrop" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onCancel(); }}>
     <div className="scd-dialog" role="dialog" aria-modal="true" aria-labelledby="scd-dialog-title" ref={ref}>
       <h2 id="scd-dialog-title">Apply to {challenge.roleTitle}?</h2>
-      <p>Your {challenge.individualTaskDurationDays}-day task clock starts the moment you confirm, not when you open the task.</p>
-      <div className="scd-deadline"><span>If you apply now, your task is due</span><strong>{fmt(deadline)}</strong></div>
-      <p className="scd-helper">The exact deadline is set by the server when your application is recorded. You can&rsquo;t withdraw an application afterwards.</p>
+      <p>The company will review your application first. If accepted, you choose when to start your {challenge.individualTaskDurationDays}-day task.</p>
+      <div className="scd-deadline"><span>Overall final deadline</span><strong>{challenge.overallDeadline?fmt(challenge.overallDeadline):'See challenge details'}</strong></div>
+      <p className="scd-helper">Your task timer starts only after acceptance and explicit start. You may withdraw before starting. The full task duration must fit before the final deadline.</p>
       {error && <div className="student-alert student-alert-error" role="alert">{error}</div>}
       <div className="scd-actions">
         <button className="sp-button sp-button-secondary" onClick={onCancel} disabled={busy}>Not yet</button>
-        <button className="sp-button sp-button-primary scd-primary" onClick={onConfirm} disabled={busy}>{busy ? 'Applying…' : 'Apply and start my clock'}</button>
+        <button className="sp-button sp-button-primary scd-primary" onClick={onConfirm} disabled={busy}>{busy ? 'Applying…' : 'Submit application'}</button>
       </div>
     </div>
   </div>;
@@ -93,8 +92,8 @@ export default function StudentChallengeDetail({ challengeId, go, notify, profil
   if (application) bar = { text: 'You applied to this challenge.', button: <button className="sp-button sp-button-primary" onClick={() => go(`/student/applications/${encodeURIComponent(application.id)}`)}>Already applied — open my application</button> };
   else if (now < opens) bar = { text: 'This challenge isn’t accepting applications yet.', button: <button className="sp-button sp-button-primary" disabled>Applications open on {fmt(opens)}</button> };
   else if (now > closes) bar = { text: 'The application window has ended.', button: <button className="sp-button sp-button-primary" disabled>Applications closed</button> };
-  else if (!profileLoading && !profileReady(profile)) bar = { text: 'Add your name, college, degree and at least one skill so companies can review you.', button: <><button className="sp-button sp-button-primary" disabled>Complete your profile first</button><button className="sp-link-button" onClick={() => go('/student/profile')}>Go to my profile</button></> };
-  else bar = { text: `You’ll have ${challenge.individualTaskDurationDays} days to finish once you apply.`, button: <button className="sp-button sp-button-primary" disabled={profileLoading} onClick={() => { setApplyError(''); setConfirming(true); }}>Apply now</button> };
+  else if (!profileLoading && !profileReady(profile)) bar = { text: 'Add your name and at least one skill before applying. Private education details are optional.', button: <><button className="sp-button sp-button-primary" disabled>Complete your profile first</button><button className="sp-link-button" onClick={() => go('/student/profile')}>Go to my profile</button></> };
+  else bar = { text: `Apply first. If accepted, explicitly start your ${challenge.individualTaskDurationDays}-day task.`, button: <button className="sp-button sp-button-primary" disabled={profileLoading} onClick={() => { setApplyError(''); setConfirming(true); }}>Apply now</button> };
 
   async function apply() {
     setBusy(true); setApplyError('');
@@ -102,7 +101,7 @@ export default function StudentChallengeDetail({ challengeId, go, notify, profil
       const { application: created } = await studentApi.apply(challenge.id);
       setApplication({ ...created, roleTitle: challenge.roleTitle });
       setConfirming(false);
-      notify?.('success', 'Application recorded. Your task clock has started.');
+      notify?.('success', 'Application submitted. Your timer has not started; wait for company acceptance.');
     } catch (error) { setApplyError(error.message || 'The application could not be submitted.'); }
     finally { setBusy(false); }
   }
@@ -121,6 +120,7 @@ export default function StudentChallengeDetail({ challengeId, go, notify, profil
     <div className="scd-grid">
       <main className="scd-main">
         <section className="scd-card"><h2>Task description</h2><p className="scd-prewrap">{challenge.taskDescription}</p></section>
+        <section className="scd-card"><h2>Expected deliverables</h2><p className="scd-prewrap">{challenge.expectedDeliverables||'See the problem statement.'}</p><p>{challenge.domain} · {challenge.challengeType?.replaceAll('_',' ')} · {challenge.difficulty}</p><p>Allowed submission formats: {(challenge.allowedSubmissionFormats||[]).join(', ')}</p><h3>Evaluation criteria</h3>{(challenge.evaluationCriteria||[]).map(c=><p key={c.id}><strong>{c.name}</strong> · {c.maximumMarks} marks · {c.weightage}%<br/>{c.description}</p>)}<p>Evaluation is published only after your individual deadline. Internal company notes remain private.</p></section>
         {(challenge.extraInformation || challenge.language || challenge.reference) && <section className="scd-card"><h2>Requirements and extras</h2>
           {challenge.extraInformation && <p className="scd-prewrap">{challenge.extraInformation}</p>}
           {challenge.language && <p><span className="scd-label">Language</span> {challenge.language}</p>}
@@ -133,7 +133,8 @@ export default function StudentChallengeDetail({ challengeId, go, notify, profil
         <section className="scd-card"><h2>Key facts</h2>
           <dl className="scd-facts">
             <div><dt>Application window</dt><dd className="scd-num">{fmt(opens)} to {fmt(closes)}</dd><dd className="scd-helper">Times shown in {tz}</dd>{now <= closes && <dd className="scd-countdown scd-num">{now < opens ? `Opens in ${Math.ceil((opens - now) / DAY)} day(s)` : countdown(closes, now)}</dd>}</div>
-            <div><dt>Task duration</dt><dd className="scd-num">{challenge.individualTaskDurationDays} days after you apply</dd></div>
+            <div><dt>Task duration</dt><dd className="scd-num">{challenge.individualTaskDurationDays} days after you explicitly start</dd></div>
+            {challenge.overallDeadline&&<div><dt>Overall final deadline</dt><dd className="scd-num">{fmt(challenge.overallDeadline)}</dd></div>}
             <div><dt>Compensation</dt><dd>{challenge.isPaid ? challenge.compensationDetails || 'Paid — details not shared' : 'Unpaid'}</dd></div>
             <div><dt>Candidates needed</dt><dd className="scd-num">{challenge.candidateCount ?? '—'}</dd></div>
           </dl>

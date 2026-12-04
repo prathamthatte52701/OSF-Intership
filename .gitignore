@@ -38,3 +38,8 @@ secrets/
 .DS_Store
 Thumbs.db
 *.tsbuildinfo
+
+# Browser verification artifacts and reports
+artifacts/
+test-results/
+playwright-report/

@@ -30,7 +30,7 @@ export const studentApi = {
   register: ({ email, password }) => post('/student/auth/register', { email, password }),
   verifyEmail: (email, otp) => post('/student/auth/verify-email', { email, otp }),
   resendOtp: email => post('/student/auth/resend-otp', { email }),
-  login: ({ email, password }) => post('/student/auth/login', { email, password }),
+  login: ({ email, password, rememberMe=false }) => post('/student/auth/login', { email, password,rememberMe }),
   changePassword: ({ currentPassword, newPassword }) => post('/student/auth/change-password', { currentPassword, newPassword }),
   logoutAll: () => post('/student/auth/logout-all'),
   forgotPassword: email => post('/student/auth/forgot-password', { email }),

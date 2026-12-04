@@ -25,7 +25,7 @@ export function AttemptsList({ go, assessmentId }) {
             <tbody>
               {rows.map(a => (
                 <tr key={a.id}>
-                  <td>{a.fullName}<div className="cp-muted">{a.college}</div></td>
+                  <td>{a.fullName}</td>
                   <td>{a.status}</td>
                   <td>{fmtDate(a.submittedAt)}</td>
                   <td><span className={`status-pill ${a.reviewStatus === 'REVIEWED' ? 'success' : 'neutral'}`}>{a.reviewStatus}</span></td>
@@ -77,7 +77,7 @@ export function AttemptDetail({ go, assessmentId, attemptId }) {
     <div>
       <div className="cp-page-header">
         <div><h2>{attempt.fullName}</h2>
-          <p>{attempt.college} · {submitted ? `Submitted ${fmtDate(attempt.submittedAt)}` : 'Not submitted yet'} · {correct} of {attempt.questions.length} correct</p></div>
+          <p>{submitted ? `Submitted ${fmtDate(attempt.submittedAt)}` : 'Not submitted yet'} · {correct} of {attempt.questions.length} correct</p></div>
         <button className="btn btn-outline btn-sm" onClick={() => go(`/dashboard/skills/${encodeURIComponent(assessmentId)}/attempts`)}>Back to attempts</button>
       </div>
       <ol className="cp-question-list">
