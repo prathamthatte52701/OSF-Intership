@@ -41,7 +41,7 @@ export function Hero() {
 
         <div className="lv-hero-art">
           <Reveal from="pop" delay={0.15}>
-            <Photo src="hero-student" alt="Smiling student carrying a laptop" w={330} h={267} className="lv-arch lv-arch-hero" eager />
+            <Photo src="hero-student" alt="Smiling young woman typing on a laptop" w={1200} h={1800} className="lv-arch lv-arch-hero" eager />
           </Reveal>
           {data.heroStickers.map(([icon, title, text], i) => (
             <div key={title} className={`lv-float lv-float-${i + 1}`}>
@@ -94,12 +94,12 @@ export function Ecosystem() {
       <div className="lv-wrap">
         <div className="lv-head">
           <Kicker>Powered by Our Startup Freelancer</Kicker>
-          <h2 id="ecosystem-title"><SplitText text="Building India’s" /> <span className="lv-serif">innovation ecosystem</span></h2>
+          <h2 id="ecosystem-title"><SplitText text="Building India’s" /> innovation ecosystem</h2>
           <Reveal as="p" className="lv-lead">Students, developers, startups and creators, brought together through events, freelance work and startup collaboration.</Reveal>
         </div>
         <Stagger className="lv-bento">
           <Item className="lv-bento-photo">
-            <Photo src="student-community" alt="A group of smiling students standing together" w={231} h={103} />
+            <Photo src="student-community" alt="Three people working together around a laptop at a table" w={1600} h={1053} />
             <span className="lv-sticker">Pan-India</span>
             <p>Learn, build and grow together.</p>
           </Item>
@@ -132,7 +132,7 @@ export function Workshop({ route }) {
           <MagneticButton className="lv-btn lv-btn-navy" href="/register" onClick={route('/register')}>Register Your Company <Icon name="arrow" size={18} /></MagneticButton>
         </div>
         <Reveal from="right" className="lv-art">
-          <Photo src="workshop-dashboard" alt="Preview of the company dashboard on a screen" w={450} h={141} className="lv-arch lv-arch-wide" />
+          <Photo src="workshop-dashboard" alt="A speaker presenting to a room of seated attendees" w={1600} h={1067} className="lv-arch lv-arch-wide" />
           <span className="lv-sticker lv-sticker-corner">Simple <Counter value={4} />-step registration</span>
         </Reveal>
       </div>
@@ -147,12 +147,12 @@ export function Hackathon() {
         <div className="lv-split lv-split-wide">
           <div>
             <Kicker>Our Startup Freelancer presents</Kicker>
-            <h2 id="hackathon-title" className="lv-huge"><SplitText text="OSF Hackathon 2026" by="letter" /></h2>
+            <h2 id="hackathon-title" className="lv-huge"><SplitText text="OSF Hackathon" by="letter" /> <em>2026</em></h2>
             <Reveal as="h3">National-Level Engineering &amp; Innovation Championship</Reveal>
             <Reveal as="p" className="lv-lead">Collaborate with a team, build a project and share your work.</Reveal>
           </div>
           <Reveal from="pop" className="lv-art">
-            <Photo src="hackathon-trophy" alt="Championship trophy with a laurel wreath" w={190} h={107} className="lv-arch lv-arch-trophy" />
+            <Photo src="hackathon-trophy" alt="A team of developers gathered around a computer screen" w={1600} h={1067} className="lv-arch lv-arch-trophy" />
             <Sparkle className="lv-sparkle-b" />
           </Reveal>
         </div>
@@ -209,7 +209,7 @@ export function Opportunities() {
             <h2 id="opportunities-title"><SplitText text="Real work. Real pay." /> <span className="lv-mark">Real opportunities.<Scribble /></span></h2>
             <Reveal as="p" className="lv-lead">Take on live company challenges, prove your skills in assessments and get discovered by companies.</Reveal>
           </div>
-          <Reveal from="right" className="lv-art"><Photo src="creator-student" alt="Student smiling while working on a laptop" w={245} h={117} className="lv-rounded" /><span className="lv-sticker lv-sticker-left">Built in India</span></Reveal>
+          <Reveal from="right" className="lv-art"><Photo src="creator-student" alt="Young woman with headphones writing notes beside a laptop" w={1600} h={1067} className="lv-rounded" /><span className="lv-sticker lv-sticker-left">Built in India</span></Reveal>
         </div>
         <Stagger className="lv-three">
           {data.opportunities.map(([icon, title, lines]) => (
@@ -236,7 +236,7 @@ export function Portal({ route }) {
       <div className="lv-wrap lv-split">
         <div>
           <Kicker>Student portal</Kicker>
-          <h2 id="portal-title"><SplitText text="Build your profile." /> <span className="lv-serif">Work on real company challenges.</span></h2>
+          <h2 id="portal-title"><SplitText text="Build your profile." /> Work on real company challenges.</h2>
           <Stagger as="ul" className="lv-checks lv-checks-two">
             {data.portalList.map(x => <Item as="li" from="left" key={x}><Icon name="check" size={18} /><span>{x}</span></Item>)}
           </Stagger>
@@ -268,7 +268,7 @@ export function Why() {
       <div className="lv-wrap lv-sidehead">
         <div className="lv-sticky">
           <Kicker>Why join the championship?</Kicker>
-          <h2 id="why-title"><SplitText text="Why OSF" /> <span className="lv-serif">Hackathon?</span></h2>
+          <h2 id="why-title"><SplitText text="Why OSF" /> Hackathon?</h2>
           <Reveal as="p" className="lv-lead">Accelerate your engineering journey under the mentorship of Our Startup Freelancer.</Reveal>
         </div>
         <Stagger className="lv-accordion" gap={0.06}>
@@ -294,7 +294,7 @@ export function Trust() {
       <div className="lv-wrap lv-split">
         <div>
           <Kicker>Built for India’s freelancers</Kicker>
-          <h2 id="trust-title"><SplitText text="Ditch the bidding wars." /> <em>Work smarter.</em></h2>
+          <h2 id="trust-title"><SplitText text="Ditch the bidding wars." /> Work smarter.</h2>
           <Stagger className="lv-points">
             <Item from="left"><span className="lv-tile"><Icon name="payment" size={22} /></span><div><h3>Payment Clarity</h3><p>Agree on payment terms and milestones with clients before a project starts.</p></div></Item>
             <Item from="left"><span className="lv-tile"><Icon name="shield" size={22} /></span><div><h3>Showcase Your Skills</h3><p>Build a profile that helps potential clients understand your experience and work.</p></div></Item>
@@ -319,7 +319,7 @@ export function HowItWorks() {
     <section id="how-it-works" className="lv-section lv-bg" aria-labelledby="process-title">
       <div className="lv-wrap lv-sidehead">
         <div className="lv-sticky">
-          <h2 id="process-title"><SplitText text="How it" /> <span className="lv-serif">works</span></h2>
+          <h2 id="process-title"><SplitText text="How it" /> works</h2>
           <Reveal as="p" className="lv-lead">Beginners are supported with AI and 1:1 mentorship from day one.</Reveal>
         </div>
         <ol className="lv-steps">
@@ -341,7 +341,7 @@ export function Communities() {
     <section id="community" className="lv-section lv-white" aria-labelledby="communities-title">
       <div className="lv-wrap lv-head">
         <Kicker>National network reach</Kicker>
-        <h2 id="communities-title"><SplitText text="Backed by communities &" /> <span className="lv-serif">student networks</span></h2>
+        <h2 id="communities-title"><SplitText text="Backed by communities &" /> student networks</h2>
         <Reveal as="p" className="lv-lead">Technology ecosystems, professional networks and university incubation campuses under one innovation roof.</Reveal>
       </div>
       <Marquee className="lv-community" label="Community types" speed={44}>
@@ -359,7 +359,7 @@ export function Language() {
       <div className="lv-wrap lv-split">
         <div>
           <Kicker>Truly inclusive India</Kicker>
-          <h2 id="language-title"><SplitText text="Work in" /> <span className="lv-serif">your language.</span></h2>
+          <h2 id="language-title"><SplitText text="Work in" /> your language.</h2>
           <Reveal as="p" className="lv-lead">OSF aims to make collaboration more accessible across languages, including Hindi and other regional languages.</Reveal>
           <dl className="lv-defs">
             <div><dt>Regional languages</dt><dd>Explore ways to collaborate in your preferred language.</dd></div>
@@ -380,10 +380,10 @@ export function Business({ route }) {
   return (
     <section id="business" className="lv-section lv-navy" aria-labelledby="business-title">
       <div className="lv-wrap lv-split lv-split-photo">
-        <Reveal from="left" className="lv-art"><Photo src="business-building" alt="Modern office buildings surrounded by trees" w={228} h={103} className="lv-rounded" /></Reveal>
+        <Reveal from="left" className="lv-art"><Photo src="business-building" alt="Modern glass office buildings under a clear sky" w={1200} h={800} className="lv-rounded" /></Reveal>
         <div>
           <Kicker>For businesses</Kicker>
-          <h2 id="business-title"><SplitText text="Built for" /> <em>Indian businesses.</em></h2>
+          <h2 id="business-title"><SplitText text="Built for" /> Indian businesses.</h2>
           <Reveal as="p" className="lv-lead">Discover talent and opportunities for businesses across India.</Reveal>
           <Stagger className="lv-points">
             {data.business.map(([icon, title, text]) => <Item from="right" key={title}><span className="lv-tile"><Icon name={icon} size={22} /></span><div><h3>{title}</h3><p>{text}</p></div></Item>)}
@@ -404,7 +404,7 @@ export function IndiaFirst() {
       <div className="lv-wrap">
         <div className="lv-head">
           <Kicker>Global standards</Kicker>
-          <h2 id="india-title"><SplitText text="The India-first" /> <span className="lv-serif">ecosystem</span></h2>
+          <h2 id="india-title"><SplitText text="The India-first" /> ecosystem</h2>
           <Reveal as="p" className="lv-lead">High-trust freelancing for the world, from the heart of Indore.</Reveal>
         </div>
         <Stagger className="lv-two">
@@ -424,7 +424,7 @@ export function FinalCta() {
     <section className="lv-section lv-navy lv-jaali lv-final" aria-labelledby="final-title">
       <div className="lv-wrap lv-center">
         <p className="lv-pill">India’s youth innovation championship 2026</p>
-        <h2 id="final-title" className="lv-huge"><SplitText text="Ready to build the future?" /></h2>
+        <h2 id="final-title" className="lv-huge"><SplitText text="Ready to build the" /> <em>future?</em></h2>
         <Reveal as="p" className="lv-hi lv-tagline" lang="hi">{data.TAGLINE}</Reveal>
         <Reveal as="p" className="lv-lead">Join the OSF community to explore events, build projects and connect with other innovators.</Reveal>
         <MagneticButton className="lv-btn lv-btn-lav lv-btn-xl" href={HACK_URL} target="_blank" rel="noopener noreferrer" onClick={burstConfetti}>Register for the OSF Hackathon <Icon name="arrow" size={20} /></MagneticButton>
