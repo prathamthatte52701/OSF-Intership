@@ -65,7 +65,7 @@ export default function Nav({ go, route }) {
   return (
     <header className={`lv-nav${scrolled ? ' is-scrolled' : ''}`}>
       <div className="lv-nav-inner">
-        <a className="lv-brand" href="/" aria-label="OSF home" onClick={route('/')}><img src="/landing/osf-brand.png" alt="Our Startup Freelancer" width="288" height="93" /></a>
+        <a className="lv-brand" href="/" aria-label="OSF home" onClick={route('/')}><img src="/landing/osf-brand-nav.png" alt="Our Startup Freelancer" width="288" height="93" /></a>
         <button className="lv-burger" type="button" aria-expanded={menuOpen} aria-controls="lv-navigation" aria-label={menuOpen ? 'Close navigation menu' : 'Open navigation menu'} onClick={() => setMenuOpen(o => !o)}><span /><span /><span /></button>
         <nav id="lv-navigation" className={`lv-links${menuOpen ? ' is-open' : ''}`} aria-label="Main navigation">
           {nav.map(([label, id]) => (
