@@ -4,7 +4,7 @@ import '@fontsource/instrument-serif/400-italic.css';
 import '@fontsource/noto-sans-devanagari/devanagari-500.css';
 import './landing.css';
 import Nav from './landing/Nav.jsx';
-import { useSmoothScroll } from './landing/environment.jsx';
+import { CursorRing, useSmoothScroll } from './landing/environment.jsx';
 import {
   Business, Communities, Ecosystem, EventStrip, FinalCta, Footer, Hackathon, Hero, HowItWorks, IndiaFirst,
   Journey, Language, Opportunities, Portal, Trust, Why, Workshop,
@@ -41,6 +41,7 @@ export default function LandingPage({ go }) {
             <FinalCta />
           </main>
           <Footer route={route} />
+          <CursorRing />
         </div>
       </MotionConfig>
     </LazyMotion>

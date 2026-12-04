@@ -72,7 +72,7 @@ export function ShaderBackground() {
     import('ogl').then(({ Renderer, Program, Mesh, Triangle }) => {
       if (cancelled) return;
       let renderer;
-      try { renderer = new Renderer({ dpr: Math.min(window.devicePixelRatio || 1, 1.5), antialias: false }); }
+      try { renderer = new Renderer({ dpr: Math.min(window.devicePixelRatio || 1, 1.5), antialias: false, alpha: true }); }
       catch { setFailed(true); return; }
       const { gl } = renderer;
       if (!gl) { setFailed(true); return; }
@@ -81,6 +81,9 @@ export function ShaderBackground() {
       node.appendChild(gl.canvas);
       const resize = () => renderer.setSize(node.clientWidth, node.clientHeight);
       resize();
+      // the hero grows after fonts and typed text load; a stale canvas size leaves a bare strip
+      const sizer = new ResizeObserver(resize);
+      sizer.observe(node);
       let frames = 0; let since = 0;
       const render = time => {
         program.uniforms.uTime.value = time * 0.001;
@@ -97,11 +100,10 @@ export function ShaderBackground() {
       };
       const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; play(); });
       observer.observe(node);
-      window.addEventListener('resize', resize);
       document.addEventListener('visibilitychange', play);
       cleanup = () => {
         observer.disconnect();
-        window.removeEventListener('resize', resize);
+        sizer.disconnect();
         document.removeEventListener('visibilitychange', play);
         gl.getExtension('WEBGL_lose_context')?.loseContext();
         gl.canvas.remove();
@@ -120,4 +122,35 @@ export async function burstConfetti(event) {
   const origin = { x: (r.left + r.width / 2) / window.innerWidth, y: (r.top + r.height / 2) / window.innerHeight };
   const { default: confetti } = await import('canvas-confetti');
   confetti({ particleCount: 90, spread: 75, startVelocity: 38, origin, colors: ['#B8A4E8', '#8973C5', '#FFFFFF'] });
+}
+
+// Small ring trailing the mouse. The native cursor is never hidden.
+export function CursorRing() {
+  const ring = useRef(null);
+  const reduce = useReducedMotion();
+  useEffect(() => {
+    const node = ring.current;
+    if (reduce || !node || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return undefined;
+    let x = 0; let y = 0; let cx = 0; let cy = 0; let frame = 0;
+    const follow = () => {
+      cx += (x - cx) * 0.2; cy += (y - cy) * 0.2;
+      node.style.transform = `translate3d(${cx}px, ${cy}px, 0)`;
+      frame = Math.abs(x - cx) + Math.abs(y - cy) > 0.3 ? requestAnimationFrame(follow) : 0;
+    };
+    const move = e => {
+      x = e.clientX; y = e.clientY;
+      node.classList.add('is-on');
+      node.classList.toggle('is-big', !!e.target.closest?.('a, button'));
+      if (!frame) frame = requestAnimationFrame(follow);
+    };
+    const leave = () => node.classList.remove('is-on');
+    window.addEventListener('pointermove', move, { passive: true });
+    document.documentElement.addEventListener('pointerleave', leave);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', move);
+      document.documentElement.removeEventListener('pointerleave', leave);
+    };
+  }, [reduce]);
+  return <div ref={ring} className="lv-cursor" aria-hidden="true" />;
 }
