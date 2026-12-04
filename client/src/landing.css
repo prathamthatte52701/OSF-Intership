@@ -347,7 +347,6 @@
 .lv-footer .lv-ico { flex: none; color: var(--lv-lavender); }
 .lv-address .lv-ico { margin-top: 4px; }
 .lv-footer-bottom { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-top: 48px; padding-top: 20px; border-top: 1px solid color-mix(in srgb, var(--lv-lavender) 25%, transparent); font-size: 14px; }
-.lv-wordmark { height: .62em; overflow: hidden; margin-top: 24px; text-align: center; font: 800 clamp(160px, 34vw, 460px)/.8 var(--font-heading); letter-spacing: -.05em; color: color-mix(in srgb, var(--lv-lavender) 16%, transparent); user-select: none; }
 
 /* ---------- hover (mouse only) ---------- */
 @media (hover: hover) and (pointer: fine) {
@@ -599,7 +598,6 @@
   .lv-footer { padding-top: 32px; }
   .lv-footer p { margin-top: 10px; }
   .lv-footer-bottom { margin-top: 16px; }
-  .lv-wordmark { margin-top: 8px; }
   .lv-brand { display: inline-flex; align-items: center; min-height: 44px; }
 }
 
@@ -613,7 +611,6 @@
   .lv-checks { font-size: 14.5px; }
   .lv-footer .lv-brand-chip { padding-block: 4px; }
   .lv-footer .lv-brand-chip img { width: 110px; }
-  .lv-wordmark { font-size: 120px; }
   .lv-chat-arrow { display: none; }
   .lv-bubble { padding: 12px 14px; }
   .lv-defs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -644,3 +641,6 @@
 .lv-why-box .lv-tile { width: 34px; height: 34px; border-radius: 10px; border-color: var(--lv-lavender); background: transparent; color: var(--lv-lavender); }
 .lv-why-box .lv-link { color: var(--lv-lavender); }
 @media (max-width: 820px) { .lv-why-card { display: none; } }
+
+.landing-page .lv-footer { padding-bottom: 36px; }
+@media (max-width: 767px) { .landing-page .lv-footer { padding-bottom: 24px; } }

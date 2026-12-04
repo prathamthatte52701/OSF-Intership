@@ -462,7 +462,6 @@ export function Footer({ route }) {
         </div>
       </div>
       <div className="lv-wrap lv-footer-bottom"><span>© {new Date().getFullYear()} Our Startup Freelancer. Empowering Indian talent.</span><span>Made with ♥ in Indore.</span></div>
-      <div className="lv-wordmark" aria-hidden="true">OSF</div>
     </footer>
   );
 }
