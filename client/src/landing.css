@@ -104,10 +104,10 @@
 /* ---------- nav ---------- */
 .lv-nav { position: sticky; top: 0; z-index: 50; }
 .lv-nav::before { content: ''; position: absolute; inset: 0; background: var(--lv-white); transition: opacity .25s; }
-.lv-nav.is-scrolled::before { background: color-mix(in srgb, var(--lv-white) 93%, transparent); backdrop-filter: blur(16px) saturate(1.4); box-shadow: 0 1px 0 var(--lv-tint); }
+.lv-nav.is-scrolled::before { background: color-mix(in srgb, var(--lv-white) 96%, transparent); backdrop-filter: blur(18px) saturate(1.4); box-shadow: 0 1px 0 var(--lv-tint); }
 .lv-nav-inner { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 24px; max-width: 1200px; min-height: 74px; margin-inline: auto; padding: 8px 24px; }
 .lv-brand img { width: 146px; height: auto; }
-.lv-nav .lv-brand img { mix-blend-mode: multiply; }
+.lv-nav .lv-brand { flex: none; padding: 4px 8px; margin-left: -8px; background: var(--lv-white); border-radius: 12px; }
 .lv-links { display: flex; align-items: center; gap: clamp(14px, 2vw, 28px); }
 .lv-links > a { position: relative; padding: 6px 0; font-weight: 700; font-size: 15px; }
 .lv-nav-underline { position: absolute; left: 0; right: 0; bottom: -2px; height: 3px; border-radius: 3px; background: linear-gradient(90deg, var(--lv-lavender), var(--lv-violet)); }
@@ -542,7 +542,7 @@
 
 .lv-split h2 { font-size: clamp(30px, 3.7vw, 52px); }
 .landing-page .lv-split h2.lv-huge { font-size: clamp(38px, 5.6vw, 82px) !important; }
-.lv-nav .lv-brand img { border-radius: 10px; }
+
 
 /* ---------- phones and small tablets: swipe rows, tighter rhythm ---------- */
 @media (max-width: 767px) {
