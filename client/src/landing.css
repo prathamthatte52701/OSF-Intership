@@ -602,7 +602,7 @@
 }
 
 @media (min-width: 361px) and (max-width: 640px) {
-  .landing-page .lv-actions .lv-btn { flex: 1 1 40%; padding-inline: 12px; font-size: 14px; text-align: center; }
+  .landing-page .lv-actions .lv-btn { flex: 1 1 auto; padding-inline: 10px; gap: 6px; font-size: 13.5px; white-space: nowrap; }
   .landing-page .lv-footer-grid { gap: 12px 20px; }
 }
 @media (max-width: 640px) {
