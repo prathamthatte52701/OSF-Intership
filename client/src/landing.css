@@ -633,3 +633,14 @@
 }
 
 .landing-page .lv-footer small { font-size: 12px; }
+
+/* ---------- why: four tracks card under the heading ---------- */
+.lv-why-card { margin-top: 24px; max-width: 380px; }
+.landing-page .lv-why-box { height: auto; padding: 22px 24px; background: var(--lv-navy); color: var(--lv-white); border-color: var(--lv-lavender); box-shadow: 6px 6px 0 var(--lv-lavender); }
+.lv-why-box .lv-kicker { margin-bottom: 12px !important; color: var(--lv-lavender); }
+.lv-why-box ul { display: grid; gap: 10px; margin-bottom: 14px !important; }
+.lv-why-box li::before { content: none !important; }
+.lv-why-box li { padding-left: 0 !important; display: flex; align-items: center; gap: 12px; font-weight: 700; font-size: 15px; color: var(--lv-white); }
+.lv-why-box .lv-tile { width: 34px; height: 34px; border-radius: 10px; border-color: var(--lv-lavender); background: transparent; color: var(--lv-lavender); }
+.lv-why-box .lv-link { color: var(--lv-lavender); }
+@media (max-width: 820px) { .lv-why-card { display: none; } }

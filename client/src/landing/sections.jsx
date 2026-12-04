@@ -270,6 +270,15 @@ export function Why() {
           <Kicker>Why join the championship?</Kicker>
           <h2 id="why-title"><SplitText text="Why OSF" /> Hackathon?</h2>
           <Reveal as="p" className="lv-lead">Accelerate your engineering journey under the mentorship of Our Startup Freelancer.</Reveal>
+          <Reveal className="lv-why-card">
+            <TiltCard className="lv-card lv-why-box">
+              <p className="lv-kicker">Four tracks</p>
+              <ul>
+                {data.tracks.map((track, i) => <li key={track}><span className="lv-tile"><Icon name={['spark', 'globe', 'shield', 'code'][i]} size={16} /></span>{track}</li>)}
+              </ul>
+              <a className="lv-link" href={HACK_URL} target="_blank" rel="noopener noreferrer">OSF Hackathon Website <Icon name="arrow" size={16} /></a>
+            </TiltCard>
+          </Reveal>
         </div>
         <Stagger className="lv-accordion" gap={0.06}>
           {data.why.map(([title, text], i) => (
