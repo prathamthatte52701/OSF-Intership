@@ -655,3 +655,6 @@
 }
 @media (hover: hover) and (max-width: 900px) { .lv-links > a::before { inset: 0 -6px; } }
 @media (prefers-reduced-motion: reduce) { .landing-page .lv-links > a:is(:hover, :focus-visible) { transform: none; } }
+
+/* aurora and shader fade in from the nav edge, so no hard line can appear under the nav */
+.lv-aurora { -webkit-mask-image: linear-gradient(180deg, transparent, #000 140px); mask-image: linear-gradient(180deg, transparent, #000 140px); }

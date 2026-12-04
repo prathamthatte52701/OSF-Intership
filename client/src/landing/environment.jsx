@@ -56,6 +56,7 @@ void main(){
   col = mix(col, vio, smoothstep(0.55, 0.95, b) * 0.55);
   col = mix(col, bg, smoothstep(0.9, 0.15, vUv.x) * 0.9);
   col = mix(bg, col, smoothstep(0.0, 0.35, vUv.y));
+  col = mix(col, bg, smoothstep(0.78, 1.0, vUv.y));
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -79,9 +80,15 @@ export function ShaderBackground() {
       const program = new Program(gl, { vertex, fragment, uniforms: { uTime: { value: 0 } } });
       const mesh = new Mesh(gl, { geometry: new Triangle(gl), program });
       node.appendChild(gl.canvas);
-      const resize = () => renderer.setSize(node.clientWidth, node.clientHeight);
-      resize();
-      // the hero grows after fonts and typed text load; a stale canvas size leaves a bare strip
+      // GL viewports are anchored bottom-left, so a stale one leaves a bare band at the TOP.
+      // Keep the canvas stretched by CSS, drop ogl's cached viewport and redraw on every resize.
+      const resize = () => {
+        renderer.setSize(node.clientWidth, node.clientHeight);
+        gl.canvas.style.width = '100%';
+        gl.canvas.style.height = '100%';
+        renderer.state.viewport.width = null;
+        renderer.render({ scene: mesh });
+      };
       const sizer = new ResizeObserver(resize);
       sizer.observe(node);
       let frames = 0; let since = 0;
