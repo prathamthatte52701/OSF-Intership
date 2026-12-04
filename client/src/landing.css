@@ -218,7 +218,7 @@
 .lv-bigwords { margin-block: 56px !important; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-block: 2px solid var(--lv-navy); }
 .lv-bigwords li { min-width: 0; padding: 32px 18px; text-align: center; }
 .lv-bigwords li + li { border-left: 2px solid var(--lv-navy); }
-.lv-bigwords strong { display: block; font: 800 clamp(28px, 3.9vw, 56px)/1.3 var(--font-heading); letter-spacing: -.03em; color: transparent; -webkit-text-stroke: 1.6px var(--lv-navy); transition: color .2s; }
+.lv-bigwords strong { display: block; font: 800 clamp(28px, 3.9vw, 56px)/1.3 var(--font-heading); letter-spacing: -.03em; color: var(--lv-white); -webkit-text-stroke: 1.6px var(--lv-navy); paint-order: stroke fill; transition: color .2s; }
 .lv-bigwords span { font-weight: 700; font-size: 15px; }
 .lv-bigwords li:is(:focus-visible, :active) strong { color: var(--lv-navy); }
 .lv-tracks { display: grid; gap: 14px; margin-bottom: 64px; }
