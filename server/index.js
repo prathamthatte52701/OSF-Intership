@@ -9,6 +9,7 @@ import { createPlatformRouter } from './platform.js';
 import { sendOtpEmail, sendPasswordChangedEmail, sendSetupEmail } from './mail.js';
 import { hashOtp, hashPassword, newId, newOtp, newSecret, newUserId, otpMatches, sha256, validatePassword, verifyPassword, cookieValue } from './security.js';
 import { InputError, validateCompanyProfile, validateRegistration } from './validation.js';
+import { registrationV2, INDUSTRIES, COMPANY_SIZES, POLICIES } from './registration.js';
 
 // MongoDB is the only database (MONGODB_URI). See server/README.md and repositories/index.js.
 const { conn, auth, challenges, student, applications, assessments } = await createRepositories();
@@ -104,9 +105,14 @@ async function sendSetupFor(companyId) {
 }
 
 app.get('/api/health', (_req, res) => res.json({ ok: true, emailConfigured: Boolean(process.env.EMAIL_USER && process.env.EMAIL_APP_PASSWORD) }));
+app.get('/api/registration-options', (_req, res) => res.json({ industries: INDUSTRIES, companySizes: COMPANY_SIZES, policies: POLICIES, policyContent: '/api/policies', countries: [{ code: 'IN', name: 'India', callingCode: '+91' }] }));
+app.get('/api/policies', asyncRoute(async (_req, res) => {
+  const { readFile } = await import('node:fs/promises');
+  res.json({ versions: POLICIES, draft: true, content: await readFile(new URL('../docs/POLICIES_DRAFT.md', import.meta.url), 'utf8') });
+}));
 
 app.post('/api/registrations', asyncRoute(async (req, res) => {
-  const data = validateRegistration(req.body);
+  const data = { ...validateRegistration(req.body), ...registrationV2(req.body) };
   if (await auth.emailExists(data.email)) throw new InputError('This email already has a registration. Try signing in or request a new verification email.', 409);
   const id = newId(); const otp = newOtp(); const sentAt = now();
   await auth.createRegistration(data, id, isoNow(), { hash: hashOtp(otp).toString('hex'), expiresAt: sentAt + otpLifeMs, sentAt });
@@ -221,6 +227,22 @@ app.get('/api/company/profile', requireAuth, asyncRoute(async (req, res) => {
   const company = await auth.getProfile(req.session.company_id, req.session.account_id);
   if (!company) return res.status(404).json({ error: 'Company profile not found.' });
   res.json({ company });
+}));
+
+app.put('/api/company/logo', requireAuth, express.raw({ type: ['image/png', 'image/jpeg', 'image/webp'], limit: '2mb' }), asyncRoute(async (req, res) => {
+  const b = req.body; const mime = req.get('content-type')?.split(';')[0];
+  const match = Buffer.isBuffer(b) && b.length > 0 && (
+    mime === 'image/png' && b.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10])) ||
+    mime === 'image/jpeg' && b[0] === 255 && b[1] === 216 && b[2] === 255 ||
+    mime === 'image/webp' && b.subarray(0, 4).toString() === 'RIFF' && b.subarray(8, 12).toString() === 'WEBP');
+  if (!match) throw new InputError('Upload a PNG, JPEG or WebP logo of at most 2 MB.');
+  await conn.db.collection('company_logos').updateOne({ _id: req.session.company_id }, { $set: { bytes: b, mime, updated_at: isoNow() } }, { upsert: true });
+  res.json({ logoUrl: '/api/company/logo' });
+}));
+app.get('/api/company/logo', requireAuth, asyncRoute(async (req, res) => {
+  const logo = await conn.db.collection('company_logos').findOne({ _id: req.session.company_id });
+  if (!logo) throw new InputError('Logo not found.', 404);
+  res.set('Cache-Control', 'private, no-store').type(logo.mime).send(Buffer.from(logo.bytes.buffer));
 }));
 
 app.post('/api/company/profile', requireAuth, asyncRoute(async (req, res) => {

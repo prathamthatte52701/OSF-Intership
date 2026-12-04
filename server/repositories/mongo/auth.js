@@ -30,6 +30,10 @@ export function createAuthRepo({ db, client, supportsTransactions }) {
         _id: id, company_name: data.companyName, pan: data.pan ?? null, msme: data.msme ?? null, address1: data.address1, address2: data.address2 ?? null,
         country: data.country, country_code: data.countryCode, state: data.state ?? null, city: data.city, postal: data.postal ?? null,
         contact_name: data.contactName, email: data.email, phone_e164: data.phone ?? null, status: 'PENDING', created_at: createdAt, verified_at: null,
+        industry: data.industry ?? null, industry_other: data.industryOther ?? null, company_size: data.companySize ?? null,
+        description: data.description ?? null, website: data.website ?? null, linkedin: data.linkedin ?? null, designation: data.designation ?? null,
+        policy_acceptance: data.policyAcceptance ?? null, approval_status: 'PENDING_APPROVAL',
+        duplicate_name_key: data.companyName.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''),
       };
       const challenge = { company_id: id, otp_hash: otp.hash, expires_at: otp.expiresAt, attempts: 0, resend_count: 0, resend_window_started_at: otp.sentAt, last_sent_at: otp.sentAt };
       await atomic(async session => {
