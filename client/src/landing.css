@@ -644,3 +644,14 @@
 
 .landing-page .lv-footer { padding-bottom: 36px; }
 @media (max-width: 767px) { .landing-page .lv-footer { padding-bottom: 24px; } }
+
+/* ---------- nav links: lavender pill on hover and keyboard focus ---------- */
+@media (hover: hover) {
+  .lv-links > a { isolation: isolate; }
+  .lv-links > a::before { content: ''; position: absolute; z-index: -1; inset: 0 -12px; border-radius: 999px; background: color-mix(in srgb, var(--lv-lavender) 22%, transparent); opacity: 0; transition: opacity .2s; pointer-events: none; }
+  .lv-links > a:is(:hover, :focus-visible)::before { opacity: 1; }
+  .landing-page .lv-links > a:is(:hover, :focus-visible) { color: var(--lv-navy); transform: translateY(-1px); }
+  .lv-links > a { transition: transform .2s var(--lv-ease); }
+}
+@media (hover: hover) and (max-width: 900px) { .lv-links > a::before { inset: 0 -6px; } }
+@media (prefers-reduced-motion: reduce) { .landing-page .lv-links > a:is(:hover, :focus-visible) { transform: none; } }
