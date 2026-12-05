@@ -36,7 +36,7 @@ No public registration. `node server/scripts/bootstrap-admin.js` reads OSF_ADMIN
 | Method | Path | Contract |
 | --- | --- | --- |
 | POST | `/admin/auth/login` | `{email,password}`; rejects rememberMe; returns authenticated and expiresAt |
-| GET | `/admin/auth/session` | authenticated, email |
+| GET | `/admin/auth/session` | authenticated, email, name (display name; fallback OSF Admin) |
 | POST | `/admin/auth/logout`, `/admin/auth/logout-all` | Revoke current/all own sessions |
 | GET | `/admin/auth/sessions` | `{sessions:[{id,current,userAgent,createdAt,expiresAt}]}`; no hashes/tokens |
 | DELETE | `/admin/auth/sessions/:id` | Revoke only own session |

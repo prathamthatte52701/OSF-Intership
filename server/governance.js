@@ -14,7 +14,7 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
     const session = token && await collection('admin_sessions').findOne({ token_hash: sha256(token), expires_at: { $gt: Date.now() } });
     const user = session && await collection('admin_users').findOne({ _id: session.admin_id, account_status: 'ACTIVE' });
     if (!user) throw new InputError('Admin sign-in required.', 401);
-    req.admin = { id: user._id, email: user.email, sessionId: session._id }; next();
+    req.admin = { id: user._id, email: user.email, name: user.full_name || user.name || 'OSF Admin', sessionId: session._id }; next();
   });
   r.post('/admin/auth/login', route(async (req, res) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
@@ -27,7 +27,7 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
     await g.transaction(async opts=>{const current=await collection('admin_users').updateOne({_id:user._id,password_hash:user.password_hash,account_status:'ACTIVE'},{$inc:{login_revision:1}},opts);if(!current.matchedCount)throw new InputError('Credentials changed. Sign in again.',401);await collection('admin_sessions').insertOne({ _id: newId(), admin_id: user._id, token_hash: sha256(token), expires_at: expires, expires_at_date: new Date(expires), created_at: new Date().toISOString(), user_agent: (req.get('user-agent') || '').slice(0, 300) },opts);});
     res.setHeader('Set-Cookie', sessionCookie('admin', token)); res.json({ authenticated: true, expiresAt: new Date(expires).toISOString() });
   }));
-  r.get('/admin/auth/session', adminAuth, (req, res) => res.json({ authenticated: true, email: req.admin.email }));
+  r.get('/admin/auth/session', adminAuth, (req, res) => res.json({ authenticated: true, email: req.admin.email, name: req.admin.name }));
   r.post('/admin/auth/logout', route(async (req, res) => { const token = cookieValue(req, 'osf_admin_session'); if (token) await collection('admin_sessions').deleteOne({ token_hash: sha256(token) }); res.setHeader('Set-Cookie', sessionCookie('admin', '', false, true)); res.json({ loggedOut: true }); }));
   r.post('/admin/auth/logout-all', adminAuth, route(async (req, res) => { await collection('admin_sessions').deleteMany({ admin_id: req.admin.id }); res.setHeader('Set-Cookie', sessionCookie('admin', '', false, true)); res.json({ loggedOut: true }); }));
   r.get('/admin/auth/sessions', adminAuth, route(async (req, res) => { const sessions = await collection('admin_sessions').find({ admin_id: req.admin.id, expires_at: { $gt: Date.now() } }, { projection: { token_hash: 0 } }).toArray(); res.json({ sessions: sessions.map(s => ({ id: s._id, current: s._id === req.admin.sessionId, userAgent: s.user_agent, createdAt: s.created_at, expiresAt: new Date(s.expires_at).toISOString() })) }); }));
