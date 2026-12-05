@@ -28,6 +28,7 @@
     "vite": "latest"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.2"
+    "@playwright/test": "^1.65.2",
+    "prettier": "^3.10.2"
   }
 }

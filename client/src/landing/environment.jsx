@@ -6,7 +6,8 @@ export function useSmoothScroll() {
   const reduce = useReducedMotion();
   const lenisRef = useRef(null);
   useEffect(() => {
-    if (reduce || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return undefined;
+    if (reduce || !window.matchMedia('(hover: hover) and (pointer: fine)').matches)
+      return undefined;
     let frame = 0;
     let cancelled = false;
     let lenis;
@@ -16,7 +17,10 @@ export function useSmoothScroll() {
       html.classList.add('lv-lenis');
       lenis = new Lenis({ lerp: 0.11 });
       lenisRef.current = lenis;
-      const raf = time => { lenis.raf(time); frame = requestAnimationFrame(raf); };
+      const raf = (time) => {
+        lenis.raf(time);
+        frame = requestAnimationFrame(raf);
+      };
       frame = requestAnimationFrame(raf);
     });
     return () => {
@@ -29,7 +33,7 @@ export function useSmoothScroll() {
   }, [reduce]);
 
   // Delegated handler so every in-page anchor uses the same scroll.
-  return event => {
+  return (event) => {
     const link = event.target.closest?.('a[href^="#"]');
     const target = link && document.getElementById(link.getAttribute('href').slice(1));
     if (!target || !lenisRef.current) return;
@@ -69,55 +73,86 @@ export function ShaderBackground() {
   useEffect(() => {
     const node = host.current;
     if (reduce || failed || !node || window.innerWidth < 768) return undefined;
-    let frame = 0; let cancelled = false; let visible = true; let cleanup = () => {};
-    import('ogl').then(({ Renderer, Program, Mesh, Triangle }) => {
-      if (cancelled) return;
-      let renderer;
-      try { renderer = new Renderer({ dpr: Math.min(window.devicePixelRatio || 1, 1.5), antialias: false, alpha: true }); }
-      catch { setFailed(true); return; }
-      const { gl } = renderer;
-      if (!gl) { setFailed(true); return; }
-      const program = new Program(gl, { vertex, fragment, uniforms: { uTime: { value: 0 } } });
-      const mesh = new Mesh(gl, { geometry: new Triangle(gl), program });
-      node.appendChild(gl.canvas);
-      // GL viewports are anchored bottom-left, so a stale one leaves a bare band at the TOP.
-      // Keep the canvas stretched by CSS, drop ogl's cached viewport and redraw on every resize.
-      const resize = () => {
-        renderer.setSize(node.clientWidth, node.clientHeight);
-        gl.canvas.style.width = '100%';
-        gl.canvas.style.height = '100%';
-        renderer.state.viewport.width = null;
-        renderer.render({ scene: mesh });
-      };
-      const sizer = new ResizeObserver(resize);
-      sizer.observe(node);
-      let frames = 0; let since = 0;
-      const render = time => {
-        program.uniforms.uTime.value = time * 0.001;
-        renderer.render({ scene: mesh });
-        if (!since) since = time;
-        frames += 1;
-        // one-off frame rate check: give up on slow machines
-        if (frames === 90 && 90000 / (time - since) < 24) { setFailed(true); return; }
-        frame = requestAnimationFrame(render);
-      };
-      const play = () => {
-        cancelAnimationFrame(frame);
-        if (visible && !document.hidden) { frames = 0; since = 0; frame = requestAnimationFrame(render); }
-      };
-      const observer = new IntersectionObserver(([entry]) => { visible = entry.isIntersecting; play(); });
-      observer.observe(node);
-      document.addEventListener('visibilitychange', play);
-      cleanup = () => {
-        observer.disconnect();
-        sizer.disconnect();
-        document.removeEventListener('visibilitychange', play);
-        gl.getExtension('WEBGL_lose_context')?.loseContext();
-        gl.canvas.remove();
-      };
-      play();
-    }).catch(() => setFailed(true));
-    return () => { cancelled = true; cancelAnimationFrame(frame); cleanup(); };
+    let frame = 0;
+    let cancelled = false;
+    let visible = true;
+    let cleanup = () => {};
+    import('ogl')
+      .then(({ Renderer, Program, Mesh, Triangle }) => {
+        if (cancelled) return;
+        let renderer;
+        try {
+          renderer = new Renderer({
+            dpr: Math.min(window.devicePixelRatio || 1, 1.5),
+            antialias: false,
+            alpha: true,
+          });
+        } catch {
+          setFailed(true);
+          return;
+        }
+        const { gl } = renderer;
+        if (!gl) {
+          setFailed(true);
+          return;
+        }
+        const program = new Program(gl, { vertex, fragment, uniforms: { uTime: { value: 0 } } });
+        const mesh = new Mesh(gl, { geometry: new Triangle(gl), program });
+        node.appendChild(gl.canvas);
+        // GL viewports are anchored bottom-left, so a stale one leaves a bare band at the TOP.
+        // Keep the canvas stretched by CSS, drop ogl's cached viewport and redraw on every resize.
+        const resize = () => {
+          renderer.setSize(node.clientWidth, node.clientHeight);
+          gl.canvas.style.width = '100%';
+          gl.canvas.style.height = '100%';
+          renderer.state.viewport.width = null;
+          renderer.render({ scene: mesh });
+        };
+        const sizer = new ResizeObserver(resize);
+        sizer.observe(node);
+        let frames = 0;
+        let since = 0;
+        const render = (time) => {
+          program.uniforms.uTime.value = time * 0.001;
+          renderer.render({ scene: mesh });
+          if (!since) since = time;
+          frames += 1;
+          // one-off frame rate check: give up on slow machines
+          if (frames === 90 && 90000 / (time - since) < 24) {
+            setFailed(true);
+            return;
+          }
+          frame = requestAnimationFrame(render);
+        };
+        const play = () => {
+          cancelAnimationFrame(frame);
+          if (visible && !document.hidden) {
+            frames = 0;
+            since = 0;
+            frame = requestAnimationFrame(render);
+          }
+        };
+        const observer = new IntersectionObserver(([entry]) => {
+          visible = entry.isIntersecting;
+          play();
+        });
+        observer.observe(node);
+        document.addEventListener('visibilitychange', play);
+        cleanup = () => {
+          observer.disconnect();
+          sizer.disconnect();
+          document.removeEventListener('visibilitychange', play);
+          gl.getExtension('WEBGL_lose_context')?.loseContext();
+          gl.canvas.remove();
+        };
+        play();
+      })
+      .catch(() => setFailed(true));
+    return () => {
+      cancelled = true;
+      cancelAnimationFrame(frame);
+      cleanup();
+    };
   }, [reduce, failed]);
 
   return <div ref={host} className="lv-shader" aria-hidden="true" />;
@@ -126,9 +161,18 @@ export function ShaderBackground() {
 export async function burstConfetti(event) {
   if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const r = event.currentTarget.getBoundingClientRect();
-  const origin = { x: (r.left + r.width / 2) / window.innerWidth, y: (r.top + r.height / 2) / window.innerHeight };
+  const origin = {
+    x: (r.left + r.width / 2) / window.innerWidth,
+    y: (r.top + r.height / 2) / window.innerHeight,
+  };
   const { default: confetti } = await import('canvas-confetti');
-  confetti({ particleCount: 90, spread: 75, startVelocity: 38, origin, colors: ['#B8A4E8', '#8973C5', '#FFFFFF'] });
+  confetti({
+    particleCount: 90,
+    spread: 75,
+    startVelocity: 38,
+    origin,
+    colors: ['#B8A4E8', '#8973C5', '#FFFFFF'],
+  });
 }
 
 // Small ring trailing the mouse. The native cursor is never hidden.
@@ -137,15 +181,22 @@ export function CursorRing() {
   const reduce = useReducedMotion();
   useEffect(() => {
     const node = ring.current;
-    if (reduce || !node || !window.matchMedia('(hover: hover) and (pointer: fine)').matches) return undefined;
-    let x = 0; let y = 0; let cx = 0; let cy = 0; let frame = 0;
+    if (reduce || !node || !window.matchMedia('(hover: hover) and (pointer: fine)').matches)
+      return undefined;
+    let x = 0;
+    let y = 0;
+    let cx = 0;
+    let cy = 0;
+    let frame = 0;
     const follow = () => {
-      cx += (x - cx) * 0.2; cy += (y - cy) * 0.2;
+      cx += (x - cx) * 0.2;
+      cy += (y - cy) * 0.2;
       node.style.transform = `translate3d(${cx}px, ${cy}px, 0)`;
       frame = Math.abs(x - cx) + Math.abs(y - cy) > 0.3 ? requestAnimationFrame(follow) : 0;
     };
-    const move = e => {
-      x = e.clientX; y = e.clientY;
+    const move = (e) => {
+      x = e.clientX;
+      y = e.clientY;
       node.classList.add('is-on');
       node.classList.toggle('is-big', !!e.target.closest?.('a, button'));
       if (!frame) frame = requestAnimationFrame(follow);
