@@ -9,26 +9,27 @@ import {bootstrapAdmin} from '../../server/scripts/bootstrap-admin.js';
 const repo=fileURLToPath(new URL('../..',import.meta.url));
 test.describe.configure({mode:'serial'});
 const password='BrowserOnly!2026',companyEmail='browser-company@example.test',studentEmail='browser-student@example.test',adminEmail='browser-admin@example.test';
-let mongo,apiServer,vite,closeDatabase;const sent=[],errors=[],contexts=[];let companyId,studentId,applicationId,challengeId,userId;
-async function createContext(browser){const context=await browser.newContext({baseURL:'http://127.0.0.1:3010',viewport:{width:1440,height:1000}});contexts.push(context);return context;}
+let mongo,apiServer,vite,adminVite,closeDatabase;const sent=[],errors=[],contexts=[];let companyId,studentId,applicationId,challengeId,userId;
+async function createContext(browser,role='public'){const context=await browser.newContext({baseURL:role==='admin'?'http://127.0.0.1:3011':'http://127.0.0.1:3010',viewport:{width:1440,height:1000}});contexts.push(context);return context;}
 test.beforeAll(async()=>{
-  process.env.NODE_ENV='test';process.env.APP_ORIGIN='http://127.0.0.1:3010';process.env.OTP_HMAC_SECRET='browser-test-only-pepper-more-than-32-characters';
+  process.env.NODE_ENV='test';process.env.APP_ORIGIN='http://127.0.0.1:3010';process.env.ADMIN_APP_ORIGIN='http://127.0.0.1:3011';process.env.OTP_HMAC_SECRET='browser-test-only-pepper-more-than-32-characters';
   mongo=await useThrowawayDb();if(!mongo)throw new Error('Browser integration requires MongoDB; no mock substitute.');
   const backend=await import('../../server/index.js');closeDatabase=backend.closeDatabase;
   const mail=await import('../../server/mail.js');mail.setMailSenderForTests(async m=>{sent.push(m);return {messageId:'browser-test-only'};});
   await bootstrapAdmin(mongo,{email:adminEmail,password});
   apiServer=createServer(backend.app);await new Promise(r=>apiServer.listen(0,'127.0.0.1',r));
   vite=await createVite({root:resolve(repo,'client'),configFile:resolve(repo,'client/vite.config.js'),server:{port:3010,strictPort:true,host:'127.0.0.1',proxy:{'/api':{target:`http://127.0.0.1:${apiServer.address().port}`,changeOrigin:false}}},mode:'test'});await vite.listen();
+  adminVite=await createVite({root:resolve(repo,'client'),configFile:resolve(repo,'client/vite.config.js'),server:{port:3011,strictPort:true,host:'127.0.0.1',proxy:{'/api':{target:`http://127.0.0.1:${apiServer.address().port}`,changeOrigin:false}}},mode:'admin'});await adminVite.listen();
   await mkdir(resolve(repo,'artifacts/screenshots'),{recursive:true});
 });
 test.afterEach(async()=>{for(const context of contexts.splice(0))await context.close();});
-test.afterAll(async()=>{await vite?.close();if(apiServer){apiServer.closeAllConnections();await new Promise(r=>apiServer.close(r));}await closeDatabase?.();await mongo?.drop();});
+test.afterAll(async()=>{await vite?.close();await adminVite?.close();if(apiServer){apiServer.closeAllConnections();await new Promise(r=>apiServer.close(r));}await closeDatabase?.();await mongo?.drop();});
 const otpFor=email=>sent.filter(m=>m.to===email&&m.text.includes('code is')).at(-1)?.text.match(/code is (\d{6})/)[1];
 const watch=page=>{page.setDefaultTimeout(20000);page.on('pageerror',e=>errors.push(e.message));page.on('response',r=>{const url=new URL(r.url());if(url.pathname.startsWith('/api/')&&!['GET','HEAD'].includes(r.request().method()))console.log(`API ${r.request().method()} ${url.pathname}: ${r.status()}`);});};
 async function loginCompany(page){await page.goto('/login');await page.getByLabel('OSF User ID',{exact:true}).fill(userId);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page).toHaveURL(/\/dashboard/);}
 async function loginAdmin(page){await page.goto('/admin/login');await page.getByLabel('Admin email',{exact:true}).fill(adminEmail);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page.getByRole('heading',{name:'A clear view of OSF.'})).toBeVisible();}
 test('complete browser journey across company, student and admin; privacy and evaluation boundaries',async({browser})=>{
-  const companyContext=await createContext(browser),adminContext=await createContext(browser),studentContext=await createContext(browser);const company=await companyContext.newPage(),admin=await adminContext.newPage(),student=await studentContext.newPage();for(const p of [company,admin,student])watch(p);
+  const companyContext=await createContext(browser),adminContext=await createContext(browser,'admin'),studentContext=await createContext(browser);const company=await companyContext.newPage(),admin=await adminContext.newPage(),student=await studentContext.newPage();for(const p of [company,admin,student])watch(p);
   await company.goto('/register');await expect(company.getByRole('heading',{name:'Your company. New possibilities.'})).toBeVisible();
   await company.getByLabel('Company name',{exact:true}).fill('Browser Build Labs');await company.getByLabel('Industry / domain',{exact:true}).selectOption('Information Technology');await company.getByLabel('Company size',{exact:true}).selectOption('1–10');await company.getByLabel('Company description',{exact:true}).fill('We build useful software with emerging talent and thoughtful evaluation.');await company.getByRole('button',{name:'Continue',exact:true}).click();
   await company.getByLabel('Full name (Company Representative)',{exact:true}).fill('Browser Owner');await company.getByLabel('Designation',{exact:true}).fill('Founder');await company.getByLabel('Company email').fill(companyEmail);await company.getByLabel('Contact number · India +91',{exact:true}).fill('+919876543210');await company.getByRole('button',{name:'Continue',exact:true}).click();
@@ -64,7 +65,7 @@ test('complete browser journey across company, student and admin; privacy and ev
 });
 test('all role dashboards fit 320, 390, 768, 1024 and 1440px; mobile navigation is keyboard accessible',async({browser})=>{
   for(const role of ['company','student','admin']){
-    const context=await createContext(browser),page=await context.newPage();watch(page);
+    const context=await createContext(browser,role),page=await context.newPage();watch(page);
     if(role==='company')await loginCompany(page);else if(role==='admin')await loginAdmin(page);else{
       await page.goto('/student/login');await page.getByLabel('Email address',{exact:true}).fill(studentEmail);await page.getByLabel('Password',{exact:true}).fill(password);await page.getByRole('button',{name:'Sign in',exact:true}).click();await expect(page.getByRole('heading',{name:'Your next chapter starts here.'})).toBeVisible();
     }
@@ -84,14 +85,14 @@ test('public policies, invalid registration, direct role URLs and expired sessio
   const context=await createContext(browser),page=await context.newPage();watch(page);
   await page.goto('/privacy');await expect(page.getByRole('heading',{name:'Privacy Policy'})).toBeVisible();await expect(page.getByRole('status')).toContainText('Draft policy');
   await page.goto('/register');await page.getByRole('button',{name:'Continue',exact:true}).click();await expect(page.getByRole('heading',{name:'Tell us about your company'})).toBeVisible();expect(await page.getByLabel('Company name',{exact:true}).evaluate(i=>i.validity.valueMissing)).toBeTruthy();
-  await page.goto('/admin/companies');await expect(page).toHaveURL(/admin\/login/);
+  expect((await page.goto('/admin/companies')).status()).toBe(404);expect((await page.request.get('/admin.html')).status()).toBe(404);expect((await page.request.get('/api/admin/auth/session')).status()).toBe(404);const adminContext=await createContext(browser,'admin'),adminPage=await adminContext.newPage();await adminPage.goto('/');await expect(adminPage).toHaveURL(/admin\/login/);expect((await adminPage.request.get('/api/company/profile')).status()).toBe(404);await adminContext.close();
   await page.goto('/student/profile');await expect(page).toHaveURL(/student\/login/);
   await page.goto('/dashboard/challenges/new');await expect(page).toHaveURL(/\/login/);
   await loginCompany(page);await mongo.db.collection('sessions').updateMany({user_id:(await mongo.db.collection('users').findOne({company_id:companyId}))._id},{$set:{expires_at:Date.now()-1}});await page.goto('/dashboard');await expect(page).toHaveURL(/\/login/);
   await context.close();expect(errors).toEqual([]);
 });
 test('assessment, talent saving, announcement and identity reapproval survive integration',{timeout:600000},async({browser})=>{
-  const companyContext=await createContext(browser),studentContext=await createContext(browser),adminContext=await createContext(browser),company=await companyContext.newPage(),student=await studentContext.newPage(),admin=await adminContext.newPage();for(const p of [company,student,admin])watch(p);
+  const companyContext=await createContext(browser),studentContext=await createContext(browser),adminContext=await createContext(browser,'admin'),company=await companyContext.newPage(),student=await studentContext.newPage(),admin=await adminContext.newPage();for(const p of [company,student,admin])watch(p);
   await loginCompany(company);await loginAdmin(admin);await student.goto('/student/login');await student.getByLabel('Email address',{exact:true}).fill(studentEmail);await student.getByLabel('Password',{exact:true}).fill(password);await student.getByRole('button',{name:'Sign in',exact:true}).click();await expect(student.getByRole('heading',{name:'Your next chapter starts here.'})).toBeVisible();
   await company.goto('/dashboard/skills/new');await company.getByLabel('Title',{exact:true}).fill('Browser Node Assessment');await company.getByLabel('Skill verified',{exact:true}).fill('Node');await company.getByLabel('Time limit',{exact:true}).selectOption('30');await company.getByRole('button',{name:'Save and add questions',exact:true}).click();await expect(company).toHaveURL(/\/dashboard\/skills\/[^/]+\/edit$/);const assessmentId=(await mongo.db.collection('skill_assessments').findOne({title:'Browser Node Assessment'}))._id;
   await company.getByRole('button',{name:'Add question',exact:true}).click();await company.getByLabel('Question',{exact:true}).fill('Which keyword declares a constant?');for(const [k,v]of [['A','var'],['B','const'],['C','mutable'],['D','static']])await company.getByLabel(`Option ${k}`,{exact:true}).fill(v);await company.getByLabel('Mark option B as correct',{exact:true}).check();await company.getByRole('button',{name:'Save question',exact:true}).click();await expect(company.getByRole('button',{name:'Publish',exact:true})).toBeEnabled();await company.getByRole('button',{name:'Publish',exact:true}).click();await company.getByRole('dialog').getByRole('button',{name:'Publish assessment',exact:true}).click();await expect(company).toHaveURL(/\/dashboard\/skills$/);

@@ -16,12 +16,14 @@ Copy-Item .env.example .env
 Fill in the ignored root `.env` file. Use a development MongoDB replica set or Atlas cluster; critical approval, capacity, consent and reset operations require transactions and fail closed on unsupported standalone servers.
 
 ```dotenv
-PORT=4000
+PORT=5000
 VITE_AUTH_MODE=api
 VITE_UI_PREVIEW=false
 MONGODB_URI=<your-private-development-connection-string>
 MONGODB_DB=osf_dev_local
 APP_ORIGIN=http://localhost:3000
+ADMIN_APP_ORIGIN=http://localhost:4000
+OSF_API_ORIGIN=http://127.0.0.1:5000
 OTP_HMAC_SECRET=<random-secret-at-least-32-characters>
 EMAIL_USER=<gmail-sender-if-real-email-is-needed>
 EMAIL_APP_PASSWORD=<gmail-app-password>
@@ -36,10 +38,14 @@ npm run dev
 
 - Website and company portal: [localhost:3000](http://localhost:3000)
 - Student portal: [localhost:3000/student/login](http://localhost:3000/student/login)
-- Admin: [localhost:3000/admin/login](http://localhost:3000/admin/login)
-- API health: [localhost:4000/api/health](http://localhost:4000/api/health)
+- Independent admin portal: [localhost:4000](http://localhost:4000) (opens `/admin/login`)
+- API health: [localhost:5000/api/health](http://localhost:5000/api/health)
 
-Vite proxies `/api` to port 4000. `OSF_API_ORIGIN` can override the proxy target. `npm run server` starts only the API. `npm run build` builds the client into `dist/`; `npm run preview` previews it. A production host must serve SPA deep links and forward `/api` to Express; this repository is not an automatically deployed hosting configuration.
+`npm run dev` starts public UI on **3000**, independent admin UI on **4000**, and the API on **5000**. Both UI servers proxy their allowed API routes to port 5000. `OSF_API_ORIGIN` overrides that target. `npm run server` starts only the API; `npm run admin` starts only admin.
+
+Admin has its own HTML/React entry, login component and build. The public app has no admin entry, login or route. Its dev/preview server returns 404 for admin pages, entry sources and API routes; the admin server returns 404 for public/company/student API routes. Backend mutations additionally enforce separate `APP_ORIGIN` and `ADMIN_APP_ORIGIN` values and role authorization.
+
+`npm run build` produces **`dist/`** (public) and **`dist-admin/`** (admin). `npm run preview` previews public; `npm run preview:admin --workspace @osf/client` previews admin. Production hosting must serve the two artifacts on separate origins with their respective HTML fallbacks and route/proxy restrictions. This repository is not an automatically deployed hosting configuration.
 
 ## Company journey
 
@@ -64,6 +70,8 @@ Companies normally see only the student's name, skills and previous work, plus a
 Private information requires a selected hiring candidate, specific requested fields and reason, admin review, explicit student consent, then admin approval of that exact scope. Grants are company/student/scope-specific. Withdrawal blocks future platform access. Previously obtained external copies cannot automatically be recalled.
 
 ## Admin and session security
+
+Every password field has its own eye button, including confirmation fields in signup, setup, reset and account settings. Passwords start masked. Controls support keyboard activation and Escape to hide, and never submit a form.
 
 There is one admin role and no public signup. Create the first account using process-only environment variables, not command-line passwords:
 
@@ -101,7 +109,7 @@ npm run test:browser --workspace @osf/client
 npm run build
 ```
 
-The browser harness uses Playwright and installed Microsoft Edge (`msedge` channel), starts its own loopback API/Vite on port 3010, stubs SMTP, creates an `osf_test_<random>` database, and drops it afterwards. Close another test harness using port 3010 before running. Install Edge if the channel is unavailable; no production browser mocks are substituted.
+The browser harness uses Playwright and installed Microsoft Edge (`msedge` channel), starts an ephemeral loopback API plus independent public/admin Vite servers on ports 3010/3011, stubs SMTP, creates an `osf_test_<random>` database, and drops it afterwards. Close another test harness using ports 3010/3011 before running. Install Edge if the channel is unavailable; no production browser mocks are substituted.
 
 Backend DB tests require `MONGODB_URI` and are explicitly skipped when absent. Skips are never counted as passes. Browser integration fails clearly without MongoDB. Authentication mail stubs prove application flow, not actual SMTP inbox delivery. No lint script is configured.
 
@@ -124,7 +132,10 @@ A named `osf_dev_*`, `osf_demo_*` or `osf_test_*` target is explicit development
 
 ## Code and handoff
 
-- `client/src/workspace/`: shared shell, design system, registration/account flows, company/admin workflows, dashboards, notifications and consent.
+- `client/src/main.jsx`: public student/company entry.
+- `client/admin.html`, `client/src/admin-main.jsx`, `client/src/admin/`: independent admin entry and login.
+- `client/src/workspace/`: shared shell, design system and workflow screens.
+- `client/src/ui/PasswordInput.jsx`: independent accessible password visibility controls.
 - `client/src/student/`: preserved student profile/projects, participation/submissions, assessments and settings.
 - `server/index.js`, `platform.js`: existing authentication/platform integration.
 - `server/governance.js`, `workflow.js`, `consent.js`, `notifications.js`, `analytics.js`: role-scoped backend APIs.

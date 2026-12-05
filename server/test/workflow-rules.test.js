@@ -28,3 +28,15 @@ test('logo validation rejects short/spoofed files and unsupported image types',(
   assert.equal(validLogo(png,'image/png'),true);assert.equal(validLogo(png,'image/jpeg'),false);assert.equal(validLogo(png.subarray(0,20),'image/png'),false);assert.equal(validLogo(Buffer.from('<svg/>'),'image/svg+xml'),false);assert.equal(validLogo(Buffer.alloc(2*1024*1024+1),'image/png'),false);
 });
 test('date-only analytics ranges include the full selected end day',()=>{assert.deepEqual(dateFilter({from:'2026-12-05',to:'2026-12-05'},'applied_at'),{applied_at:{$gte:'2026-12-05T00:00:00.000Z',$lte:'2026-12-05T23:59:59.999Z'}});});
+
+
+test('admin and public mutation origins are isolated by route',()=>{
+  const before={APP_ORIGIN:process.env.APP_ORIGIN,ADMIN_APP_ORIGIN:process.env.ADMIN_APP_ORIGIN};
+  process.env.APP_ORIGIN='http://localhost:3000';process.env.ADMIN_APP_ORIGIN='http://localhost:4000';
+  try{
+    for(const [originalUrl,origin,allowed]of [['/api/auth/login','http://localhost:3000',true],['/api/admin/auth/login','http://localhost:4000',true],['/api/admin/auth/login','http://localhost:3000',false],['/api/auth/login','http://localhost:4000',false],['/api/admin/auth/login','http://evil.example',false]]){
+      let error;protectOrigin({method:'POST',originalUrl,get:key=>key==='origin'?origin:undefined},null,e=>error=e);
+      assert.equal(error?.status,allowed?undefined:403);
+    }
+  }finally{for(const [key,value]of Object.entries(before))if(value===undefined)delete process.env[key];else process.env[key]=value;}
+});

@@ -7,7 +7,6 @@ import LandingPage from './LandingPage.jsx';
 import StudentPortal from './student/StudentPortal.jsx';
 import CompanyPortal from './company/CompanyPortal.jsx';
 import CompanyWorkspace from './workspace/CompanyWorkspace.jsx';
-import AdminWorkspace from './workspace/AdminWorkspace.jsx';
 import {Registration,Login,CompanyRecovery,PolicyPage} from './workspace/AccountFlows.jsx';
 import { citiesForState, INDIAN_STATES, normalizeIndianPhone } from './india.js';
 import { api, returnPath } from './api.js';
@@ -661,7 +660,6 @@ function App() {
   const previewClass = previewSwitcherEnabled && previewMode === 'mobile' && page !== '/' ? ' preview-mobile' : '';
 
   if (page.startsWith('/student')) return <StudentPortal path={page} go={go} />;
-  if (page.startsWith('/admin')) return <AdminWorkspace path={page} go={go}/>;
   if (page==='/terms'||page==='/privacy') return <PolicyPage go={go} kind={page.slice(1)}/>;
   if (page==='/register') return <Registration go={go} onRegistered={(result,values)=>{
     setForm({...EMPTY_FORM,...values,company:values.companyName,contact:values.contactName});

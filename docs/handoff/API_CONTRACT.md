@@ -1,5 +1,7 @@
 # OSF API contract
 
+Local origins: public UI `http://localhost:3000`, independent admin UI `http://localhost:4000`, API `http://localhost:5000`. Admin mutations require `ADMIN_APP_ORIGIN`; all other role mutations require `APP_ORIGIN`. Non-browser clients without Origin keep the documented behavior, and every protected API still checks its role/session. Public dev/preview rejects admin pages, entry sources and `/api/admin/*`; admin dev/preview rejects company/student/public API routes. Production hosting must use separate UI artifacts/origins and equivalent routing rules. Authentication payloads are unchanged by the password-eye controls.
+
 Base `/api`; JSON errors `{ "error": "..." }`. Session cookies are HTTP-only, SameSite=Lax, Secure in production. Never return raw session tokens. 400 validation, 401 unauthenticated, 403 forbidden, 404 absent/not owned, 409 transition/conflict, 413 size, 429 throttled.
 
 Existing routes: `server/index.js` (company auth/profile) and `server/platform.js` (student auth/profile/projects, challenges, applications/submissions, assessments, talent/saved students).

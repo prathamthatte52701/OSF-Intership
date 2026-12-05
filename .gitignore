@@ -43,3 +43,6 @@ Thumbs.db
 artifacts/
 test-results/
 playwright-report/
+
+# Independent admin build
+dist-admin/

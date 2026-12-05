@@ -1,12 +1,14 @@
 # OSF server
 
+Local ports: public student/company UI 3000, independent admin UI 4000, Express API 5000. Set `APP_ORIGIN=http://localhost:3000` and `ADMIN_APP_ORIGIN=http://localhost:4000`; browser mutations from the wrong role origin are rejected. Root `npm run dev` starts all three processes. See the root README for the two separate UI builds and hosting requirements.
+
 Express + MongoDB API. Copy `.env.example` to `.env` (repo root) for local configuration; `MONGODB_URI` is required.
 
 ## Rate limiting
 
 - Failed logins: 10 per 15 minutes per IP + attempted identifier; a successful login resets the count.
 - General: 600 requests / 15 min per signed-in session (hashed cookie), 100 / 15 min per IP when anonymous.
-- Exempt: `/api/health`, `/api/auth/session`, `/api/student/auth/session`.
+- Exempt: `/api/health`, `/api/auth/session`, `/api/student/auth/session`, `/api/admin/auth/session`.
 - Every 429 is JSON `{ "error": "..." }` with a `Retry-After` header (seconds).
 
 ### `TRUST_PROXY`

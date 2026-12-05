@@ -1,5 +1,7 @@
 # OSF integrated execution report
 
+Follow-up on 5 December 2026: all password inputs now use independent accessible eye controls (19 fields across 10 real-browser screens verified). Local applications are separated into public UI 3000, independent admin UI 4000 and backend 5000. Admin has its own HTML/React entry, login and build; public admin imports/routes/login branch are removed. Separate proxy routes and per-role mutation origins are enforced. Both builds, 30 relevant backend tests and 15 live HTTP/origin/build-isolation checks passed. Full separate-origin browser retest passed 4/4 in 4.0min using independent 3010/3011 test portals (separated-browser-retest.log). During that review, a candidate-decision refresh race was fixed by initializing the choice per application rather than on every data refresh. Final follow-up evidence is recorded in STATE.md; the report below describes the earlier integrated delivery.
+
 Status: requested implementation, two review/fix passes, README, comprehensive regression and final development fixtures completed. Delivery is on main with the existing Git identity; exact final documentation commit and remote equality are verified in the closing execution response.
 
 ## Implementation

@@ -23,7 +23,7 @@ import { registrationV2, INDUSTRIES, COMPANY_SIZES, POLICIES } from './registrat
 // MongoDB is the only database (MONGODB_URI). See server/README.md and repositories/index.js.
 const { conn, auth, challenges, student, applications, assessments, governance } = await createRepositories();
 const app = express();
-const port = Number(process.env.PORT || 4000);
+const port = Number(process.env.PORT || 5000);
 const otpLifeMs = 5 * 60 * 1000;
 const resendCooldownMs = 60 * 1000;
 const resendWindowMs = 60 * 60 * 1000;
