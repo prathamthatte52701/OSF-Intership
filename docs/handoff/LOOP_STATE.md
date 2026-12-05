@@ -1,0 +1,33 @@
+# Backend brief autonomous loop — 6 December 2026
+
+Starting commit: 6fb362bb1b3d5e8e52678886ade0aee82237d77c. Branch main; existing identity/remotes preserved; starting working tree clean.
+
+Order: **4, 5, 2, 3, 1, 6**. Source of truth: complete pasted work brief supplied with the master loop. Treat its text as the referenced PDF content. Block B is the coding instruction; Block A describes a separate reviewer and does not replace execution. The master prompt's explicit final commit rule overrides the brief's single-commit wording: per-item logical code commit + state commit; Item 4 has per-pass commits then a state commit. No environment/deployment/SMTP/cookie-flag/limiter-store changes, dependency additions, UI redesign or development-data edits.
+
+| Item | Status | Commits |
+| --- | --- | --- |
+| 4 Cleanup | IN PROGRESS, pass 1 verified | Pending |
+| 5 Timing/audit | TODO | — |
+| 2 Error format | TODO | — |
+| 3 Late-start consent | TODO | — |
+| 1 Admin controls | TODO | — |
+| 6 Policies | TODO | — |
+
+## Item 4 READ / planned passes
+
+Expected files: server/platform.js; client/src/useScrollReveal.js; client/src/company/CompanyStudentProfilePage.jsx; repository/helper modules only where whole-project/test searches prove no use; handoff endpoint/contract/state documentation. Never remove a repository method exercised by tests. No styles/landing edits.
+
+Required proof/tests before coding: baseline both builds + full backend count; confirm workflow router precedes platform; call each of seven live paths and observe workflow behavior; preserve sole live GET company/challenges. Three to four scan passes: pass 1 shadowed route bodies; pass 2 remaining dead helpers/files/contact branch/exports; pass 3 whole-project verification, stop if empty. After each pass both builds + full backend must pass with the baseline count unchanged. Every deleted symbol/file/route must have search evidence recorded. Do not create an empty code commit for a pass with no changes.
+
+Baseline commands: npm run build; node --test --test-concurrency=3 --test-timeout=180000 server/test/*.test.js. Baseline both builds PASS (loop-baseline-build.log); full backend 67 passed, 0 failed/skipped, 285.13s (loop-baseline-backend.log). Seven live workflow route calls passed (loop-item4-proof-baseline.log).
+
+## Decisions
+
+- Preserve newer UI commits at/through the starting commit. Only Item 6's specified legal-page layout and Item 2's nonvisual API error properties may change client behavior beyond dead-code removal.
+- Read-only admin data exposes only student ID/name, published evaluation data and safe submission metadata; no company private notes or student private fields.
+- Never send real email; owner performs the final SMTP check. Existing tests use their established test sender and isolated MongoDB.
+- External ChatGPT/Claude/owner review steps are not self-certified by this coding run.
+
+## Exact next step
+
+Pass 1 verified: both builds PASS; 67 backend passed, 0 failed/skipped, 283.19s; seven live route proofs PASS. Commit/push pass 1, record its hash, then implement pass 2 verified unused helpers/exports/hook/contact branch. Pass 3 will finish required explanatory comments and whole-project scan; all passes rerun both builds and full suite at count 67. No test changed. Repair failures up to three attempts per failure; record/block rather than weaken tests or silently skip.

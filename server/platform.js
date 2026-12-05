@@ -404,59 +404,21 @@ export function createPlatformRouter({ student, challenges, applications, assess
     if (!row) throw new InputError('Challenge not found.', 404);
     res.json({ challenge: challengeView(row) });
   }));
-  router.post('/student/challenges/:id/applications', studentAuth, asyncRoute(async (req, res) => {
-    if (!req.student.student_id) throw new InputError('Complete your student profile before applying.', 409);
-    const result = await applications.apply({ id: newId(), challengeId: req.params.id, studentId: req.student.student_id, now: nowMs() });
-    if (result.status === 'NOT_AVAILABLE') throw new InputError('Challenge is not available for applications.', 404);
-    if (result.status === 'WINDOW_CLOSED') throw new InputError('Applications are outside this challenge’s application window.', 409);
-    if (result.status === 'DUPLICATE') throw new InputError('You already applied to this challenge.', 409);
-    res.status(201).json({ application: result.application });
-  }));
-  router.post('/student/applications/:id/start', studentAuth, asyncRoute(async (req, res) => {
-    const application = await syncExpiredApplication(applications, await assertApplicationOwner(applications, req.params.id, req.student.student_id));
-    if (!assertApplicationDeadline(application)) {
-      await syncExpiredApplication(applications, application);
-      throw new InputError('The individual task deadline has passed.', 409);
-    }
-    if (application.status === 'SUBMITTED') throw new InputError('This application has already been submitted.', 409);
-    if (application.status === 'EXPIRED') throw new InputError('The individual task deadline has passed.', 409);
-    if (application.status === 'APPLIED') await applications.markInProgress(application.id, nowIso());
-    res.json({ application: { id: application.id, status: 'IN_PROGRESS', individualDeadline: application.individual_deadline } });
-  }));
+
+
   router.get('/student/applications', studentAuth, asyncRoute(async (req, res) => {
     res.json({ applications: await applications.listForStudent(req.student.student_id, nowMs(), nowIso()) });
   }));
 
   // Company-owned challenge management.
-  router.post('/company/challenges', companyAuth, asyncRoute(async (req, res) => {
-    const challenge = validateChallenge(req.body || {});
-    const created = await challenges.create(challenge, newId(), req.session.company_id, nowIso());
-    res.status(201).json({ challenge: challengeView(created) });
-  }));
+
   router.get('/company/challenges', companyAuth, asyncRoute(async (req, res) => {
     const rows = await challenges.listForCompany(req.session.company_id);
     res.json({ challenges: rows.map(row => ({ ...challengeView(row), applicationCount: row.applicationCount })) });
   }));
-  router.put('/company/challenges/:id', companyAuth, asyncRoute(async (req, res) => {
-    const existing = await challengeOwnedByCompany(challenges, req.params.id, req.session.company_id);
-    if (existing.status !== 'DRAFT') throw new InputError('Only draft challenges can be edited.', 409);
-    const challenge = validateChallenge(req.body || {}, existing);
-    const updated = await challenges.updateIfDraft(existing.id, req.session.company_id, challenge, nowIso());
-    if (!updated) throw new InputError('Only draft challenges can be edited.', 409); // published/closed between the check and the write
-    res.json({ challenge: challengeView(updated) });
-  }));
-  router.post('/company/challenges/:id/publish', companyAuth, asyncRoute(async (req, res) => {
-    const challenge = await challengeOwnedByCompany(challenges, req.params.id, req.session.company_id);
-    if (challenge.status === 'CLOSED') throw new InputError('A closed challenge cannot be published again.', 409);
-    if (!challenge.requiredSkills.length) throw new InputError('Add at least one required skill before publishing.');
-    if (Date.parse(challenge.application_closes_at) < nowMs()) throw new InputError('The application window has already closed.');
-    res.json({ challenge: challengeView(await challenges.publish(challenge.id, req.session.company_id, nowIso())) });
-  }));
-  router.post('/company/challenges/:id/close', companyAuth, asyncRoute(async (req, res) => {
-    const challenge = await challengeOwnedByCompany(challenges, req.params.id, req.session.company_id);
-    await challenges.close(challenge.id, req.session.company_id, nowIso());
-    res.json({ closed: true });
-  }));
+
+
+
 
   // Company applicant, submission, and evaluation views always join through owned challenges.
   router.get('/company/challenges/:id/applications', companyAuth, asyncRoute(async (req, res) => {
@@ -559,19 +521,7 @@ export function createPlatformRouter({ student, challenges, applications, assess
     if (submission?.fileReference) submission.file = await publicFileMetadata(applications, app.id, submission.fileReference);
     res.json({ submission });
   }));
-  router.put('/company/applications/:id/evaluation', companyAuth, asyncRoute(async (req, res) => {
-    const application = await ownedApplication(applications, req.params.id, req.session.company_id);
-    if (application.status !== 'SUBMITTED' || !await applications.hasSubmitted(application.id)) throw new InputError('Only a submitted application can be evaluated.');
-    const body = req.body || {};
-    const rating = body.rating == null || body.rating === '' ? null : Number(body.rating);
-    if (rating != null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) throw new InputError('Rating must be a whole number from 1 to 5.');
-    const feedback = optionalText(body.feedback, 'Feedback', 5000);
-    const shortlisted = body.isShortlisted ?? false;
-    if (![true, false, 0, 1].includes(shortlisted)) throw new InputError('Shortlist status must be true or false.');
-    const evaluation = await applications.saveEvaluation({ id: newId(), applicationId: application.id, rating, feedback,
-      isShortlisted: shortlisted === true || shortlisted === 1, evaluatedBy: req.session.account_id, ts: nowIso() });
-    res.json({ evaluation });
-  }));
+
 
   // Company-authored MCQ assessments keep answer keys on the server. Student-facing repo methods
   // never select correct_answer; only company views (companyAssessment/companyAttempt) carry it.
