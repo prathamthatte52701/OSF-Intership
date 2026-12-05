@@ -5,15 +5,16 @@ import {
   useInView,
   useMotionValue,
   useReducedMotion,
+  useScroll,
   useSpring,
   useTransform,
 } from 'framer-motion';
 
 export const ease = [0.22, 1, 0.36, 1];
 const once = { once: true, margin: '0px 0px -80px 0px' };
-const FROM = { up: { y: 28 }, left: { x: -32 }, right: { x: 32 }, pop: { scale: 0.9 } };
+const FROM = { y: 12 }; // one short, light fade-up everywhere
 
-export function Reveal({ as = 'div', from = 'up', delay = 0, children, ...rest }) {
+export function Reveal({ as = 'div', delay = 0, children, ...rest }) {
   const reduce = useReducedMotion();
   if (reduce) {
     const Tag = as;
@@ -22,8 +23,8 @@ export function Reveal({ as = 'div', from = 'up', delay = 0, children, ...rest }
   const Tag = m[as];
   return (
     <Tag
-      initial={{ opacity: 0, ...FROM[from] }}
-      whileInView={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+      initial={{ opacity: 0, ...FROM }}
+      whileInView={{ opacity: 1, y: 0 }}
       viewport={once}
       transition={{ duration: 0.6, ease, delay }}
       {...rest}
@@ -53,7 +54,7 @@ export function Stagger({ as = 'div', gap = 0.09, children, ...rest }) {
   );
 }
 
-export function Item({ as = 'div', from = 'up', children, ...rest }) {
+export function Item({ as = 'div', children, ...rest }) {
   const reduce = useReducedMotion();
   if (reduce) {
     const Tag = as;
@@ -63,8 +64,8 @@ export function Item({ as = 'div', from = 'up', children, ...rest }) {
   return (
     <Tag
       variants={{
-        hidden: { opacity: 0, ...FROM[from] },
-        show: { opacity: 1, x: 0, y: 0, scale: 1, transition: { duration: 0.55, ease } },
+        hidden: { opacity: 0, ...FROM },
+        show: { opacity: 1, y: 0, transition: { duration: 0.55, ease } },
       }}
       {...rest}
     >
@@ -153,8 +154,6 @@ export function Typed({
   );
 }
 
-const finePointer = () => window.matchMedia('(hover: hover) and (pointer: fine)').matches;
-
 // 3D tilt (max 6deg) plus a spotlight that follows the mouse through --mx / --my.
 export function TiltCard({ as = 'article', max = 6, className = '', children, ...rest }) {
   const reduce = useReducedMotion();
@@ -191,42 +190,6 @@ export function TiltCard({ as = 'article', max = 6, className = '', children, ..
       style={{ rotateX, rotateY, transformPerspective: 900 }}
       onPointerMove={move}
       onPointerLeave={leave}
-      {...rest}
-    >
-      {children}
-    </Tag>
-  );
-}
-
-export function MagneticButton({ as = 'a', className = '', children, ...rest }) {
-  const reduce = useReducedMotion();
-  const x = useSpring(0, { stiffness: 300, damping: 18, mass: 0.4 });
-  const y = useSpring(0, { stiffness: 300, damping: 18, mass: 0.4 });
-  if (reduce) {
-    const Tag = as;
-    return (
-      <Tag className={className} {...rest}>
-        {children}
-      </Tag>
-    );
-  }
-  const Tag = m[as];
-  const clamp = (v) => Math.max(-8, Math.min(8, v));
-  const move = (e) => {
-    if (e.pointerType !== 'mouse' || !finePointer()) return;
-    const r = e.currentTarget.getBoundingClientRect();
-    x.set(clamp((e.clientX - r.left - r.width / 2) / 6));
-    y.set(clamp((e.clientY - r.top - r.height / 2) / 3));
-  };
-  return (
-    <Tag
-      className={className}
-      style={{ x, y }}
-      onPointerMove={move}
-      onPointerLeave={() => {
-        x.set(0);
-        y.set(0);
-      }}
       {...rest}
     >
       {children}
@@ -278,27 +241,15 @@ export function Marquee({ children, reverse = false, speed = 36, label, classNam
   );
 }
 
-export function DrawPath({ d, viewBox, className = '', delay = 0, duration = 1.1 }) {
+// Gentle scroll parallax, used only on the hackathon photo.
+export function Parallax({ children, distance = 24, className = '' }) {
+  const ref = useRef(null);
   const reduce = useReducedMotion();
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
+  const y = useTransform(scrollYProgress, [0, 1], [distance, -distance]);
   return (
-    <svg
-      className={`lv-draw ${className}`}
-      viewBox={viewBox}
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      focusable="false"
-    >
-      {reduce ? (
-        <path d={d} />
-      ) : (
-        <m.path
-          d={d}
-          initial={{ pathLength: 0, opacity: 0 }}
-          whileInView={{ pathLength: 1, opacity: 1 }}
-          viewport={{ once: true }}
-          transition={{ duration, ease, delay }}
-        />
-      )}
-    </svg>
+    <div ref={ref} className={className}>
+      {reduce ? children : <m.div style={{ y }}>{children}</m.div>}
+    </div>
   );
 }

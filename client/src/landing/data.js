@@ -207,3 +207,14 @@ export const india = [
 ];
 
 export const TAGLINE = 'सीखो · बनाओ · आगे बढ़ो';
+
+// No public statistics endpoint exists, so these are plain statements instead of numbers.
+export const studentTrust = [
+  ['shield', 'Verified companies', 'Companies are reviewed before they can post challenges.'],
+  ['star', 'Evaluated by companies', 'The company that posted the challenge rates your work.'],
+  ['check', 'Private by default', 'You choose whether companies can discover your profile.'],
+];
+export const companyTrust = [
+  ['code', 'Real submissions', 'Judge students on the work they upload.'],
+  ['people', 'Your shortlist', 'Rate and shortlist applicants in one place.'],
+];

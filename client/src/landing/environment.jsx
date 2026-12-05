@@ -39,7 +39,7 @@ export function useSmoothScroll() {
     if (!target || !lenisRef.current) return;
     event.preventDefault();
     history.replaceState(history.state, '', link.getAttribute('href'));
-    lenisRef.current.scrollTo(target, { offset: -76 });
+    lenisRef.current.scrollTo(target); // scroll-margin-top already clears the nav
   };
 }
 
@@ -52,7 +52,7 @@ float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
 float noise(vec2 p){ vec2 i = floor(p); vec2 f = fract(p); f = f*f*(3.0-2.0*f);
   return mix(mix(hash(i), hash(i+vec2(1,0)), f.x), mix(hash(i+vec2(0,1)), hash(i+vec2(1,1)), f.x), f.y); }
 void main(){
-  vec2 p = vUv * 2.4; float t = uTime * 0.09;
+  vec2 p = vUv * 2.4; float t = uTime * 0.045;
   float a = noise(p + vec2(t, -t) + noise(p * 1.6 - t));
   float b = noise(p * 1.3 - vec2(t * 1.4, t) + a);
   vec3 bg = vec3(0.980,0.976,1.0), lav = vec3(0.722,0.643,0.910), vio = vec3(0.537,0.451,0.773);
@@ -156,59 +156,4 @@ export function ShaderBackground() {
   }, [reduce, failed]);
 
   return <div ref={host} className="lv-shader" aria-hidden="true" />;
-}
-
-export async function burstConfetti(event) {
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-  const r = event.currentTarget.getBoundingClientRect();
-  const origin = {
-    x: (r.left + r.width / 2) / window.innerWidth,
-    y: (r.top + r.height / 2) / window.innerHeight,
-  };
-  const { default: confetti } = await import('canvas-confetti');
-  confetti({
-    particleCount: 90,
-    spread: 75,
-    startVelocity: 38,
-    origin,
-    colors: ['#B8A4E8', '#8973C5', '#FFFFFF'],
-  });
-}
-
-// Small ring trailing the mouse. The native cursor is never hidden.
-export function CursorRing() {
-  const ring = useRef(null);
-  const reduce = useReducedMotion();
-  useEffect(() => {
-    const node = ring.current;
-    if (reduce || !node || !window.matchMedia('(hover: hover) and (pointer: fine)').matches)
-      return undefined;
-    let x = 0;
-    let y = 0;
-    let cx = 0;
-    let cy = 0;
-    let frame = 0;
-    const follow = () => {
-      cx += (x - cx) * 0.2;
-      cy += (y - cy) * 0.2;
-      node.style.transform = `translate3d(${cx}px, ${cy}px, 0)`;
-      frame = Math.abs(x - cx) + Math.abs(y - cy) > 0.3 ? requestAnimationFrame(follow) : 0;
-    };
-    const move = (e) => {
-      x = e.clientX;
-      y = e.clientY;
-      node.classList.add('is-on');
-      node.classList.toggle('is-big', !!e.target.closest?.('a, button'));
-      if (!frame) frame = requestAnimationFrame(follow);
-    };
-    const leave = () => node.classList.remove('is-on');
-    window.addEventListener('pointermove', move, { passive: true });
-    document.documentElement.addEventListener('pointerleave', leave);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener('pointermove', move);
-      document.documentElement.removeEventListener('pointerleave', leave);
-    };
-  }, [reduce]);
-  return <div ref={ring} className="lv-cursor" aria-hidden="true" />;
 }

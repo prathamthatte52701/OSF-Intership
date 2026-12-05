@@ -86,18 +86,7 @@
 .reveal-ready .reveal-item.is-in { opacity: 1; transform: none; }
 
 /* 7. Spotlight glow (four ecosystem cards only) */
-.landing-ecosystem-card { position: relative; overflow: hidden; }
-.landing-ecosystem-card::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  opacity: 0;
-  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), var(--lv-violet, #8973C5), transparent 70%);
-  transition: opacity var(--dur-base) var(--ease-out);
-}
 @media (hover: hover) {
-  .landing-ecosystem-card:hover::after { opacity: .1; }
 }
 
 /* 8. Sliding indicators (desktop only; narrow screens use plain color fades) */
@@ -138,5 +127,4 @@
   .status-pill.is-published::before { animation: none; }
   .btn:active, .sp-button:active, .challenge-filter-tab:active, .dash-sidebar-link:active { transform: none; }
   .dash-cards-grid > .dash-card:hover, .sp-challenge-card:hover, .sp-application-card:hover, .sp-stat-card:hover { transform: none; }
-  .landing-ecosystem-card::after, .slide-ind::after, .slide-ind::before { transition: none !important; }
 }

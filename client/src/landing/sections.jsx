@@ -1,17 +1,17 @@
 import React, { useState } from 'react';
 import {
   Counter,
-  DrawPath,
   Item,
-  MagneticButton,
   Marquee,
+  Parallax,
   Reveal,
   SplitText,
   Stagger,
   TiltCard,
   Typed,
 } from './effects.jsx';
-import { burstConfetti, ShaderBackground } from './environment.jsx';
+import { ShaderBackground } from './environment.jsx';
+import { SplitButton, TextLink } from '../ui/Buttons.jsx';
 import { Icon } from './icons.jsx';
 import * as data from './data.js';
 
@@ -36,21 +36,18 @@ const Photo = ({ src, alt, w, h, className = '', eager = false }) => (
   </figure>
 );
 
-const Scribble = ({ delay = 0.6 }) => (
-  <DrawPath
-    className="lv-scribble"
-    viewBox="0 0 300 20"
-    d="M4 14 C 60 4, 120 18, 176 9 S 262 6, 296 11"
-    delay={delay}
-  />
-);
-const Sparkle = ({ className }) => (
-  <DrawPath
-    className={`lv-sparkle ${className}`}
-    viewBox="0 0 40 40"
-    d="M20 3 L23 17 L37 20 L23 23 L20 37 L17 23 L3 20 L17 17 Z"
-    duration={1.4}
-  />
+const TrustRow = ({ items }) => (
+  <Stagger as="ul" className="lv-trust">
+    {items.map(([icon, title, text]) => (
+      <Item as="li" key={title}>
+        <span className="lv-tile">
+          <Icon name={icon} size={22} />
+        </span>
+        <h3>{title}</h3>
+        <p>{text}</p>
+      </Item>
+    ))}
+  </Stagger>
 );
 
 export function Hero() {
@@ -71,35 +68,31 @@ export function Hero() {
             </span>
             <span className="lv-line lv-accent-line">
               <span className="lv-gradient">The World’s Talent.</span>
-              <Scribble delay={0.9} />
             </span>
           </h1>
           <p className="lv-typedline">
-            Built for{' '}
-            <Typed words={['students.', 'developers.', 'creators.']} className="lv-typed-strong" />
-          </p>
-          <Reveal as="p" className="lv-lead" delay={0.25}>
-            We connect India’s brightest talent with companies and opportunities worldwide through
-            hackathons, verified freelancing and national-scale events.
-          </Reveal>
-          <Reveal className="lv-actions" delay={0.35}>
-            <MagneticButton className="lv-btn lv-btn-navy" href="#opportunities">
-              Explore Opportunities <Icon name="arrow" size={18} />
-            </MagneticButton>
-            <a className="lv-btn lv-btn-line" href="#business">
-              For Businesses
-            </a>
-            <DrawPath
-              className="lv-pointer"
-              viewBox="0 0 90 50"
-              d="M86 40 C 62 50, 24 42, 10 14 M10 14 L8 30 M10 14 L25 20"
-              delay={1.4}
+            Made for{' '}
+            <Typed
+              words={[
+                'B.Tech and BCA students.',
+                'self-taught developers.',
+                'freelance designers.',
+              ]}
+              className="lv-typed-strong"
             />
+          </p>
+          <Reveal as="p" className="lv-lead" delay={0.2}>
+            Students and freelancers from Indian colleges take on company challenges, prove their
+            skills in assessments and get shortlisted, for work in India and with teams abroad.
+          </Reveal>
+          <Reveal className="lv-actions" delay={0.25}>
+            <SplitButton href="#opportunities">Browse open challenges</SplitButton>
+            <TextLink href="#business">For companies</TextLink>
           </Reveal>
         </div>
 
         <div className="lv-hero-art">
-          <Reveal from="pop" delay={0.15}>
+          <Reveal delay={0.1}>
             <Photo
               src="hero-student"
               alt="Smiling young woman in a navy sweater working on a laptop in a bright co-working space"
@@ -111,17 +104,16 @@ export function Hero() {
           </Reveal>
           {data.heroStickers.map(([icon, title, text], i) => (
             <div key={title} className={`lv-float lv-float-${i + 1}`}>
-              <TiltCard as="div" className="lv-sticker-card">
+              <div className="lv-sticker-card">
                 <Icon name={icon} size={20} />
                 <span>
                   <strong>{title}</strong>
                   <small>{text}</small>
                 </span>
-              </TiltCard>
+              </div>
             </div>
           ))}
           <span className="lv-stamp">Hackathon 2026</span>
-          <Sparkle className="lv-sparkle-a" />
         </div>
       </div>
       <Marquee className="lv-ticker" label="OSF platform areas" speed={32}>
@@ -142,34 +134,24 @@ export function Hero() {
 
 export function Journey() {
   return (
-    <section id="journey" className="lv-section lv-navy lv-jaali" aria-labelledby="journey-title">
+    <section
+      id="journey"
+      className="lv-section lv-band lv-navy lv-jaali"
+      aria-labelledby="journey-title"
+    >
       <div className="lv-wrap">
         <Kicker>OSF — what’s next · Something we have been building, quietly</Kicker>
         <h2 id="journey-title">
-          <SplitText text="You will not just compete." />
+          You will not just compete.
           <br />
-          <em>
-            <SplitText text="You will get discovered." delay={0.3} />
-          </em>
+          <em>You will get discovered.</em>
         </h2>
         <Reveal as="p" className="lv-lead">
           India has never had a system that takes a student all the way — from learning a skill to
           landing real work. We are building exactly that.
         </Reveal>
         <div className="lv-path">
-          <DrawPath
-            className="lv-path-line lv-path-x"
-            viewBox="0 0 1000 40"
-            d="M0 20 C 90 -2, 160 42, 250 20 S 420 -2, 500 20 S 660 42, 750 20 S 920 -2, 1000 20"
-            duration={2.4}
-          />
-          <DrawPath
-            className="lv-path-line lv-path-y"
-            viewBox="0 0 4 600"
-            d="M2 0 L2 600"
-            duration={2}
-          />
-          <Stagger as="ol" gap={0.35}>
+          <Stagger as="ol">
             {data.journey.map(([title, text, icon]) => (
               <Item as="li" from="pop" key={title}>
                 <span className="lv-node">
@@ -183,21 +165,10 @@ export function Journey() {
         </div>
         <Reveal as="blockquote" className="lv-quote">
           <p>
-            A student in any city, any college — gets seen by companies that{' '}
-            <span className="lv-circled">
-              actually need
-              <DrawPath
-                className="lv-circle"
-                viewBox="0 0 200 70"
-                d="M20 40 C 10 6, 170 -2, 190 30 C 204 62, 60 76, 22 52 C 8 42, 30 20, 80 14"
-                delay={0.5}
-              />
-            </span>{' '}
-            their skills.
+            A student in any city, any college — gets seen by companies that actually need their
+            skills.
           </p>
-          <a className="lv-link" href="#ecosystem">
-            Explore the OSF ecosystem <Icon name="arrow" size={18} />
-          </a>
+          <TextLink href="#ecosystem">Explore the OSF ecosystem</TextLink>
         </Reveal>
       </div>
     </section>
@@ -210,12 +181,10 @@ export function Ecosystem() {
       <div className="lv-wrap">
         <div className="lv-head">
           <Kicker>Powered by Our Startup Freelancer</Kicker>
-          <h2 id="ecosystem-title">
-            <SplitText text="Building India’s" /> innovation ecosystem
-          </h2>
+          <h2 id="ecosystem-title">Building India’s innovation ecosystem</h2>
           <Reveal as="p" className="lv-lead">
-            Students, developers, startups and creators, brought together through events, freelance
-            work and startup collaboration.
+            College students, developers, startups and creators, from metro campuses to tier-2
+            towns, brought together through events, freelance work and startup collaboration.
           </Reveal>
         </div>
         <Stagger className="lv-bento">
@@ -231,16 +200,14 @@ export function Ecosystem() {
           </Item>
           {data.ecosystem.map((card) => (
             <Item key={card.key} className={`lv-bento-${card.key}`}>
-              <TiltCard className="lv-card lv-card-hard">
+              <article className="lv-card lv-card-hard">
                 <span className="lv-tile">
                   <Icon name={card.icon} size={24} />
                 </span>
                 <h3>{card.title}</h3>
                 <p>{card.text}</p>
-                <a className="lv-link" href={card.link}>
-                  {card.action} <Icon name="arrow" size={16} />
-                </a>
-              </TiltCard>
+                <TextLink href={card.link}>{card.action}</TextLink>
+              </article>
             </Item>
           ))}
         </Stagger>
@@ -256,11 +223,7 @@ export function Workshop({ route }) {
         <div>
           <Kicker>For companies &amp; organisations</Kicker>
           <h2 id="workshop-title">
-            <SplitText text="Host your own" />{' '}
-            <span className="lv-mark">
-              company workshop
-              <Scribble />
-            </span>
+            Host your own <span className="lv-mark">company workshop</span>
           </h2>
           <Reveal as="p" className="lv-lead">
             Register your organisation, create professional workshops and pass on what you know to
@@ -276,13 +239,9 @@ export function Workshop({ route }) {
               </Item>
             ))}
           </Stagger>
-          <MagneticButton
-            className="lv-btn lv-btn-navy"
-            href="/register"
-            onClick={route('/register')}
-          >
-            Register Your Company <Icon name="arrow" size={18} />
-          </MagneticButton>
+          <SplitButton href="/register" onClick={route('/register')}>
+            Register Your Company
+          </SplitButton>
         </div>
         <Reveal from="right" className="lv-art">
           <Photo
@@ -292,10 +251,7 @@ export function Workshop({ route }) {
             h={1024}
             className="lv-arch lv-arch-wide"
           />
-          <span className="lv-sticker lv-sticker-corner">
-            Simple <Counter value={4} />
-            -step registration
-          </span>
+          <span className="lv-sticker lv-sticker-corner">Simple 4-step registration</span>
         </Reveal>
       </div>
     </section>
@@ -304,7 +260,11 @@ export function Workshop({ route }) {
 
 export function Hackathon() {
   return (
-    <section id="hackathon" className="lv-section lv-lavender" aria-labelledby="hackathon-title">
+    <section
+      id="hackathon"
+      className="lv-section lv-band lv-lavender"
+      aria-labelledby="hackathon-title"
+    >
       <div className="lv-wrap">
         <div className="lv-split lv-split-wide">
           <div>
@@ -317,7 +277,7 @@ export function Hackathon() {
               Collaborate with a team, build a project and share your work.
             </Reveal>
           </div>
-          <Reveal from="pop" className="lv-art">
+          <Parallax className="lv-art">
             <Photo
               src="hackathon-trophy"
               alt="Four students around laptops, one pointing at a screen, with an evening sky behind"
@@ -325,10 +285,23 @@ export function Hackathon() {
               h={1024}
               className="lv-arch lv-arch-trophy"
             />
-            <Sparkle className="lv-sparkle-b" />
-          </Reveal>
+          </Parallax>
         </div>
-        <Stagger as="ul" className="lv-bigwords">
+        <dl className="lv-counts">
+          {[
+            [data.tracks.length, 'championship tracks'],
+            [data.hackWords.length, 'things you do: build, learn, present, connect'],
+            [data.hackPerks.length, 'ways to take part'],
+          ].map(([value, label]) => (
+            <div key={label}>
+              <dt>
+                <Counter value={value} />
+              </dt>
+              <dd>{label}</dd>
+            </div>
+          ))}
+        </dl>
+        <Stagger as="ul" className="lv-bigwords" gap={0.15}>
           {data.hackWords.map(([word, text]) => (
             <Item as="li" key={word} tabIndex={0}>
               <strong>{word}</strong>
@@ -337,28 +310,21 @@ export function Hackathon() {
           ))}
         </Stagger>
       </div>
-      <div className="lv-tracks">
-        <Marquee label="Championship tracks" speed={30}>
-          {data.tracks.map((t) => (
-            <span className="lv-chip" key={t}>
-              {t}
-            </span>
-          ))}
-        </Marquee>
-        <Marquee label="Championship tracks, second row" reverse speed={38}>
-          {[...data.tracks].reverse().map((t) => (
-            <span className="lv-chip lv-chip-line" key={t}>
-              {t}
-            </span>
-          ))}
-        </Marquee>
-      </div>
+      <ul className="lv-wrap lv-tracks" aria-label="Championship tracks">
+        {data.tracks.map((t) => (
+          <li className="lv-chip" key={t}>
+            {t}
+          </li>
+        ))}
+      </ul>
       <div className="lv-wrap lv-split lv-split-top">
         <Stagger as="ul" className="lv-perks">
           {data.hackPerks.map(([title, text]) => (
-            <Item as="li" from="left" key={title}>
-              <h3>{title}</h3>
-              <p>{text}</p>
+            <Item as="li" key={title}>
+              <TiltCard as="div" className="lv-perk">
+                <h3>{title}</h3>
+                <p>{text}</p>
+              </TiltCard>
             </Item>
           ))}
         </Stagger>
@@ -374,14 +340,9 @@ export function Hackathon() {
                   </li>
                 ))}
               </ul>
-              <a
-                className="lv-btn lv-btn-navy"
-                href={HACK_URL}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                OSF Hackathon Website <Icon name="arrow" size={18} />
-              </a>
+              <SplitButton href={HACK_URL} target="_blank" rel="noopener noreferrer">
+                OSF Hackathon Website
+              </SplitButton>
               <small>Powered by Our Startup Freelancer evaluation systems</small>
             </div>
           </div>
@@ -393,18 +354,12 @@ export function Hackathon() {
 
 export function EventStrip() {
   return (
-    <section
-      id="event-announcement"
-      className="lv-section lv-navy lv-strip"
-      aria-labelledby="event-title"
-    >
-      <div className="lv-wrap lv-center">
+    <section id="event-announcement" className="lv-section lv-strip" aria-labelledby="event-title">
+      <div className="lv-wrap lv-editorial">
         <p className="lv-pill">
           <i className="lv-pulse" aria-hidden="true" /> Upcoming OSF event
         </p>
-        <h2 id="event-title">
-          <SplitText text="Event details coming soon" />
-        </h2>
+        <h2 id="event-title">Event details coming soon</h2>
         <Reveal as="p" className="lv-lead">
           OSF is preparing an event for students and teams. The name, date and venue have not been
           announced here yet.
@@ -427,42 +382,22 @@ export function EventStrip() {
 
 export function Opportunities() {
   return (
-    <section
-      id="opportunities"
-      className="lv-section lv-white"
-      aria-labelledby="opportunities-title"
-    >
-      <div className="lv-wrap">
-        <div className="lv-split">
-          <div>
-            <Kicker>For students — all over India</Kicker>
-            <h2 id="opportunities-title">
-              <SplitText text="Real work. Real pay." />{' '}
-              <span className="lv-mark">
-                Real opportunities.
-                <Scribble />
-              </span>
-            </h2>
-            <Reveal as="p" className="lv-lead">
-              Take on live company challenges, prove your skills in assessments and get discovered
-              by companies.
-            </Reveal>
-          </div>
-          <Reveal from="right" className="lv-art">
-            <Photo
-              src="creator-student"
-              alt="Young woman with lavender headphones writing in a notebook beside a laptop"
-              w={1536}
-              h={1024}
-              className="lv-rounded"
-            />
-            <span className="lv-sticker lv-sticker-left">Built in India</span>
+    <section id="opportunities" className="lv-section" aria-labelledby="opportunities-title">
+      <div className="lv-wrap lv-split lv-split-top">
+        <div>
+          <Kicker>For students, all over India</Kicker>
+          <h2 id="opportunities-title">
+            Real work. Real pay. <span className="lv-mark">Real opportunities.</span>
+          </h2>
+          <Reveal as="p" className="lv-lead">
+            Take on live challenges posted by companies, prove your skills in assessments and get
+            discovered, whether you study in Indore, Jaipur, Kochi or Guwahati.
           </Reveal>
         </div>
-        <Stagger className="lv-three">
+        <Stagger className="lv-stack">
           {data.opportunities.map(([icon, title, lines]) => (
             <Item key={title}>
-              <TiltCard className="lv-card lv-card-hard">
+              <article className="lv-card">
                 <span className="lv-tile">
                   <Icon name={icon} size={24} />
                 </span>
@@ -472,32 +407,29 @@ export function Opportunities() {
                     <li key={l}>{l}</li>
                   ))}
                 </ul>
-              </TiltCard>
+              </article>
             </Item>
           ))}
         </Stagger>
       </div>
-      <Marquee className="lv-wordrow" label="What you can use" speed={34}>
-        {data.opportunityWords.map(([word, text]) => (
-          <span key={word}>
-            <strong>{word}</strong> {text}
-            <i aria-hidden="true">✦</i>
-          </span>
-        ))}
-      </Marquee>
+      <div className="lv-wrap">
+        <TrustRow items={data.studentTrust} />
+      </div>
     </section>
   );
 }
 
 export function Portal({ route }) {
   return (
-    <section id="student-portal" className="lv-section lv-bg" aria-labelledby="portal-title">
+    <section
+      id="student-portal"
+      className="lv-section lv-band lv-tinted"
+      aria-labelledby="portal-title"
+    >
       <div className="lv-wrap lv-split">
         <div>
           <Kicker>Student portal</Kicker>
-          <h2 id="portal-title">
-            <SplitText text="Build your profile." /> Work on real company challenges.
-          </h2>
+          <h2 id="portal-title">Build your profile. Work on real company challenges.</h2>
           <Stagger as="ul" className="lv-checks lv-checks-two">
             {data.portalList.map((x) => (
               <Item as="li" from="left" key={x}>
@@ -507,29 +439,16 @@ export function Portal({ route }) {
             ))}
           </Stagger>
           <div className="lv-actions">
-            <MagneticButton
-              className="lv-btn lv-btn-navy"
-              href="/student/register"
-              onClick={route('/student/register')}
-            >
-              Create student account <Icon name="arrow" size={18} />
-            </MagneticButton>
-            <a
-              className="lv-btn lv-btn-line"
-              href="/student/login"
-              onClick={route('/student/login')}
-            >
+            <SplitButton href="/student/register" onClick={route('/student/register')}>
+              Create student account
+            </SplitButton>
+            <TextLink href="/student/login" onClick={route('/student/login')}>
               Student login
-            </a>
+            </TextLink>
           </div>
         </div>
         <Reveal from="right">
-          <TiltCard
-            as="div"
-            className="lv-mock"
-            aria-label="Example of the student portal"
-            role="img"
-          >
+          <div className="lv-mock" aria-label="Example of the student portal" role="img">
             <div className="lv-mock-bar">
               <span>Student portal</span>
               <b>Example</b>
@@ -559,7 +478,7 @@ export function Portal({ route }) {
                 </Item>
               ))}
             </Stagger>
-          </TiltCard>
+          </div>
         </Reveal>
       </div>
     </section>
@@ -573,14 +492,12 @@ export function Why() {
       <div className="lv-wrap lv-sidehead">
         <div className="lv-sticky">
           <Kicker>Why join the championship?</Kicker>
-          <h2 id="why-title">
-            <SplitText text="Why OSF" /> Hackathon?
-          </h2>
+          <h2 id="why-title">Why OSF Hackathon?</h2>
           <Reveal as="p" className="lv-lead">
             Accelerate your engineering journey under the mentorship of Our Startup Freelancer.
           </Reveal>
           <Reveal className="lv-why-card">
-            <TiltCard className="lv-card lv-why-box">
+            <div className="lv-card lv-why-box">
               <p className="lv-kicker">Four tracks</p>
               <ul>
                 {data.tracks.map((track, i) => (
@@ -592,10 +509,10 @@ export function Why() {
                   </li>
                 ))}
               </ul>
-              <a className="lv-link" href={HACK_URL} target="_blank" rel="noopener noreferrer">
-                OSF Hackathon Website <Icon name="arrow" size={16} />
-              </a>
-            </TiltCard>
+              <TextLink href={HACK_URL} target="_blank" rel="noopener noreferrer">
+                OSF Hackathon Website
+              </TextLink>
+            </div>
           </Reveal>
         </div>
         <Stagger className="lv-accordion" gap={0.06}>
@@ -634,13 +551,11 @@ export function Why() {
 
 export function Trust() {
   return (
-    <section className="lv-section lv-navy lv-jaali" aria-labelledby="trust-title">
+    <section className="lv-section lv-band lv-navy lv-jaali" aria-labelledby="trust-title">
       <div className="lv-wrap lv-split">
         <div>
           <Kicker>Built for India’s freelancers</Kicker>
-          <h2 id="trust-title">
-            <SplitText text="Ditch the bidding wars." /> Work smarter.
-          </h2>
+          <h2 id="trust-title">Ditch the bidding wars. Work smarter.</h2>
           <Stagger className="lv-points">
             <Item from="left">
               <span className="lv-tile">
@@ -648,7 +563,10 @@ export function Trust() {
               </span>
               <div>
                 <h3>Payment Clarity</h3>
-                <p>Agree on payment terms and milestones with clients before a project starts.</p>
+                <p>
+                  Agree payment terms in rupees and milestones with the client before a project
+                  starts.
+                </p>
               </div>
             </Item>
             <Item from="left">
@@ -665,7 +583,7 @@ export function Trust() {
           </Stagger>
         </div>
         <Reveal from="right">
-          <TiltCard as="div" className="lv-profile">
+          <div className="lv-profile">
             <span className="lv-sticker">Example profile</span>
             <div className="lv-mock-head">
               <span className="lv-avatar">S</span>
@@ -689,7 +607,7 @@ export function Trust() {
                 <small>Example</small>
               </div>
             ))}
-          </TiltCard>
+          </div>
         </Reveal>
       </div>
     </section>
@@ -698,19 +616,17 @@ export function Trust() {
 
 export function HowItWorks() {
   return (
-    <section id="how-it-works" className="lv-section lv-bg" aria-labelledby="process-title">
-      <div className="lv-wrap lv-sidehead">
-        <div className="lv-sticky">
-          <h2 id="process-title">
-            <SplitText text="How it" /> works
-          </h2>
+    <section id="how-it-works" className="lv-section" aria-labelledby="process-title">
+      <div className="lv-wrap lv-editorial">
+        <div>
+          <h2 id="process-title">How it works</h2>
           <Reveal as="p" className="lv-lead">
             Beginners are supported with AI and 1:1 mentorship from day one.
           </Reveal>
         </div>
         <ol className="lv-steps">
           {data.steps.map(([title, text, icon], i) => (
-            <Reveal as="li" key={title} from="right">
+            <Reveal as="li" key={title}>
               <span className="lv-numeral" aria-hidden="true">
                 {i + 1}
               </span>
@@ -721,14 +637,6 @@ export function HowItWorks() {
                 <h3>{title}</h3>
                 <p>{text}</p>
               </div>
-              {i < data.steps.length - 1 && (
-                <DrawPath
-                  className="lv-step-path"
-                  viewBox="0 0 40 80"
-                  d="M20 0 C 36 20, 4 50, 20 80"
-                  duration={0.9}
-                />
-              )}
             </Reveal>
           ))}
         </ol>
@@ -739,42 +647,41 @@ export function HowItWorks() {
 
 export function Communities() {
   return (
-    <section id="community" className="lv-section lv-white" aria-labelledby="communities-title">
+    <section
+      id="community"
+      className="lv-section lv-band lv-tinted"
+      aria-labelledby="communities-title"
+    >
       <div className="lv-wrap lv-head">
         <Kicker>National network reach</Kicker>
-        <h2 id="communities-title">
-          <SplitText text="Backed by communities &" /> student networks
-        </h2>
+        <h2 id="communities-title">Backed by communities & student networks</h2>
         <Reveal as="p" className="lv-lead">
           Technology ecosystems, professional networks and university incubation campuses under one
           innovation roof.
         </Reveal>
       </div>
-      <Marquee className="lv-community" label="Community types" speed={44}>
+      <Stagger as="ul" className="lv-wrap lv-community">
         {data.communities.map(([icon, title, text]) => (
-          <article key={title}>
+          <Item as="li" key={title}>
             <span className="lv-tile">
               <Icon name={icon} size={22} />
             </span>
             <h3>{title}</h3>
             <p>{text}</p>
-            <small>Community type</small>
-          </article>
+          </Item>
         ))}
-      </Marquee>
+      </Stagger>
     </section>
   );
 }
 
 export function Language() {
   return (
-    <section className="lv-section lv-bg" aria-labelledby="language-title">
+    <section className="lv-section" aria-labelledby="language-title">
       <div className="lv-wrap lv-split">
         <div>
           <Kicker>Truly inclusive India</Kicker>
-          <h2 id="language-title">
-            <SplitText text="Work in" /> your language.
-          </h2>
+          <h2 id="language-title">Work in your language.</h2>
           <Reveal as="p" className="lv-lead">
             OSF aims to make collaboration more accessible across languages, including Hindi and
             other regional languages.
@@ -790,16 +697,10 @@ export function Language() {
             </div>
           </dl>
         </div>
-        <Reveal from="right" className="lv-chat">
+        <Reveal className="lv-chat">
           <div className="lv-bubble">
             <small>Hindi example</small>
-            <p lang="hi">
-              <Typed
-                loop={false}
-                speed={45}
-                words={['“मैंने प्रोजेक्ट का डिजाइन पूरा कर लिया है, आप एक बार चेक कर लीजिये।”']}
-              />
-            </p>
+            <p lang="hi">“मैंने प्रोजेक्ट का डिजाइन पूरा कर लिया है, आप एक बार चेक कर लीजिये।”</p>
           </div>
           <span className="lv-chat-arrow" aria-hidden="true">
             ↓
@@ -807,14 +708,7 @@ export function Language() {
           <div className="lv-bubble lv-bubble-reply">
             <small>English example</small>
             <p>
-              <Typed
-                loop={false}
-                speed={30}
-                startDelay={2600}
-                words={[
-                  '“The project designs are finalized. Kindly review the updates at your convenience.”',
-                ]}
-              />
+              “The project designs are finalized. Kindly review the updates at your convenience.”
             </p>
           </div>
         </Reveal>
@@ -825,25 +719,25 @@ export function Language() {
 
 export function Business({ route }) {
   return (
-    <section id="business" className="lv-section lv-navy" aria-labelledby="business-title">
-      <div className="lv-wrap lv-split lv-split-photo">
-        <Reveal from="left" className="lv-art">
-          <Photo
-            src="business-building"
-            alt="Glass office buildings and gardens in a tech park at dusk"
-            w={1536}
-            h={1024}
-            className="lv-rounded"
-          />
-        </Reveal>
+    <section id="business" className="lv-section lv-band lv-navy" aria-labelledby="business-title">
+      <div className="lv-wrap lv-split lv-split-top">
         <div>
           <Kicker>For businesses</Kicker>
-          <h2 id="business-title">
-            <SplitText text="Built for" /> Indian businesses.
-          </h2>
+          <h2 id="business-title">Built for Indian businesses.</h2>
           <Reveal as="p" className="lv-lead">
-            Discover talent and opportunities for businesses across India.
+            Post challenges, see how students actually work and shortlist from colleges across
+            India, with room to hire for global projects.
           </Reveal>
+          <div className="lv-actions">
+            <SplitButton href="/register" onClick={route('/register')} className="lv-on-dark">
+              Register your company
+            </SplitButton>
+            <TextLink href="/login" onClick={route('/login')}>
+              Company login
+            </TextLink>
+          </div>
+        </div>
+        <div>
           <Stagger className="lv-points">
             {data.business.map(([icon, title, text]) => (
               <Item from="right" key={title}>
@@ -857,18 +751,7 @@ export function Business({ route }) {
               </Item>
             ))}
           </Stagger>
-          <div className="lv-actions">
-            <MagneticButton
-              className="lv-btn lv-btn-lav"
-              href="/register"
-              onClick={route('/register')}
-            >
-              Register your company <Icon name="arrow" size={18} />
-            </MagneticButton>
-            <a className="lv-link" href="/login" onClick={route('/login')}>
-              Company login
-            </a>
-          </div>
+          <TrustRow items={data.companyTrust} />
         </div>
       </div>
     </section>
@@ -877,13 +760,11 @@ export function Business({ route }) {
 
 export function IndiaFirst() {
   return (
-    <section className="lv-section lv-white" aria-labelledby="india-title">
+    <section className="lv-section" aria-labelledby="india-title">
       <div className="lv-wrap">
-        <div className="lv-head">
+        <div className="lv-head lv-editorial">
           <Kicker>Global standards</Kicker>
-          <h2 id="india-title">
-            <SplitText text="The India-first" /> ecosystem
-          </h2>
+          <h2 id="india-title">The India-first ecosystem</h2>
           <Reveal as="p" className="lv-lead">
             High-trust freelancing for the world, from the heart of Indore.
           </Reveal>
@@ -891,13 +772,13 @@ export function IndiaFirst() {
         <Stagger className="lv-two">
           {data.india.map(([icon, title, text], i) => (
             <Item key={title}>
-              <TiltCard className={`lv-card lv-india lv-india-${i + 1}`}>
+              <article className={`lv-card lv-india lv-india-${i + 1}`}>
                 <span className="lv-tile">
                   <Icon name={icon} size={24} />
                 </span>
                 <h3>{title}</h3>
                 <p>{text}</p>
-              </TiltCard>
+              </article>
             </Item>
           ))}
         </Stagger>
@@ -908,11 +789,11 @@ export function IndiaFirst() {
 
 export function FinalCta() {
   return (
-    <section className="lv-section lv-navy lv-jaali lv-final" aria-labelledby="final-title">
+    <section className="lv-section lv-band lv-navy lv-jaali lv-final" aria-labelledby="final-title">
       <div className="lv-wrap lv-center">
         <p className="lv-pill">India’s youth innovation championship 2026</p>
         <h2 id="final-title" className="lv-huge">
-          <SplitText text="Ready to build the" /> <em>future?</em>
+          Ready to build the <em>future?</em>
         </h2>
         <Reveal as="p" className="lv-hi lv-tagline" lang="hi">
           {data.TAGLINE}
@@ -921,15 +802,14 @@ export function FinalCta() {
           Join the OSF community to explore events, build projects and connect with other
           innovators.
         </Reveal>
-        <MagneticButton
-          className="lv-btn lv-btn-lav lv-btn-xl"
+        <SplitButton
           href={HACK_URL}
           target="_blank"
           rel="noopener noreferrer"
-          onClick={burstConfetti}
+          className="lv-on-dark"
         >
-          Register for the OSF Hackathon <Icon name="arrow" size={20} />
-        </MagneticButton>
+          Register for the OSF Hackathon
+        </SplitButton>
         <small className="lv-note">Opens osfhackathon.in</small>
       </div>
     </section>
@@ -959,7 +839,7 @@ export function Footer({ route }) {
         <div>
           <h2>Platform</h2>
           <a href="#opportunities">For Students</a>
-          <a href="#business">For Businesses</a>
+          <a href="#business">For companies</a>
           <a href="#journey">Verify Skills</a>
           <a href="#ecosystem">AI Features</a>
         </div>
