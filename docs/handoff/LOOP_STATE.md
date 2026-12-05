@@ -1,5 +1,9 @@
 # Backend brief autonomous loop — 6 December 2026
 
+## Resumed after admin UI merge
+
+User resumed. Admin UI merge 1eadfeb8cd8be43cd12ae152a7984f99dbf30279 is on main and origin/main; preserve all incoming UI work. Item 5 verifier-spy test failed as expected: unknown company performed zero checks rather than one. Repeated before audit after resume still reports one critical cross-spawn finding. Dry-run changes only cross-spawn 7.0.6 to 7.1.2, same major, no additions/removals.
+
 Starting commit: 6fb362bb1b3d5e8e52678886ade0aee82237d77c. Branch main; existing identity/remotes preserved; starting working tree clean.
 
 Order: **4, 5, 2, 3, 1, 6**. Source of truth: complete pasted work brief supplied with the master loop. Treat its text as the referenced PDF content. Block B is the coding instruction; Block A describes a separate reviewer and does not replace execution. The master prompt's explicit final commit rule overrides the brief's single-commit wording: per-item logical code commit + state commit; Item 4 has per-pass commits then a state commit. No environment/deployment/SMTP/cookie-flag/limiter-store changes, dependency additions, UI redesign or development-data edits.
@@ -7,7 +11,7 @@ Order: **4, 5, 2, 3, 1, 6**. Source of truth: complete pasted work brief supplie
 | Item | Status | Commits |
 | --- | --- | --- |
 | 4 Cleanup | DONE (passes 1–3) | f9bba74056af9de38708ab481f98558dd5afe44a; 60d0ac0c8c7d9472d4978fc61d070f2e9177638c; 399968493e70d672271a49d068aecfbf1b2b4766 |
-| 5 Timing/audit | TODO | — |
+| 5 Timing/audit | DONE | caace52108f9d8a72280030d90df1fa0a7c6d550 |
 | 2 Error format | TODO | — |
 | 3 Late-start consent | TODO | — |
 | 1 Admin controls | TODO | — |
@@ -42,3 +46,49 @@ Pass 2 commit 60d0ac0c8c7d9472d4978fc61d070f2e9177638c pushed/remote verified. P
 Pass 3 VERIFIED: both builds PASS, seven workflow route calls PASS, 67 backend passed/0 failed/skipped (284.87s), unchanged baseline. Final no-outside-reference named-export scan clean outside excluded landing/tests. Self-verification bullets complete in ITEM4_CLEANUP_PROOF.md. Commit/push pass 3, then the required Item 4 DONE state commit.
 
 ITEM 4 DONE: all three code passes pushed and remote hashes verified; baseline and every pass remained 67/67, zero failed/skipped. Both builds and seven live path proofs passed each time. Next exact step: run npm audit immediately before Item 5, record raw output/counts in this state, write its required test list, add and run failing stubbed-verifier tests, then implement fixed dummy Argon2id verification shared by all three login routes. No other item started yet.
+
+
+## Item 5 READ / tests first / audit before
+
+Item 4 state commit fce1dcd10aff9351deabe78d04d475af206e5104 pushed/verified. Immediately-before audit: npm audit --json, exit 1, vulnerabilities: {"info": 0, "low": 0, "moderate": 0, "high": 0, "critical": 1, "total": 1}. Full raw output follows (also artifacts/item5-audit-before.json). No fix has run yet.
+
+```json
+{"auditReportVersion": 2, "vulnerabilities": {"cross-spawn": {"name": "cross-spawn", "severity": "critical", "isDirect": false, "via": [{"source": 1250823, "name": "cross-spawn", "dependency": "cross-spawn", "title": "cross-spawn: Command injection on Windows when spawning batch files", "url": "https://github.com/advisories/GHSA-ghv9-86vm-4v8m", "severity": "critical", "cwe": ["CWE-78"], "cvss": {"score": 0, "vectorString": null}, "range": ">=7.0.0 <7.1.0"}, {"source": 1251546, "name": "cross-spawn", "dependency": "cross-spawn", "title": "cross-spawn: Argument injection on Windows via backslashes before a double quote", "url": "https://github.com/advisories/GHSA-m6qr-m48x-3xhh", "severity": "high", "cwe": ["CWE-88"], "cvss": {"score": 0, "vectorString": null}, "range": ">=7.0.4 <7.1.0"}, {"source": 1251581, "name": "cross-spawn", "dependency": "cross-spawn", "title": "cross-spawn: Command injection on Windows when the command is not a plain program name or path", "url": "https://github.com/advisories/GHSA-w3gc-668g-rf8f", "severity": "high", "cwe": ["CWE-78"], "cvss": {"score": 8.1, "vectorString": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H"}, "range": ">=7.0.0 <7.1.1"}], "effects": [], "range": "7.0.0 - 7.1.0", "nodes": ["node_modules/cross-spawn"], "fixAvailable": true}}, "metadata": {"vulnerabilities": {"info": 0, "low": 0, "moderate": 0, "high": 0, "critical": 1, "total": 1}, "dependencies": {"prod": 149, "dev": 4, "optional": 27, "peer": 0, "peerOptional": 0, "total": 179}}}
+```
+
+Expected files: security.js and three live login routes; focused verifier-spy tests; package-lock only if non-major npm audit fix is possible; no new dependency. Required tests: unknown and wrong-password requests each perform one verification and return identical role-specific status/message; disabled/unverified paths also verify; limiter/messages unchanged; Argon2 hashes/verification still work. Both builds -> item tests -> full backend, then bullet self-check and break cases, audit after. Plan/default: use one startup-created dummy Argon2id hash via the same hashPassword cost settings and one shared login verifier.
+
+
+Item 5 implementation/self-check: DONE security.js verifyLoginPassword uses one startup Argon2id hash via hashPassword; DONE index/platform/governance login routes always call it once after limiter; DONE ineligible requests remain 401 and cannot authenticate even if a stub accepts the dummy; DONE existing messages/catches/limiter unchanged; DONE audit fix changed only cross-spawn 7.0.6 -> 7.1.2 in lockfile, no new dependency. Audit after fix: zero vulnerabilities, raw artifacts/item5-audit-after.json. Tests changed: one new verifier-spy test in login-reliability.test.js; no existing test weakened. First green run exposed an invalid test mock-original API; repaired the test by saving the original verifier before mocking, focused spy then passed 1/1. Empty/non-string passwords and bogus accounts checked. Fresh full ordered validation now running; exact next step inspect loop-item5-build/focused/backend logs, record counts, audit again immediately after Item 5, then code and state commits/push.
+
+Item 5 decision: company approval/suspension is deliberately not a credential eligibility check: those companies must still sign in to see their approval status. Company eligibility uses verified email/completed password setup; student eligibility uses ACTIVE plus verified email; admin lookup uses ACTIVE. No elapsed-time threshold is asserted (network noise); the verifier spy proves equal expensive work exactly once. Login tests also preserve malformed-hash safe warning and successful real Argon2 session creation/rotation.
+
+Item 5 VERIFIED: public/admin builds PASS; focused login 10 passed, 0 failed/skipped (43.51s); full backend 68 passed, 0 failed/skipped (413.45s), one test added to baseline 67. Immediately-after final audit raw:
+```json
+{
+  "auditReportVersion": 2,
+  "vulnerabilities": {},
+  "metadata": {
+    "vulnerabilities": {
+      "info": 0,
+      "low": 0,
+      "moderate": 0,
+      "high": 0,
+      "critical": 0,
+      "total": 0
+    },
+    "dependencies": {
+      "prod": 149,
+      "dev": 4,
+      "optional": 27,
+      "peer": 0,
+      "peerOptional": 0,
+      "total": 179
+    }
+  }
+}
+
+```
+Next: code commit then state commit, normal push/author/remote verification; only then Item 2.
+
+ITEM 5 DONE: code caace52108f9d8a72280030d90df1fa0a7c6d550, existing author verified. Both production builds, focused 10/10 and full 68/68 passed; before audit critical1/total1, after audit all0. Required state commit follows, push both normally and verify remote before starting Item 2. Next exact step Item 2 READ: inspect InputError, all guards, direct JSON errors, final handler and client API helpers; record required tests and add failing real-route tests.
