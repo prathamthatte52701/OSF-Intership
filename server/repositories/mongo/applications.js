@@ -79,11 +79,7 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
     async markInProgress(id, ts) { await apps.updateOne({ _id: id }, { $set: { status: 'IN_PROGRESS', updated_at: ts } }); },
     async hasEvaluation(applicationId) { return Boolean(await evaluations.findOne({ application_id: applicationId }, { projection: { _id: 1 } })); },
     async hasSubmitted(applicationId) { return Boolean(await submissions.findOne({ application_id: applicationId, submitted_at: { $ne: null } }, { projection: { _id: 1 } })); },
-    async studentContactEmail(studentId) {
-      const s = await studentsCol.findOne({ _id: studentId }, { projection: { account_id: 1 } });
-      const u = s && await db.collection('student_users').findOne({ _id: s.account_id }, { projection: { email: 1 } });
-      return u?.email || null;
-    },
+
 
     async listForStudent(studentId, now, ts) {
       const docs = await apps.find({ student_id: studentId }).sort({ applied_at: -1 }).toArray();

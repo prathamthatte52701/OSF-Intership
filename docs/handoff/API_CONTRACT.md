@@ -113,3 +113,6 @@ Critical V2 multi-document operations require replica set/sharded MongoDB; unsup
 - Major company identity changes hold active tasks just like company suspension. Reapproval does not automatically resume published/paused challenges; use the explicit admin resume route. Closed challenges preserve status while eligible active deadlines are compensated.
 - Date-only analytics `to=YYYY-MM-DD` includes the entire UTC day. Shortlist and selection timestamps represent actual manual actions.
 - General limiting uses verified unexpired MongoDB sessions for the per-session bucket; arbitrary cookies fall back to the IP limit. All three session checks and health are exempt.
+
+
+Backend loop Item 4: the workflow router is the sole owner of application apply/start, challenge create/edit/publish/close and evaluation writes. Unreachable platform duplicates were removed; contracts, authentication and the live company challenge list are unchanged. Cleanup proof: ITEM4_CLEANUP_PROOF.md.

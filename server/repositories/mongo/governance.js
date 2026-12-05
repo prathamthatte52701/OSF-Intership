@@ -1,7 +1,7 @@
 import { newId } from '../../security.js';
 import { InputError } from '../../validation.js';
 
-export const APPROVAL_TRANSITIONS = Object.freeze({
+const APPROVAL_TRANSITIONS = Object.freeze({
   PENDING_APPROVAL: ['UNDER_REVIEW'], UNDER_REVIEW: ['MORE_INFORMATION_REQUIRED', 'APPROVED', 'REJECTED'],
   MORE_INFORMATION_REQUIRED: ['PENDING_APPROVAL'], REJECTED: ['PENDING_APPROVAL'],
   APPROVED: ['SUSPENDED', 'PENDING_APPROVAL'], SUSPENDED: ['APPROVED'],

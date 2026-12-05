@@ -93,16 +93,6 @@ function optionalText(value, label, max) {
   if (typeof value !== 'string' || value.trim().length > max) throw new InputError(`${label} must be ${max} characters or fewer.`);
   return value.trim() || null;
 }
-function toIsoDate(value, label) {
-  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) throw new InputError(`${label} must be a valid date and time.`);
-  return new Date(value).toISOString();
-}
-function assertApplicationDeadline(application) {
-  if (Date.parse(application.individual_deadline) <= nowMs()) {
-    return false;
-  }
-  return true;
-}
 async function assertApplicationOwner(applications, appId, studentId) {
   const app = await applications.getForStudent(appId, studentId);
   if (!app) throw new InputError('Application not found.', 404);
@@ -162,32 +152,6 @@ function contentMatchesType(extension, buffer) {
   return false;
 }
 
-function validateChallenge(input, current = null) {
-  const roleTitle = requiredText(input.roleTitle ?? current?.role_title, 'Role or title', 150);
-  const taskDescription = requiredText(input.taskDescription ?? current?.task_description, 'Task description', 12000);
-  const skillInput = input.requiredSkills ?? current?.requiredSkills ?? [];
-  const requiredSkills = parseSkills(skillInput);
-  if (!requiredSkills.length) throw new InputError('Add at least one required skill.');
-  const opensAt = toIsoDate(input.applicationOpensAt ?? current?.application_opens_at, 'Application opening date');
-  const closesAt = toIsoDate(input.applicationClosesAt ?? current?.application_closes_at, 'Application closing date');
-  if (Date.parse(closesAt) < Date.parse(opensAt)) throw new InputError('Application closing date must be after the opening date.');
-  const duration = Number(input.individualTaskDurationDays ?? current?.individual_task_duration_days);
-  if (!Number.isInteger(duration) || duration < 1 || duration > 365) throw new InputError('Individual task duration must be between 1 and 365 days.');
-  const paidValue = input.isPaid ?? current?.is_paid ?? false;
-  if (![true, false, 0, 1].includes(paidValue)) throw new InputError('Paid status must be true or false.');
-  const candidate = input.candidateCount ?? current?.candidate_count ?? null;
-  if (candidate != null && (!Number.isInteger(Number(candidate)) || Number(candidate) < 0)) throw new InputError('Candidate count must be a non-negative whole number.');
-  return {
-    roleTitle, taskDescription, requiredSkills,
-    reference: optionalText(input.reference ?? current?.reference, 'Reference', 300),
-    language: optionalText(input.language ?? current?.language, 'Language', 100),
-    extraInformation: optionalText(input.extraInformation ?? current?.extra_information, 'Extra information', 5000),
-    isPaid: paidValue === true || paidValue === 1 ? 1 : 0,
-    compensationDetails: optionalText(input.compensationDetails ?? current?.compensation_details, 'Compensation details', 500),
-    candidateCount: candidate == null || candidate === '' ? null : Number(candidate),
-    applicationOpensAt: opensAt, applicationClosesAt: closesAt, individualTaskDurationDays: duration,
-  };
-}
 function challengeView(row) { // row comes from the challenges repository (already carries requiredSkills)
   return {
     id: row.id, companyId: row.company_id,
@@ -404,58 +368,16 @@ export function createPlatformRouter({ student, challenges, applications, assess
     if (!row) throw new InputError('Challenge not found.', 404);
     res.json({ challenge: challengeView(row) });
   }));
-  router.post('/student/challenges/:id/applications', studentAuth, asyncRoute(async (req, res) => {
-    if (!req.student.student_id) throw new InputError('Complete your student profile before applying.', 409);
-    const result = await applications.apply({ id: newId(), challengeId: req.params.id, studentId: req.student.student_id, now: nowMs() });
-    if (result.status === 'NOT_AVAILABLE') throw new InputError('Challenge is not available for applications.', 404);
-    if (result.status === 'WINDOW_CLOSED') throw new InputError('Applications are outside this challenge’s application window.', 409);
-    if (result.status === 'DUPLICATE') throw new InputError('You already applied to this challenge.', 409);
-    res.status(201).json({ application: result.application });
-  }));
-  router.post('/student/applications/:id/start', studentAuth, asyncRoute(async (req, res) => {
-    const application = await syncExpiredApplication(applications, await assertApplicationOwner(applications, req.params.id, req.student.student_id));
-    if (!assertApplicationDeadline(application)) {
-      await syncExpiredApplication(applications, application);
-      throw new InputError('The individual task deadline has passed.', 409);
-    }
-    if (application.status === 'SUBMITTED') throw new InputError('This application has already been submitted.', 409);
-    if (application.status === 'EXPIRED') throw new InputError('The individual task deadline has passed.', 409);
-    if (application.status === 'APPLIED') await applications.markInProgress(application.id, nowIso());
-    res.json({ application: { id: application.id, status: 'IN_PROGRESS', individualDeadline: application.individual_deadline } });
-  }));
+
   router.get('/student/applications', studentAuth, asyncRoute(async (req, res) => {
     res.json({ applications: await applications.listForStudent(req.student.student_id, nowMs(), nowIso()) });
   }));
 
   // Company-owned challenge management.
-  router.post('/company/challenges', companyAuth, asyncRoute(async (req, res) => {
-    const challenge = validateChallenge(req.body || {});
-    const created = await challenges.create(challenge, newId(), req.session.company_id, nowIso());
-    res.status(201).json({ challenge: challengeView(created) });
-  }));
+
   router.get('/company/challenges', companyAuth, asyncRoute(async (req, res) => {
     const rows = await challenges.listForCompany(req.session.company_id);
     res.json({ challenges: rows.map(row => ({ ...challengeView(row), applicationCount: row.applicationCount })) });
-  }));
-  router.put('/company/challenges/:id', companyAuth, asyncRoute(async (req, res) => {
-    const existing = await challengeOwnedByCompany(challenges, req.params.id, req.session.company_id);
-    if (existing.status !== 'DRAFT') throw new InputError('Only draft challenges can be edited.', 409);
-    const challenge = validateChallenge(req.body || {}, existing);
-    const updated = await challenges.updateIfDraft(existing.id, req.session.company_id, challenge, nowIso());
-    if (!updated) throw new InputError('Only draft challenges can be edited.', 409); // published/closed between the check and the write
-    res.json({ challenge: challengeView(updated) });
-  }));
-  router.post('/company/challenges/:id/publish', companyAuth, asyncRoute(async (req, res) => {
-    const challenge = await challengeOwnedByCompany(challenges, req.params.id, req.session.company_id);
-    if (challenge.status === 'CLOSED') throw new InputError('A closed challenge cannot be published again.', 409);
-    if (!challenge.requiredSkills.length) throw new InputError('Add at least one required skill before publishing.');
-    if (Date.parse(challenge.application_closes_at) < nowMs()) throw new InputError('The application window has already closed.');
-    res.json({ challenge: challengeView(await challenges.publish(challenge.id, req.session.company_id, nowIso())) });
-  }));
-  router.post('/company/challenges/:id/close', companyAuth, asyncRoute(async (req, res) => {
-    const challenge = await challengeOwnedByCompany(challenges, req.params.id, req.session.company_id);
-    await challenges.close(challenge.id, req.session.company_id, nowIso());
-    res.json({ closed: true });
   }));
 
   // Company applicant, submission, and evaluation views always join through owned challenges.
@@ -476,7 +398,7 @@ export function createPlatformRouter({ student, challenges, applications, assess
     const evaluation = await applications.getEvaluation(application.id);
     res.json({ application: { id: application.id, challengeId: application.challenge_id, appliedAt: application.applied_at, individualDeadline: application.individual_deadline, status: application.status, student: profile, submission, evaluation,outcome:application.candidate_outcome??null,candidateNotes:application.candidate_notes??'' } });
   }));
-  // Full profile + contact email, only for students who applied to one of this company's challenges.
+  // Company-safe student fields only; contact details and other private fields are excluded.
   router.get('/company/applications/:id/student', companyAuth, asyncRoute(async (req, res) => {
     const application = await ownedApplication(applications, req.params.id, req.session.company_id);
     const profile = await student.buildStudentProfile(application.student_id, { includeResume: true });
@@ -558,19 +480,6 @@ export function createPlatformRouter({ student, challenges, applications, assess
     const submission = await applications.getSubmission(app.id, { submittedOnly: true });
     if (submission?.fileReference) submission.file = await publicFileMetadata(applications, app.id, submission.fileReference);
     res.json({ submission });
-  }));
-  router.put('/company/applications/:id/evaluation', companyAuth, asyncRoute(async (req, res) => {
-    const application = await ownedApplication(applications, req.params.id, req.session.company_id);
-    if (application.status !== 'SUBMITTED' || !await applications.hasSubmitted(application.id)) throw new InputError('Only a submitted application can be evaluated.');
-    const body = req.body || {};
-    const rating = body.rating == null || body.rating === '' ? null : Number(body.rating);
-    if (rating != null && (!Number.isInteger(rating) || rating < 1 || rating > 5)) throw new InputError('Rating must be a whole number from 1 to 5.');
-    const feedback = optionalText(body.feedback, 'Feedback', 5000);
-    const shortlisted = body.isShortlisted ?? false;
-    if (![true, false, 0, 1].includes(shortlisted)) throw new InputError('Shortlist status must be true or false.');
-    const evaluation = await applications.saveEvaluation({ id: newId(), applicationId: application.id, rating, feedback,
-      isShortlisted: shortlisted === true || shortlisted === 1, evaluatedBy: req.session.account_id, ts: nowIso() });
-    res.json({ evaluation });
   }));
 
   // Company-authored MCQ assessments keep answer keys on the server. Student-facing repo methods
