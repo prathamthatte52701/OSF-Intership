@@ -16,7 +16,7 @@ import { createCompanyRecoveryRouter } from './companyRecovery.js';
 import { validLogo, createLogoUploadRouter } from './logos.js';
 import { protectOrigin, sessionCookie, sessionPolicy } from './sessions.js';
 import { sendOtpEmail, sendPasswordChangedEmail, sendSetupEmail } from './mail.js';
-import { hashOtp, hashPassword, newId, newOtp, newSecret, newUserId, otpMatches, sha256, validatePassword, verifyPassword, cookieValue } from './security.js';
+import { hashOtp, hashPassword, newId, newOtp, newSecret, newUserId, otpMatches, sha256, validatePassword, verifyPassword, verifyLoginPassword, cookieValue } from './security.js';
 import { InputError, validateCompanyProfile, validateRegistration } from './validation.js';
 import { registrationV2, INDUSTRIES, COMPANY_SIZES, POLICIES } from './registration.js';
 
@@ -223,10 +223,12 @@ app.post('/api/auth/login', asyncRoute(async (req, res) => {
   const wait = failedLoginLimiter.blockedFor(req, userId);
   if (wait) return sendTooMany(res, wait, loginBlockedMessage);
   const user = await auth.findUserByUserId(userId);
-  const valid = Boolean(user?.password_hash && password && await verifyPassword(user.password_hash, password).catch(error => {
+  const eligible = Boolean(user?.password_hash && user.email_verified === 1 && user.password_setup_status === 'COMPLETED');
+  const verified = await verifyLoginPassword(eligible ? user.password_hash : null, password).catch(error => {
     console.warn(`Company login: password verification threw (${error?.code || error?.name || 'Error'}).`);
     return false;
-  }));
+  });
+  const valid = eligible && Boolean(password) && verified;
   if (!valid) { failedLoginLimiter.fail(req, userId); throw new InputError('The User ID or password is incorrect.', 401); }
   failedLoginLimiter.reset(req, userId);
   const remember = req.body?.rememberMe ?? false; const policy = sessionPolicy('company', remember);

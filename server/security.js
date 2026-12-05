@@ -22,6 +22,10 @@ export function otpMatches(candidate, expectedHex) {
 export const hashPassword = password => argon2.hash(password, { type: argon2.argon2id });
 export const verifyPassword = (hash, password) => argon2.verify(hash, password);
 
+// Match real credential costs once at startup; ineligible logins still do one expensive check.
+const dummyLoginHash = await hashPassword(newSecret());
+export const verifyLoginPassword = (hash, password) => verifyPassword(hash || dummyLoginHash, password);
+
 // Cookie lookup that never throws on a malformed %-escape; returns '' instead.
 export function cookieValue(req, name) {
   const entry = (req.headers.cookie || '').split(';').map(part => part.trim()).find(part => part.startsWith(`${name}=`));

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { dirname } from 'node:path';
 import { InputError } from './validation.js';
 import { challengeOwnedByCompany } from './repositories/challengeOwnership.js';
-import { hashOtp, hashPassword, newId, newOtp, newSecret, otpMatches, sha256, validatePassword, verifyPassword } from './security.js';
+import { hashOtp, hashPassword, newId, newOtp, newSecret, otpMatches, sha256, validatePassword, verifyPassword, verifyLoginPassword } from './security.js';
 import { sendStudentOtpEmail, sendStudentPasswordResetEmail } from './mail.js';
 import { failedLoginLimiter, loginBlockedMessage, sendTooMany } from './rateLimits.js';
 import { sessionPolicy, sessionCookie } from './sessions.js';
@@ -228,10 +228,12 @@ export function createPlatformRouter({ student, challenges, applications, assess
     const wait = failedLoginLimiter.blockedFor(req, email);
     if (wait) return sendTooMany(res, wait, loginBlockedMessage);
     const user = await student.findLoginUser(email);
-    const valid = Boolean(user && user.account_status === 'ACTIVE' && user.email_verified === 1 && password && await verifyPassword(user.password_hash, password).catch(error => {
+    const eligible = Boolean(user?.password_hash && user.account_status === 'ACTIVE' && user.email_verified === 1);
+    const verified = await verifyLoginPassword(eligible ? user.password_hash : null, password).catch(error => {
       console.warn(`Student login: password verification threw (${error?.code || error?.name || 'Error'}).`);
       return false;
-    }));
+    });
+    const valid = eligible && Boolean(password) && verified;
     if (!valid) { failedLoginLimiter.fail(req, email); throw new InputError('The email or password is incorrect.', 401); }
     failedLoginLimiter.reset(req, email);
     const remember = req.body?.rememberMe ?? false; const policy = sessionPolicy('student', remember);

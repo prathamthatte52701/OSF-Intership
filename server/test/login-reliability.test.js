@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
+import argon2 from 'argon2';
 import { skip, useThrowawayDb } from '../testSupport/mongo.js';
 
 process.env.NODE_ENV = 'test';
@@ -49,6 +50,51 @@ async function addStudent() {
 }
 const companyLogin = (userId, opts = {}) => send('POST', '/api/auth/login', { body: { userId, password: good }, ...opts });
 const studentLogin = (email, opts = {}) => send('POST', '/api/student/auth/login', { body: { email, password: good }, ...opts });
+
+test('all login roles verify exactly once for unknown, wrong-password and ineligible accounts', { skip }, async t => {
+  const company = await addCompany();
+  const student = await addStudent();
+  const admin = `admin${++seq}@example.test`;
+  await db.collection('admin_users').insertOne({ _id: `a${seq}`, email: admin, password_hash: hash, account_status: 'ACTIVE' });
+  const realVerify = argon2.verify;
+  const verifier = t.mock.method(argon2, 'verify', async () => false);
+  for (const role of [
+    { path: '/api/auth/login', key: 'userId', known: company, unknown: 'OSF-UNKNOWN', collection: 'users', filter: { user_id: company }, inactive: { email_verified: 0 } },
+    { path: '/api/student/auth/login', key: 'email', known: student, unknown: 'missing-student@example.test', collection: 'student_users', filter: { email: student }, inactive: { account_status: 'DISABLED' } },
+    { path: '/api/admin/auth/login', key: 'email', known: admin, unknown: 'missing-admin@example.test', collection: 'admin_users', filter: { email: admin }, inactive: { account_status: 'DISABLED' } },
+  ]) {
+    const results = [];
+    for (const identifier of [role.unknown, role.known]) {
+      const before = verifier.mock.calls.length;
+      const result = await send('POST', role.path, { body: { [role.key]: identifier, password: 'wrong' } });
+      assert.equal(verifier.mock.calls.length - before, 1, `${role.path}: one verification for ${identifier === role.unknown ? 'unknown' : 'wrong password'}`);
+      assert.equal(result.status, 401);
+      results.push(result.json);
+    }
+    assert.deepEqual(results[0], results[1]);
+    await db.collection(role.collection).updateOne(role.filter, { $set: role.inactive });
+    const before = verifier.mock.calls.length;
+    const result = await send('POST', role.path, { body: { [role.key]: role.known, password: good } });
+    assert.equal(verifier.mock.calls.length - before, 1, `${role.path}: ineligible account still verifies`);
+    assert.equal(result.status, 401);
+    assert.deepEqual(result.json, results[0]);
+    assert.notEqual(verifier.mock.calls.at(-1).arguments[0], hash, 'ineligible account uses dummy hash');
+  }
+  const dummyHashes = verifier.mock.calls.map(call => call.arguments[0]).filter(value => value !== hash);
+  assert.ok(dummyHashes.length >= 6);
+  assert.equal(new Set(dummyHashes).size, 1, 'one fixed startup dummy hash shared across roles');
+  assert.equal(await realVerify(dummyHashes[0], good), false);
+  assert.equal(argon2.needsRehash(dummyHashes[0]), false, 'same default costs as real credentials');
+  verifier.mock.mockImplementation(async () => true);
+  for (const [path, key] of [['/api/auth/login', 'userId'], ['/api/student/auth/login', 'email'], ['/api/admin/auth/login', 'email']]) {
+    for (const password of ['', null, {}, []]) {
+      const before = verifier.mock.calls.length;
+      const result = await send('POST', path, { body: { [key]: 'missing@example.test', password } });
+      assert.equal(result.status, 401, 'dummy match cannot authenticate a missing account');
+      assert.equal(verifier.mock.calls.length - before, 1, 'invalid password types still verify once');
+    }
+  }
+});
 
 test('repeat login scenarios all succeed (second-login failure not reproduced)', { skip }, async () => {
   const ip = freshIp();

@@ -131,7 +131,7 @@ export function createAuthRepo({ db, client, supportsTransactions }) {
 
     async findUserByUserId(userId) {
       const u = await users.findOne({ user_id: userId }, { collation: NOCASE });
-      return u ? { id: u._id, user_id: u.user_id, password_hash: u.password_hash } : undefined;
+      return u ? { id: u._id, user_id: u.user_id, password_hash: u.password_hash, email_verified: u.email_verified, password_setup_status: u.password_setup_status } : undefined;
     },
     async getUserById(id) { const u = await users.findOne({ _id: id }); return u ? { id: u._id, password_hash: u.password_hash } : undefined; },
     async setPassword(userRowId, hash, changedAt, replacement) {

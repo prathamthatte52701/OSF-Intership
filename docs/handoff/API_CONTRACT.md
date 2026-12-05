@@ -116,3 +116,5 @@ Critical V2 multi-document operations require replica set/sharded MongoDB; unsup
 
 
 Backend loop Item 4: the workflow router is the sole owner of application apply/start, challenge create/edit/publish/close and evaluation writes. Unreachable platform duplicates were removed; contracts, authentication and the live company challenge list are unchanged. Cleanup proof: ITEM4_CLEANUP_PROOF.md.
+
+Backend loop Item 5: all three sign-in routes share one startup dummy Argon2id hash with normal credential costs. Unknown, inactive, unverified or password-setup-incomplete accounts still verify once before the existing generic 401; limiter behavior is unchanged. cross-spawn updated within major 7; no dependency added.

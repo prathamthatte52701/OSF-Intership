@@ -1,6 +1,6 @@
 import { isActiveChallenge,isExpiredChallenge } from './workflowRules.js';
 import express from 'express';
-import { cookieValue, newId, newSecret, sha256, hashPassword, verifyPassword, validatePassword } from './security.js';
+import { cookieValue, newId, newSecret, sha256, hashPassword, verifyPassword, verifyLoginPassword, validatePassword } from './security.js';
 import { sessionCookie, sessionPolicy } from './sessions.js';
 import { InputError, validateCompanyProfile } from './validation.js';
 import { field, registrationV2, POLICIES } from './registration.js';
@@ -22,7 +22,9 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
     sessionPolicy('admin', req.body?.rememberMe ?? false);
     const wait = failedLoginLimiter.blockedFor(req, `admin:${email}`); if (wait) return sendTooMany(res, wait);
     const user = await collection('admin_users').findOne({ email, account_status: 'ACTIVE' });
-    if (!user || typeof req.body?.password !== 'string' || !await verifyPassword(user.password_hash, req.body.password).catch(() => false)) { failedLoginLimiter.fail(req, `admin:${email}`); throw new InputError('Email or password is incorrect.', 401); }
+    const password = typeof req.body?.password === 'string' ? req.body.password : '';
+    const verified = await verifyLoginPassword(user?.password_hash, password).catch(() => false);
+    if (!user?.password_hash || !password || !verified) { failedLoginLimiter.fail(req, `admin:${email}`); throw new InputError('Email or password is incorrect.', 401); }
     failedLoginLimiter.reset(req, `admin:${email}`);
     const token = newSecret(); const expires = Date.now() + sessionPolicy('admin').seconds * 1000;
     await g.transaction(async opts=>{const current=await collection('admin_users').updateOne({_id:user._id,password_hash:user.password_hash,account_status:'ACTIVE'},{$inc:{login_revision:1}},opts);if(!current.matchedCount)throw new InputError('Credentials changed. Sign in again.',401);await collection('admin_sessions').insertOne({ _id: newId(), admin_id: user._id, token_hash: sha256(token), expires_at: expires, expires_at_date: new Date(expires), created_at: new Date().toISOString(), user_agent: (req.get('user-agent') || '').slice(0, 300) },opts);});

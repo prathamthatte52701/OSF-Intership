@@ -124,3 +124,5 @@ Static declarations; dynamic routes are described in API_CONTRACT.md. Lifecycle 
 | POST | `/api/company/applications/:id/evaluation/publish` | `server/workflow.js:27` |
 | POST | `/api/company/applications/:id/decision` | `server/workflow.js:28` |
 | GET | `/api/company/challenges/:id/rankings` | `server/workflow.js:29` |
+
+Backend loop Item 5: POST /api/auth/login, /api/student/auth/login and /api/admin/auth/login each perform one Argon2id verification for an eligible credential or a fixed startup dummy hash. Unknown/ineligible accounts keep their existing generic 401 and failed-login limits. No endpoint or success-response shape changed.
