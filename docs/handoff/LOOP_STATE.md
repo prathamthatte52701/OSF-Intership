@@ -6,7 +6,7 @@ Order: **4, 5, 2, 3, 1, 6**. Source of truth: complete pasted work brief supplie
 
 | Item | Status | Commits |
 | --- | --- | --- |
-| 4 Cleanup | IN PROGRESS, pass 3 | Pending |
+| 4 Cleanup | DONE (passes 1–3) | f9bba74056af9de38708ab481f98558dd5afe44a; 60d0ac0c8c7d9472d4978fc61d070f2e9177638c; 399968493e70d672271a49d068aecfbf1b2b4766 |
 | 5 Timing/audit | TODO | — |
 | 2 Error format | TODO | — |
 | 3 Late-start consent | TODO | — |
@@ -40,3 +40,5 @@ Pass 2 VERIFIED: both builds PASS; seven live-path proofs PASS; full backend 67 
 Pass 2 commit 60d0ac0c8c7d9472d4978fc61d070f2e9177638c pushed/remote verified. Pass 3 READ/test list: whole-project rg-backed symbol scan confirmed four additional local-only exports (createFailedLoginLimiter, COUNTS, profileReady, CompanyProfileEditor) and declaration-only EmptyModule/its exclusive Clock3 icon. Remove only those unused exports/component/data entry; add requested deadline-purpose and safe-profile comments. No styles, landing, API output or tests change. Then both builds, all seven live workflow path proofs, full backend at unchanged 67; scan again and stop when no further high-confidence dead declarations remain.
 
 Pass 3 VERIFIED: both builds PASS, seven workflow route calls PASS, 67 backend passed/0 failed/skipped (284.87s), unchanged baseline. Final no-outside-reference named-export scan clean outside excluded landing/tests. Self-verification bullets complete in ITEM4_CLEANUP_PROOF.md. Commit/push pass 3, then the required Item 4 DONE state commit.
+
+ITEM 4 DONE: all three code passes pushed and remote hashes verified; baseline and every pass remained 67/67, zero failed/skipped. Both builds and seven live path proofs passed each time. Next exact step: run npm audit immediately before Item 5, record raw output/counts in this state, write its required test list, add and run failing stubbed-verifier tests, then implement fixed dummy Argon2id verification shared by all three login routes. No other item started yet.
