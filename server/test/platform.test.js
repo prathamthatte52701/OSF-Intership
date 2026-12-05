@@ -283,9 +283,10 @@ test('schema indexes and student/company flows preserve ownership and answer-key
   const secondApplication = await request(`/api/student/challenges/${expiredChallengeId}/applications`, { method: 'POST', cookie: secondStudentCookie, body: {} });
   const secondApplicationId = secondApplication.body.application.id;
   assert.equal((await request(`/api/company/applications/${secondApplicationId}/accept`,{method:'POST',cookie:company.cookie})).status,200);
-  assert.equal((await request(`/api/company/challenges/${expiredChallengeId}/close`, { method: 'POST', cookie: company.cookie })).status, 200);
-  assert.equal((await request(`/api/student/applications/${secondApplicationId}/submission`, { method: 'PUT', cookie: secondStudentCookie, body: { githubUrl: 'https://github.com/another/project' } })).status, 409);
   assert.equal((await request(`/api/student/applications/${secondApplicationId}/start`, { method: 'POST', cookie: secondStudentCookie, body: {} })).status, 200);
+  assert.equal((await request(`/api/company/challenges/${expiredChallengeId}/close`, { method: 'POST', cookie: company.cookie })).status, 200);
+  // Already-started work keeps its window after closure; new closed starts are covered by Bug 01.
+  assert.equal((await request(`/api/student/applications/${secondApplicationId}/draft`, { method: 'PUT', cookie: secondStudentCookie, body: { githubUrl: 'https://github.com/another/project' } })).status, 200);
   await db.collection('applications').updateOne({ _id: secondApplicationId }, { $set: { individual_deadline: new Date(Date.now() - 1000).toISOString() } });
   assert.equal((await request(`/api/student/applications/${secondApplicationId}/submission`, { method: 'PUT', cookie: secondStudentCookie, body: { githubUrl: 'https://github.com/another/project' } })).status, 409);
   assert.equal((await db.collection('applications').findOne({ _id: secondApplicationId })).status, 'EXPIRED');

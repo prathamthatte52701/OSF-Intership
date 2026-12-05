@@ -1,3 +1,4 @@
+import { effectiveDeadline } from '../../workflowRules.js';
 // MongoDB implementation of the applications repository.
 // Collections: applications, submissions, submission_files, evaluations (documents keep SQL column names; `_id` = SQL `id`).
 // Uniqueness: applications (challenge_id, student_id), submissions (application_id), evaluations (application_id) are unique indexes.
@@ -35,7 +36,7 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
   async function editable(applicationId, studentId, now, ts, opts) {
     const app = await apps.findOne({ _id:applicationId, student_id:studentId },opts);
     const ch = app && await challenges.findOneAndUpdate({ _id:app.challenge_id, status: { $ne:'SUSPENDED' } }, { $inc:{operation_revision:1} }, { ...opts,returnDocument:'after' });
-    if (!ch || !await companies.findOneAndUpdate({_id:ch.company_id,approval_status:'APPROVED'},{$inc:{operation_revision:1}},{...opts,returnDocument:'after'})) return false;
+    if (!ch || !['PUBLISHED','PAUSED','CLOSED'].includes(ch.status) || !effectiveDeadline(app,ch) || Date.parse(effectiveDeadline(app,ch))<=now || !await companies.findOneAndUpdate({_id:ch.company_id,approval_status:'APPROVED'},{$inc:{operation_revision:1}},{...opts,returnDocument:'after'})) return false;
     const iso = new Date(now).toISOString();
     const hit = await apps.updateOne({ _id: applicationId, student_id: studentId, status: { $in: ['IN_PROGRESS', 'SUBMITTED'] }, individual_deadline: { $gt: iso } },
       { $set: { updated_at: ts } }, opts);
@@ -67,12 +68,12 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
       }
       return { status: 'OK', application: { id, challengeId, appliedAt, individualDeadline: deadline, status: 'APPLIED' } };
     },
-    async getForStudent(id, studentId) { return withId(await apps.findOne({ _id: id, student_id: studentId })); },
+    async getForStudent(id, studentId) { const a=await apps.findOne({ _id: id, student_id: studentId });return a?withId({...a,individual_deadline:effectiveDeadline(a,await challenges.findOne({_id:a.challenge_id}))}):undefined; },
     async getForCompany(id, companyId) {
       const app = await apps.findOne({ _id: id });
       if (!app) return undefined;
-      const owns = await challenges.findOne({ _id: app.challenge_id, company_id: companyId }, { projection: { _id: 1 } });
-      return owns ? withId(app) : undefined;
+      const owns = await challenges.findOne({ _id: app.challenge_id, company_id: companyId }, {});
+      return owns ? withId({...app,individual_deadline:effectiveDeadline(app,owns)}) : undefined;
     },
     async markExpired(id, ts) { await markExpired(id, ts); },
     async markInProgress(id, ts) { await apps.updateOne({ _id: id }, { $set: { status: 'IN_PROGRESS', updated_at: ts } }); },
@@ -95,6 +96,7 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
       for (const a of docs) {
         const c = chById.get(a.challenge_id);
         if (!c) continue; // inner-join semantics
+        a.individual_deadline=effectiveDeadline(a,c);
         const companySuspended=coById.get(c.company_id)?.approval_status==='SUSPENDED'||Boolean(coById.get(c.company_id)?.suspended_at);
         const expired = c.status !== 'SUSPENDED' && !companySuspended && a.status !== 'SUBMITTED' && Date.parse(a.individual_deadline) <= now;
         if (expired && a.status !== 'EXPIRED') await markExpired(a._id, ts);
@@ -124,6 +126,7 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
       const skills = await skillsByStudent([...studs.keys()]);
       const out = [];
       for (const a of docs) {
+        a.individual_deadline=effectiveDeadline(a,challenge);
         const s = studs.get(a.student_id);
         if (!s) continue;
         let status = a.status;

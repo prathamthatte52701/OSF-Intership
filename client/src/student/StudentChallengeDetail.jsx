@@ -28,7 +28,7 @@ function ConfirmDialog({ challenge, busy, error, onConfirm, onCancel }) {
       <h2 id="scd-dialog-title">Apply to {challenge.roleTitle}?</h2>
       <p>The company will review your application first. If accepted, you choose when to start your {challenge.individualTaskDurationDays}-day task.</p>
       <div className="scd-deadline"><span>Overall final deadline</span><strong>{challenge.overallDeadline?fmt(challenge.overallDeadline):'See challenge details'}</strong></div>
-      <p className="scd-helper">Your task timer starts only after acceptance and explicit start. You may withdraw before starting. The full task duration must fit before the final deadline.</p>
+      <p className="scd-helper">Your task timer starts only after acceptance and explicit start. You may withdraw before starting. A late start receives only the time remaining before the final deadline.</p>
       {error && <div className="student-alert student-alert-error" role="alert">{error}</div>}
       <div className="scd-actions">
         <button className="sp-button sp-button-secondary" onClick={onCancel} disabled={busy}>Not yet</button>

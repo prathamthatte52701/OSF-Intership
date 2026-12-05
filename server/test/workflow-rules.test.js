@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { criteria,weightedScore,ranks,startDeadline,DAY,challengeInput } from '../workflowRules.js';
+import { criteria,weightedScore,ranks,startDeadline,DAY,challengeInput,isActiveChallenge,effectiveDeadline } from '../workflowRules.js';
 import { sessionPolicy,sessionCookie,protectOrigin } from '../sessions.js';
 import { companyStudent } from '../privacy.js';
 import { csvCell,dateFilter } from '../analytics.js';
@@ -14,7 +14,17 @@ test('criteria enforce complete weightage, positive finite marks and bounded len
   assert.throws(()=>weightedScore(c,[],true));assert.equal(weightedScore(c,[],false),0);
 });
 test('ranking ties share competition rank and cannot select candidates',()=>{const input=[{application_id:'a',weighted_total:90},{application_id:'b',weighted_total:90},{application_id:'c',weighted_total:50}];assert.deepEqual(ranks(input).map(r=>r.rank),[1,1,3]);assert.equal(input[0].rank,undefined);});
-test('start timer uses server time and refuses insufficient overall time',()=>{const now=Date.now();assert.equal(startDeadline(now,2,new Date(now+2*DAY).toISOString()),new Date(now+2*DAY).toISOString());assert.throws(()=>startDeadline(now,3,new Date(now+2*DAY).toISOString()),{status:409});});
+test('start timer caps late starts and rejects expired or invalid deadlines',()=>{const now=Date.now();assert.equal(startDeadline(now,2,new Date(now+2*DAY).toISOString()),new Date(now+2*DAY).toISOString());assert.equal(startDeadline(now,3,new Date(now+2*DAY).toISOString()),new Date(now+2*DAY).toISOString());for(const end of [now,now-1])assert.throws(()=>startDeadline(now,1,new Date(end).toISOString()),{status:409});assert.throws(()=>startDeadline(now,1,'invalid'),{status:409});});
+
+test('active and effective deadline boundaries are strict and preserve compensated task time',()=>{
+ const now=Date.now(),iso=n=>new Date(n).toISOString();
+ for(const offset of [-1,0,1])assert.equal(isActiveChallenge({status:'PUBLISHED',overall_deadline:iso(now+offset)},now),offset>0);
+ for(const status of ['DRAFT','PAUSED','CLOSED','SUSPENDED','ARCHIVED'])assert.equal(isActiveChallenge({status,overall_deadline:iso(now+DAY)},now),false);
+ assert.equal(isActiveChallenge({status:'PUBLISHED',overall_deadline:'invalid'},now),false);
+ assert.equal(effectiveDeadline({individual_deadline:iso(now+2*DAY)},{overall_deadline:iso(now+DAY)}),iso(now+DAY));
+ assert.equal(effectiveDeadline({individual_deadline:iso(now+2*DAY)},{overall_deadline:iso(now+3*DAY)}),iso(now+2*DAY));
+ assert.equal(effectiveDeadline({individual_deadline:null},{overall_deadline:iso(now+DAY)}),null);
+});
 test('session lifetimes and persistent cookie rules are role-specific',()=>{
   for(const role of ['company','student']){assert.equal(sessionPolicy(role).seconds,43200);assert.equal(sessionPolicy(role,true).seconds,2592000);assert.ok(!sessionCookie(role,'test').includes('Max-Age'));assert.match(sessionCookie(role,'test',true),/Max-Age=2592000/);}
   assert.equal(sessionPolicy('admin').seconds,14400);assert.throws(()=>sessionPolicy('admin',true));assert.throws(()=>sessionPolicy('student','true'));assert.match(sessionCookie('admin','',false,true),/Max-Age=0/);

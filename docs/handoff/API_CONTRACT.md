@@ -71,7 +71,7 @@ POST actions `/company/challenges/:id/{publish,pause,resume,close,archive}`. DRA
 | POST | `/company/applications/:id/accept` | Reserve capacity atomically, PENDING → ACCEPTED |
 | POST | `/company/applications/:id/reject` | `{reason?}`; PENDING → REJECTED |
 | POST | `/student/applications/:id/withdraw` | Pending/accepted only; releases accepted slot |
-| POST | `/student/applications/:id/start` | ACCEPTED → IN_PROGRESS; backend sets startedAt/deadline; full duration must fit final deadline |
+| POST | `/student/applications/:id/start` | ACCEPTED → IN_PROGRESS; backend sets startedAt/deadline; effective deadline = min(start + task duration, overall deadline); late starts get remaining time; CLOSED/ARCHIVED/SUSPENDED/expired starts rejected |
 | PUT | `/student/applications/:id/draft` | `{githubUrl?,deployedUrl?,supportingInformation?}`; no submission transition |
 | PUT | `/student/applications/:id/file` | Existing raw file protocol, 10MB, MIME/extension/signature, allowed challenge format |
 | PUT | `/student/applications/:id/submission` | Existing link/fileReference/notes protocol; revisions allowed before individual deadline |
@@ -84,7 +84,7 @@ Existing authorized submission/file downloads remain in platform.js. No public s
 
 PUT `/company/applications/:id/evaluation`: `{scores:[{criterionId,marks}],feedback?,internalNotes?}`; incomplete draft allowed. POST same path `/publish` requires all criteria. Only submitted work after individual deadline; published immutable. GET same base path retrieves owning company's draft/published evaluation. Weighted total = sum(marks / max × weight); four-decimal precision. Student response includes only published scores, weightedTotal, feedback, evaluatedAt.
 
-GET `/company/challenges/:id/rankings` returns published totals with competition ranks (1,1,3 ties). POST `/company/applications/:id/decision` with `{outcome:SHORTLISTED|SELECTED|NOT_SELECTED,internalNotes?}` is manual, not ranking-driven. Selection only on hiring challenges. Student receives outcome notification, never internal notes.
+GET `/company/challenges/:id/rankings` returns published totals with competition ranks (1,1,3 ties). POST `/company/applications/:id/decision` with `{outcome:SHORTLISTED|SELECTED|NOT_SELECTED,internalNotes?}` is manual, not ranking-driven. Every outcome requires the effective deadline to pass and a published evaluation; selection only on hiring challenges. Student receives outcome notification, never internal notes.
 
 ## Privacy and consent
 
@@ -96,11 +96,11 @@ POST `/admin/private-data-requests/:id/request-consent`: pending → awaiting st
 
 ## Notifications, announcements and analytics
 
-For each role (`company`, `student`, `admin`): GET `/:role/notifications`, GET `.../unread-count`, POST `.../read-all`, POST `.../:id/read`. Own recipient only; response notification ID/event/message/destination/readAt/createdAt. Destinations are constructed by server, never arbitrary client URLs. Company notifications remain available while approval-locked.
+For each role (`company`, `student`, `admin`): GET `/:role/notifications`, GET `.../unread-count`, POST `.../read-all`, POST `.../:id/read`. Own recipient only; GET returns latest 20 plus nextCursor (null when exhausted); pass ?cursor=<nextCursor> for the next page, ordered createdAt descending then ID ascending. Unread-count/read-all remain global across stored pages. Each notification has ID/event/message/destination/readAt/createdAt. Destinations are constructed by server, never arbitrary client URLs. Company notifications remain available while approval-locked. Admin denial notifies company and student with the shared reason; student decline is distinguished. Current-window reminders skip completed/expired/suspended work and deduplicate by effective deadline. Genuine status cycles use a monotonic status revision.
 
 POST `/company/challenges/:id/announcements` with `{message}` (2–2000) notifies only own non-rejected/non-withdrawn participants. Reminders scan MongoDB at startup and every 60s, deduplicated by recipient/application/deadline/threshold; 24h and 1h; no event email. Authentication emails remain SMTP/stubbed in tests.
 
-GET `/company/dashboard`, `/student/dashboard`, `/admin/dashboard` return real scoped counts, trends, deadlines and recent notifications. Company accepts `from`, `to`, `challengeId`, `status`; student/admin support date ranges. GET `/company/challenges/:id/results.csv` exports own results, optional evaluated filter, no private student fields; quotes and spreadsheet formula prefixes escaped.
+GET `/company/dashboard`, `/student/dashboard`, `/admin/dashboard` return real scoped counts, trends, deadlines and recent notifications. Active means PUBLISHED with an overall deadline strictly in the future; company/admin listings expose isActive/isExpired without deleting or changing historical status. Company accepts `from`, `to`, `challengeId`, `status`; student/admin support date ranges. GET `/company/challenges/:id/results.csv` exports own results, optional evaluated filter, no private student fields; quotes and spreadsheet formula prefixes escaped.
 
 ## Integrity and runtime
 

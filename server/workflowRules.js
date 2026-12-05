@@ -1,6 +1,9 @@
 import { InputError } from './validation.js';
 import { field } from './registration.js';
 export const DAY = 86400000;
+export const activeChallengeFilter = (now = Date.now()) => ({status:'PUBLISHED',overall_deadline:{$gt:new Date(now).toISOString()}});
+export const isActiveChallenge = (challenge, now = Date.now()) => challenge.status==='PUBLISHED' && Number.isFinite(Date.parse(challenge.overall_deadline)) && Date.parse(challenge.overall_deadline)>now;
+export const isExpiredChallenge = (challenge, now = Date.now()) => Number.isFinite(Date.parse(challenge.overall_deadline)) && Date.parse(challenge.overall_deadline)<=now;
 export const CHALLENGE_TRANSITIONS = Object.freeze({ DRAFT: ['PUBLISHED','ARCHIVED'], PUBLISHED: ['PAUSED','CLOSED','ARCHIVED'], PAUSED: ['PUBLISHED','CLOSED','ARCHIVED'], CLOSED: ['ARCHIVED'], SUSPENDED: [], ARCHIVED: [] });
 export function criteria(input) {
   if (!Array.isArray(input) || !input.length || input.length > 30) throw new InputError('Provide 1–30 evaluation criteria.');
@@ -25,9 +28,16 @@ export function ranks(evaluations) {
   return sorted.map((e,i) => { if (e.weighted_total !== previous) rank = i+1; previous=e.weighted_total; return { ...e, rank }; });
 }
 export function startDeadline(now, durationDays, overall) {
-  const deadline = now + durationDays * DAY;
-  if (!Number.isFinite(Date.parse(overall)) || deadline > Date.parse(overall)) throw new InputError('Insufficient time remains before the final deadline.', 409);
-  return new Date(deadline).toISOString();
+  const final = Date.parse(overall);
+  if (!Number.isFinite(now) || !Number.isInteger(durationDays) || durationDays < 1 || !Number.isFinite(final) || now >= final) throw new InputError('The final deadline has passed or is invalid.', 409);
+  return new Date(Math.min(now + durationDays * DAY, final)).toISOString();
+}
+// Stored task time includes legitimate suspension compensation; the overall cap still applies.
+export function effectiveDeadline(application, challenge) {
+  const individual = Date.parse(application.individual_deadline);
+  const overall = challenge?.overall_deadline == null ? Infinity : Date.parse(challenge.overall_deadline);
+  const deadline = Math.min(individual, overall);
+  return Number.isFinite(deadline) ? new Date(deadline).toISOString() : null;
 }
 export function challengeInput(body, current = null) {
   const pick = (a,b, fallback) => body[a] ?? current?.[b] ?? fallback;

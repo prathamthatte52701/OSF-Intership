@@ -1,3 +1,4 @@
+import { activeChallengeFilter } from '../../workflowRules.js';
 // MongoDB implementation of the challenges repository.
 // Skills are embedded as `required_skills` (sorted case-insensitively, like SQL ORDER BY ... COLLATE NOCASE).
 import { NOCASE } from './ensureIndexes.js';
@@ -11,7 +12,7 @@ const toRow = (doc, extra = {}) => {
 const fieldsOf = c => ({
   role_title: c.roleTitle, reference: c.reference, task_description: c.taskDescription, language: c.language, extra_information: c.extraInformation,
   is_paid: c.isPaid, compensation_details: c.compensationDetails, candidate_count: c.candidateCount,
-  application_opens_at: c.applicationOpensAt, application_closes_at: c.applicationClosesAt, individual_task_duration_days: c.individualTaskDurationDays,
+  application_opens_at: c.applicationOpensAt, application_closes_at: c.applicationClosesAt, overall_deadline:c.overallDeadline, individual_task_duration_days: c.individualTaskDurationDays,
   required_skills: sortSkills(c.requiredSkills),
 });
 
@@ -29,13 +30,13 @@ export function createChallengesRepo({ db }) {
 
   return {
     async listPublicOpen({ skills = [], now, limit, offset }) {
-      const filter = { status: 'PUBLISHED', application_opens_at: { $lte: now }, application_closes_at: { $gte: now } };
+      const filter = { ...activeChallengeFilter(Date.parse(now)), application_opens_at: { $lte: now }, application_closes_at: { $gte: now } };
       if (skills.length) filter.required_skills = { $in: skills };
       const docs = await challenges.find(filter, { collation: NOCASE }).sort({ application_closes_at: 1, _id: 1 }).skip(offset).limit(limit).toArray();
       return withCompanyNames(docs);
     },
     async getPublic(id) {
-      const doc = await challenges.findOne({ _id: id, status: 'PUBLISHED' });
+      const doc = await challenges.findOne({ _id: id, ...activeChallengeFilter() });
       return doc ? (await withCompanyNames([doc]))[0] || null : null;
     },
     async create(challenge, id, companyId, ts) {

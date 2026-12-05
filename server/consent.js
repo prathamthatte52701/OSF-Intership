@@ -27,7 +27,7 @@ export function createConsentRouter({conn,governance:g,workflow:w,companyAuth,st
   r.post('/student/private-data-requests/:id/consent',studentAuth,route(async(req,res)=>{
     if(typeof req.body?.accept!=='boolean')throw new InputError('Consent must be an explicit boolean.');
     const d=await transition(req.params.id,'AWAITING_STUDENT',req.body.accept?'CONSENTED':'DECLINED',{role:'student',id:req.student.student_id},async(d,opts)=>{
-      await g.admins('STUDENT_CONSENT',d._id,'A student responded to a private-data consent request.',opts);await g.notify('company',d.company_id,'CONSENT_RESPONSE',d._id,'Student consent status updated.',`/dashboard/privacy/requests/${d._id}`,opts);
+      await g.admins('STUDENT_CONSENT',d._id,'A student responded to a private-data consent request.',opts);await g.notify('company',d.company_id,req.body.accept?'CONSENT_RESPONSE':'CONSENT_DECLINED',d._id,req.body.accept?'Student consent received; admin approval is still required.':'Student declined consent. No private information was released.',`/dashboard/privacy/requests/${d._id}`,opts);
     });res.json({request:view(d)});
   }));
   r.post('/admin/private-data-requests/:id/approve',adminAuth,route(async(req,res)=>{
@@ -40,7 +40,7 @@ export function createConsentRouter({conn,governance:g,workflow:w,companyAuth,st
   }));
   r.post('/admin/private-data-requests/:id/deny',adminAuth,route(async(req,res)=>{
     const reason=field(req.body?.reason,'Reason',2,2000);
-    const d=await g.transaction(async opts=>{const d=await C('private_data_requests').findOne({_id:req.params.id,status:{$in:['PENDING_ADMIN','AWAITING_STUDENT','CONSENTED']}},opts);if(!d)throw new InputError('Request cannot be denied.',409);await C('private_data_requests').updateOne({_id:d._id},{$set:{status:'DENIED',pending:false},$push:{history:{status:'DENIED',actor_role:'admin',actor_id:req.admin.id,reason,at:new Date().toISOString()}}},opts);await g.audit({role:'admin',id:req.admin.id},'privacy.deny',d._id,{},opts);return {...d,status:'DENIED'};});res.json({request:view(d)});
+    const d=await g.transaction(async opts=>{const d=await C('private_data_requests').findOne({_id:req.params.id,status:{$in:['PENDING_ADMIN','AWAITING_STUDENT','CONSENTED']}},opts);if(!d)throw new InputError('Request cannot be denied.',409);await C('private_data_requests').updateOne({_id:d._id},{$set:{status:'DENIED',pending:false},$push:{history:{status:'DENIED',actor_role:'admin',actor_id:req.admin.id,reason,at:new Date().toISOString()}}},opts);await g.audit({role:'admin',id:req.admin.id},'privacy.deny',d._id,{},opts);for(const [role,owner,prefix]of [['company',d.company_id,'/dashboard'],['student',d.student_id,'/student']])await g.notify(role,owner,'PRIVATE_DATA_DENIED',d._id,`OSF/admin denied the private-data request: ${reason} No private information was released.`,`${prefix}/privacy/requests/${d._id}`,opts);return {...d,status:'DENIED',history:[...d.history,{status:'DENIED',actor_role:'admin',reason,at:new Date().toISOString()}]};});res.json({request:view(d)});
   }));
   r.post('/student/private-data-requests/:id/withdraw',studentAuth,route(async(req,res)=>{
     const d=await g.transaction(async opts=>{

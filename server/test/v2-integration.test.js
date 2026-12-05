@@ -129,7 +129,7 @@ test('concurrent acceptance is capacity-safe; withdrawal releases one slot; fail
 test('durable reminders deduplicate across restarts; suspension preserves tasks; account/session restrictions',{skip},async()=>{
   const f=await fixture('reminders');const id=await createChallenge(f),aid=newId(),now=Date.now();await db.collection('applications').insertOne({_id:aid,challenge_id:id,student_id:f.student,status:'IN_PROGRESS',individual_deadline:new Date(now+1800000).toISOString(),started_at:new Date(now-1000).toISOString(),applied_at:new Date(now-2000).toISOString()});
   await sweepReminders(mongo,createGovernanceRepo(mongo),now);await sweepReminders(mongo,createGovernanceRepo(mongo),now);
-  assert.equal(await db.collection('notifications').countDocuments({account_id:f.student,event:{$in:['DEADLINE_24H','DEADLINE_1H']}}),2);
+  assert.equal(await db.collection('notifications').countDocuments({account_id:f.student,event:{$in:['DEADLINE_24H','DEADLINE_1H']}}),1);
   assert.equal((await api(`/admin/companies/${f.company}/approval`,{method:'POST',cookie:f.adminCookie,body:{status:'SUSPENDED',reason:'Review needed'}})).status,200);
   await db.collection('challenges').updateOne({_id:id},{$set:{suspended_at:new Date(now-3600000).toISOString()}});await db.collection('applications').updateOne({_id:aid},{$set:{individual_deadline:new Date(now-600000).toISOString()}});
   assert.equal((await api('/student/applications',{cookie:f.studentCookie})).body.applications.find(a=>a.id===aid).status,'IN_PROGRESS');

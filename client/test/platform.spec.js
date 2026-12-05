@@ -108,3 +108,43 @@ test('assessment, talent saving, announcement and identity reapproval survive in
   await admin.goto('/admin/settings');await expect(admin.getByText('This device',{exact:true})).toBeVisible();await expect(admin.getByRole('button',{name:'Revoke',exact:true}).first()).toBeVisible();
   expect(errors).toEqual([]);
 });
+
+test('final directive: closed/shortened starts, decision gates, denial navigation and paginated notifications',async({browser})=>{
+  const companyContext=await createContext(browser),studentContext=await createContext(browser),adminContext=await createContext(browser,'admin');
+  const company=await companyContext.newPage(),student=await studentContext.newPage(),admin=await adminContext.newPage();
+  for(const page of [company,student,admin])watch(page);
+  await loginCompany(company);await loginAdmin(admin);
+  await student.goto('/student/login');await student.getByLabel('Email address',{exact:true}).fill(studentEmail);await student.getByLabel('Password',{exact:true}).fill(password);await student.getByRole('button',{name:'Sign in',exact:true}).click();await expect(student).toHaveURL(/student\/dashboard/);
+  await mongo.db.collection('evaluations').deleteMany({application_id:applicationId});await mongo.db.collection('submissions').deleteMany({application_id:applicationId});
+  await mongo.db.collection('applications').updateOne({_id:applicationId},{$set:{status:'ACCEPTED',started_at:null,individual_deadline:null,candidate_outcome:null}});
+  const overall=new Date(Date.now()+1800000).toISOString();
+  await mongo.db.collection('challenges').updateOne({_id:challengeId},{$set:{status:'CLOSED',overall_deadline:overall}});
+  await student.goto(`/student/applications/${applicationId}`);await expect(student.getByRole('button',{name:'Start task',exact:true})).toBeDisabled();
+  await mongo.db.collection('challenges').updateOne({_id:challengeId},{$set:{status:'PUBLISHED'}});await student.reload();
+  await student.getByRole('button',{name:'Start task',exact:true}).click();await expect(student.getByRole('dialog')).toContainText('only that remaining time');await student.getByRole('dialog').getByRole('button',{name:'Confirm',exact:true}).click();
+  await expect(student.getByRole('heading',{name:'Submit your work',exact:true})).toBeVisible();expect((await mongo.db.collection('applications').findOne({_id:applicationId})).individual_deadline).toBe(overall);
+  await student.getByLabel('GitHub repository URL').fill('https://example.test/final-directive-work');await student.getByRole('button',{name:'Submit work',exact:true}).click();await expect(student.getByRole('heading',{name:'Your submission',exact:true})).toBeVisible();
+  await company.goto(`/dashboard/applications/${applicationId}`);await expect(company.getByRole('button',{name:'Publish final evaluation',exact:true})).toBeDisabled();await expect(company.getByRole('button',{name:'Save decision',exact:true})).toBeDisabled();
+  expect((await companyContext.request.post(`/api/company/applications/${applicationId}/decision`,{data:{outcome:'SELECTED'}})).status()).toBe(409);
+  await mongo.db.collection('applications').updateOne({_id:applicationId},{$set:{individual_deadline:new Date(Date.now()-1000).toISOString()}});await company.reload();
+  await company.getByLabel(/Quality of work · maximum/).fill('9');await company.getByRole('button',{name:'Publish final evaluation',exact:true}).click();await company.getByRole('dialog').getByRole('button',{name:'Confirm',exact:true}).click();await expect(company.getByRole('button',{name:'Publish final evaluation',exact:true})).toHaveCount(0);
+  await company.getByLabel('Manual outcome').selectOption('SELECTED');await company.getByRole('button',{name:'Save decision',exact:true}).click();await company.getByRole('dialog').getByRole('button',{name:'Confirm',exact:true}).click();await expect.poll(async()=>(await mongo.db.collection('applications').findOne({_id:applicationId})).candidate_outcome).toBe('SELECTED');
+  await company.goto(`/dashboard/privacy/${studentId}`);await company.getByRole('checkbox',{name:'Email',exact:true}).check();await company.getByLabel('Why is this information necessary?').fill('Contact information for this selected hiring candidate.');await company.getByRole('button',{name:'Submit request',exact:true}).click();
+  await expect.poll(async()=>mongo.db.collection('private_data_requests').countDocuments({company_id:companyId,pending:true})).toBe(1);
+  const requestId=(await mongo.db.collection('private_data_requests').findOne({company_id:companyId,pending:true}))._id;
+  await admin.goto('/admin/privacy');await admin.getByRole('button',{name:'Decline request',exact:true}).click();await admin.getByRole('dialog').getByLabel('Reason',{exact:true}).fill('Please provide a clearer purpose before requesting this data.');await admin.getByRole('dialog').getByRole('button',{name:'Confirm',exact:true}).click();await expect.poll(async()=>(await mongo.db.collection('private_data_requests').findOne({_id:requestId})).status).toBe('DENIED');
+  for(const [role,page]of [['company',company],['student',student]]){
+    await page.goto(role==='company'?'/dashboard/notifications':'/student/notifications');const notice=page.locator('article.ws-list-item').filter({hasText:'OSF/admin denied'});await expect(notice).toContainText('clearer purpose');await notice.getByRole('button',{name:'View update',exact:true}).click();await expect(page).toHaveURL(new RegExp(`/privacy/requests/${requestId}$`));await expect(page.getByText('Denied',{exact:true})).toBeVisible();
+  }
+  const adminId=(await mongo.db.collection('admin_users').findOne({email:adminEmail}))._id;
+  for(const [role,accountId,page]of [['company',companyId,company],['student',studentId,student],['admin',adminId,admin]]){
+    await mongo.db.collection('notifications').deleteMany({role,account_id:accountId});
+    await mongo.db.collection('notifications').insertMany(Array.from({length:125},(_,i)=>({_id:`browser-${role}-${String(i).padStart(3,'0')}`,role,account_id:accountId,event:'DIRECTIVE_PAGE',message:`Directive pagination ${i}`,destination:role==='company'?'/dashboard/notifications':`/${role}/notifications`,read_at:null,created_at:new Date().toISOString()})));
+    await page.goto(role==='company'?'/dashboard/notifications':`/${role}/notifications`);await expect(page.locator('article.ws-list-item')).toHaveCount(20);await expect(page.getByRole('button',{name:'Notifications, 125 unread',exact:true})).toBeVisible();
+    await page.getByRole('button',{name:'Mark read',exact:true}).first().click();await expect(page.getByRole('button',{name:'Notifications, 124 unread',exact:true})).toBeVisible();
+    for(let i=0;i<6;i++){await page.getByRole('button',{name:'Load more',exact:true}).click();await expect(page.locator('article.ws-list-item')).toHaveCount(Math.min(40+i*20,125));}
+    await expect(page.getByRole('button',{name:'Load more',exact:true})).toHaveCount(0);expect(new Set(await page.locator('article.ws-list-item strong').allTextContents()).size).toBe(125);
+    await page.getByRole('button',{name:'Mark all as read',exact:true}).click();await expect(page.getByRole('button',{name:'Notifications, 0 unread',exact:true})).toBeVisible();await page.reload();await expect(page.locator('article.ws-list-item')).toHaveCount(20);await expect(page.getByRole('button',{name:'Mark read',exact:true})).toHaveCount(0);
+  }
+  expect(errors).toEqual([]);
+});

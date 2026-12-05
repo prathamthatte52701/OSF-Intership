@@ -57,9 +57,9 @@ Email OTP verification and a single-use password setup link lead to company sign
 
 Approved companies create draft hiring or skill-development challenges, preview, publish, pause, resume, close, extend deadlines and archive them. Requirements include deliverables, allowed formats, accepted capacity, application window, individual duration, final deadline and weighted criteria. Material requirements lock after applications exist.
 
-Students apply first. Companies accept or reject; acceptance reserves a slot atomically. Students can withdraw before starting. An accepted student explicitly starts their timer, only if the full duration fits before the final deadline. Pausing blocks new applications while existing participants continue. Company suspension preserves work and remaining time; admin resumption never reopens previously closed/archived challenges.
+Students apply first. Companies accept or reject; acceptance reserves a slot atomically. Students can withdraw before starting. An accepted student explicitly starts their timer while the challenge is published/paused and its final deadline is still ahead. A late start receives only the remaining time: the effective deadline is capped by the overall final deadline. Closed challenges reject new starts while already-started participants retain their effective submission window. Pausing blocks new applications while existing participants continue. Company suspension preserves work and remaining time; admin resumption never reopens previously closed/archived challenges.
 
-Evaluation starts only after the individual's deadline. Companies can save incomplete drafts, publish complete criterion scores, keep internal notes separate from public feedback, inspect tied rankings and manually shortlist/select/not-select. Published evaluations are immutable. Rankings never select candidates automatically.
+Evaluation starts only after the individual's deadline. Companies can save incomplete drafts, publish complete criterion scores, keep internal notes separate from public feedback, inspect tied rankings and manually shortlist/select/not-select. Published evaluations are immutable. Shortlisted/Selected/Not Selected decisions require both the effective submission deadline to pass and a published evaluation. Rankings never select candidates automatically.
 
 ## Students, privacy and consent
 
@@ -95,7 +95,7 @@ All roles have logout, sign out all devices and credential-change/reset revocati
 
 ## Notifications and analytics
 
-Database-backed in-app notifications cover applications, submissions, decisions, approval, consent and suspension. Each role has unread counts and read-one/read-all controls. Companies can announce updates to their own participants. A startup/60-second durable scan delivers idempotent 24h and 1h deadline reminders. These events do not send email; authentication-related emails remain unchanged.
+Database-backed in-app notifications cover applications, submissions, decisions, approval, consent and suspension. Each role initially sees the latest 20 notifications and can Load More using a stable cursor. Global unread counts and read-one/read-all cover all stored notifications. Companies can announce updates to their own participants. A startup/60-second durable scan delivers the currently eligible 24h or 1h reminder once per effective deadline; expired, completed and suspended tasks are excluded. These events do not send email; authentication-related emails remain unchanged.
 
 Role dashboards use actual scoped data. Company includes KPIs, deadlines, activity and a challenge funnel; student includes participation and published results; admin includes review queues, account totals and trends. Date-only end filters include the full selected UTC day. CSV exports exclude private student fields and escape spreadsheet formulas.
 

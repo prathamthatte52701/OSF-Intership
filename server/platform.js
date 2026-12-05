@@ -1,3 +1,4 @@
+import { isActiveChallenge,isExpiredChallenge } from './workflowRules.js';
 import express from 'express';
 import rateLimit from 'express-rate-limit';
 import { randomBytes } from 'node:crypto';
@@ -196,7 +197,7 @@ function challengeView(row) { // row comes from the challenges repository (alrea
     extraInformation: row.extra_information, isPaid: Boolean(row.is_paid), compensationDetails: row.compensation_details,
     candidateCount: row.candidate_count, applicationOpensAt: row.application_opens_at,
     applicationClosesAt: row.application_closes_at, individualTaskDurationDays: row.individual_task_duration_days,
-    status: row.status, createdAt: row.created_at, updatedAt: row.updated_at,
+    status: row.status, isActive:isActiveChallenge(row), isExpired:isExpiredChallenge(row), createdAt: row.created_at, updatedAt: row.updated_at,
     challengeType: row.challenge_type, domain:row.domain, expectedDeliverables:row.expected_deliverables, difficulty:row.difficulty,
     opportunityType:row.opportunity_type, allowedSubmissionFormats:row.allowed_submission_formats, overallDeadline:row.overall_deadline, evaluationCriteria:row.evaluation_criteria,
   };

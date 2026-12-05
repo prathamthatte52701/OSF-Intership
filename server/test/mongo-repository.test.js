@@ -54,7 +54,7 @@ test('mongo challenges repository: draft lifecycle, edit lock, open-window publi
     ]);
     const day = 86400000, now = Date.now(), iso = ms => new Date(ms).toISOString();
     const mk = (title, skills = ['Node']) => ({ roleTitle: title, taskDescription: 'd', requiredSkills: skills, reference: null, language: null, extraInformation: null, isPaid: 0,
-      compensationDetails: null, candidateCount: null, applicationOpensAt: iso(now - day), applicationClosesAt: iso(now + day), individualTaskDurationDays: 7 });
+      compensationDetails: null, candidateCount: null, applicationOpensAt: iso(now - day), applicationClosesAt: iso(now + day), overallDeadline:iso(now+10*day), individualTaskDurationDays: 7 });
     const ts = iso(now);
     await challenges.create(mk('A'), 'a', 'co1', ts);
     assert.deepEqual((await challenges.listForCompany('co1')).map(c => [c.id, c.status, c.applicationCount]), [['a', 'DRAFT', 0]]);

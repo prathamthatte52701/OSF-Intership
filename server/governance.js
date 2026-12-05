@@ -1,3 +1,4 @@
+import { isActiveChallenge,isExpiredChallenge } from './workflowRules.js';
 import express from 'express';
 import { cookieValue, newId, newSecret, sha256, hashPassword, verifyPassword, validatePassword } from './security.js';
 import { sessionCookie, sessionPolicy } from './sessions.js';
@@ -83,7 +84,7 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
       const ch=await collection('challenges').findOne({_id:req.params.challengeId,company_id:company._id,status:'SUSPENDED'},opts);if(!ch||!['PUBLISHED','PAUSED'].includes(ch.suspended_from))throw new InputError('Only company-suspended active challenges can resume.',409);
       const duration=Date.now()-Date.parse(ch.suspended_at);const shifted=d=>new Date(Date.parse(d)+duration).toISOString();
       await collection('challenges').updateOne({_id:ch._id},{$set:{status:ch.suspended_from,overall_deadline:shifted(ch.overall_deadline),application_closes_at:shifted(ch.application_closes_at),updated_at:new Date().toISOString()},$unset:{suspended_at:'',suspended_from:''}},opts);
-      for(const a of await collection('applications').find({challenge_id:ch._id,status:{$in:['IN_PROGRESS','SUBMITTED']}},opts).toArray()){
+      for(const a of await collection('applications').find({challenge_id:ch._id,status:{$in:['PENDING','ACCEPTED','IN_PROGRESS','SUBMITTED']}},opts).toArray()){
         // Only time that overlaps an active task is restored; pre-suspension expired tasks stay expired.
         if(a.individual_deadline&&Date.parse(a.individual_deadline)>Date.parse(ch.suspended_at))await collection('applications').updateOne({_id:a._id},{$set:{individual_deadline:shifted(a.individual_deadline)}},opts);
         await g.notify('student',a.student_id,'CHALLENGE_RESUMED',`${ch._id}:${ch.suspended_at}`,'Challenge resumed. Active task deadlines were extended by the suspension duration.',`/student/applications/${a._id}`,opts);
@@ -101,7 +102,7 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
       await g.audit({ role: 'admin', id: req.admin.id }, 'student.status', req.params.id, { status: req.body.status, reason }, opts);
     }); res.json({ updated: true });
   }));
-  r.get('/admin/challenges', adminAuth, route(async (_req, res) => res.json({ challenges: await collection('challenges').find({}).sort({ created_at: -1 }).limit(100).toArray() })));
+  r.get('/admin/challenges', adminAuth, route(async (_req, res) => res.json({ challenges: (await collection('challenges').find({}).sort({ created_at: -1 }).limit(100).toArray()).map(c=>({...c,isActive:isActiveChallenge(c),isExpired:isExpiredChallenge(c)})) })));
   r.get('/admin/audit-logs', adminAuth, route(async (_req, res) => res.json({ entries: await collection('audit_logs').find({}).sort({ created_at: -1 }).limit(100).toArray() })));
   // Other modules attach role-scoped routes using exactly these guards.
   return { router: r, adminAuth, studentAuth: requireStudentAuth };
