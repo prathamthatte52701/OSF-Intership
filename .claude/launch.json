@@ -5,13 +5,19 @@
       "name": "osf-api",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--workspace", "@osf/server"],
-      "port": 4000
+      "port": 5000
     },
     {
       "name": "osf-web",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev", "--workspace", "@osf/client"],
       "port": 3000
+    },
+    {
+      "name": "osf-admin",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev:admin", "--workspace", "@osf/client"],
+      "port": 4000
     }
   ]
 }
