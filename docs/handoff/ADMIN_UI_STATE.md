@@ -9,10 +9,10 @@
 | Item | Status | Commit |
 |---|---|---|
 | A0 scan | DONE | |
-| A1 foundation | TODO | |
-| A2 pages | TODO | |
+| A1 foundation | DONE | |
+| A2 pages | DONE | |
 | Applications page | BLOCKED (no backend) | |
-| A3 QA + report | TODO | |
+| A3 QA + report | DONE (gaps in report) | |
 
 ## Admin files
 - `client/src/workspace/AdminWorkspace.jsx` (imported only by `admin-main.jsx`)
@@ -67,4 +67,4 @@ No login, failed sign-in or session actions are written to the audit log today.
 - No axe-core in the repo and no new packages allowed: automated axe scan is not run.
 
 ## Next step
-Take before screenshots with `docs/handoff/admin-ui/shots.mjs`, then build `client/src/admin/ui`.
+Wait for the owner to review the branch. Do not merge to main without an order.
