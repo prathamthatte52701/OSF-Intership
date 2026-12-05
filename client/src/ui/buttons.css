@@ -1,0 +1,85 @@
+/* Shared button styles for the landing page and the three portals.
+   A portal changes colour by overriding the --ui-* variables on its root element. */
+:root {
+  --ui-fill: #171b38;
+  --ui-fill-hover: #2f3358;
+  --ui-on-fill: #ffffff;
+  --ui-text: #171b38;
+  --ui-ring: #8973c5;
+}
+
+a.ui-btn,
+button.ui-btn {
+  display: inline-flex;
+  align-items: stretch;
+  min-height: 48px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--ui-fill);
+  border-radius: 6px;
+  background: var(--ui-fill);
+  color: var(--ui-on-fill);
+  font: 700 15px/1.25 var(--font-heading, inherit);
+  text-decoration: none;
+  cursor: pointer;
+}
+.ui-btn-label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  padding: 10px 20px;
+}
+.ui-btn-arrow {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 48px;
+  border-left: 1px solid color-mix(in srgb, var(--ui-on-fill) 38%, transparent);
+  transition: background-color 0.18s;
+}
+.ui-btn:hover .ui-btn-arrow {
+  background: var(--ui-fill-hover);
+}
+.ui-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+a.ui-link,
+button.ui-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  width: fit-content;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-text);
+  font: 700 15px/1.25 var(--font-heading, inherit);
+  text-decoration: none;
+  cursor: pointer;
+}
+.ui-link > span {
+  padding-bottom: 3px;
+  background: linear-gradient(currentColor, currentColor) left bottom / 0 2px no-repeat;
+  transition: background-size 0.2s;
+}
+.ui-link:hover > span,
+.ui-link:focus-visible > span {
+  background-size: 100% 2px;
+}
+
+.ui-btn:focus-visible,
+.ui-link:focus-visible {
+  outline: 3px solid var(--ui-ring);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-btn-arrow,
+  .ui-link > span {
+    transition: none;
+  }
+}
