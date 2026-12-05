@@ -6,7 +6,7 @@ Order: **4, 5, 2, 3, 1, 6**. Source of truth: complete pasted work brief supplie
 
 | Item | Status | Commits |
 | --- | --- | --- |
-| 4 Cleanup | IN PROGRESS, pass 1 verified | Pending |
+| 4 Cleanup | IN PROGRESS, pass 2 verified | Pending |
 | 5 Timing/audit | TODO | — |
 | 2 Error format | TODO | — |
 | 3 Late-start consent | TODO | — |
@@ -30,4 +30,9 @@ Baseline commands: npm run build; node --test --test-concurrency=3 --test-timeou
 
 ## Exact next step
 
-Pass 1 verified: both builds PASS; 67 backend passed, 0 failed/skipped, 283.19s; seven live route proofs PASS. Commit/push pass 1, record its hash, then implement pass 2 verified unused helpers/exports/hook/contact branch. Pass 3 will finish required explanatory comments and whole-project scan; all passes rerun both builds and full suite at count 67. No test changed. Repair failures up to three attempts per failure; record/block rather than weaken tests or silently skip.
+Pass 1 code commit f9bba74056af9de38708ab481f98558dd5afe44a pushed/remote verified. Both builds PASS; 67 backend passed, 0 failed/skipped, 283.19s; seven live route proofs PASS. Commit/push pass 1, record its hash, then implement pass 2 verified unused helpers/exports/hook/contact branch. Pass 3 will finish required explanatory comments and whole-project scan; all passes rerun both builds and full suite at count 67. No test changed. Repair failures up to three attempts per failure; record/block rather than weaken tests or silently skip.
+
+
+Pass 2 READ/TEST LIST/IMPLEMENT: remove only declaration-only platform helpers toIsoDate/assertApplicationDeadline/validateChallenge, studentContactEmail method, unused hook, local-only export keywords, and unreachable contact branch. Searches are in ITEM4_CLEANUP_PROOF.md. Retain all test-used functions. Run both builds, seven live-path proof, full suite; require baseline 67 with no changes to tests. Pass 3 is required comments/final whole-project scan.
+
+Pass 2 VERIFIED: both builds PASS; seven live-path proofs PASS; full backend 67 passed, 0 failed/skipped, 264.97s (loop-item4-pass2-backend.log), same as baseline. No test changed. Commit/push this pass, then pass 3 required comments + final usage scan. Whole-project export scan also found four local-only exports for pass 3 review: createFailedLoginLimiter, COUNTS, profileReady and CompanyProfileEditor; retain their local functions/data, remove only unconsumed export keywords if confirmed.

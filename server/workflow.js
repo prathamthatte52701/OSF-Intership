@@ -2,7 +2,7 @@ import { isActiveChallenge,isExpiredChallenge } from './workflowRules.js';
 import express from 'express';
 import { field } from './registration.js';
 const route=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
-export function challengeResponse(c) {
+function challengeResponse(c) {
   return {id:c._id,companyId:c.company_id,roleTitle:c.role_title,taskDescription:c.task_description,requiredSkills:c.required_skills,status:c.status,isActive:isActiveChallenge(c),isExpired:isExpiredChallenge(c),
     challengeType:c.challenge_type,domain:c.domain,expectedDeliverables:c.expected_deliverables,difficulty:c.difficulty,opportunityType:c.opportunity_type,
     allowedSubmissionFormats:c.allowed_submission_formats,isPaid:Boolean(c.is_paid),compensationDetails:c.compensation_details,candidateCount:c.candidate_count,

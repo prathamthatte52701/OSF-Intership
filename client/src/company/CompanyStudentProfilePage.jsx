@@ -90,14 +90,7 @@ export default function CompanyStudentProfilePage({
         );
         const flat = lists.flat();
         setApplications(flat);
-        // contact email is only exposed through an application this company owns
-        const contact = flat.length
-          ? await companyApi
-              .applicationStudent(flat[0].id)
-              .then((r) => r.student.contactEmail)
-              .catch(() => null)
-          : null;
-        setProfile({ ...p.profile, contactEmail: contact });
+        setProfile(p.profile);
       })
       .catch((err) => loadFailure(err, go, setError));
   }
@@ -176,11 +169,7 @@ export default function CompanyStudentProfilePage({
             <p className="ap-text">
               {profile.about || 'This student has not written an introduction yet.'}
             </p>
-            {profile.contactEmail && (
-              <p className="ap-sub" style={{ marginTop: 12 }}>
-                Contact: <a href={`mailto:${profile.contactEmail}`}>{profile.contactEmail}</a>
-              </p>
-            )}
+
           </section>
 
           <section className="cp-card">

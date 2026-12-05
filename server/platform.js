@@ -93,16 +93,6 @@ function optionalText(value, label, max) {
   if (typeof value !== 'string' || value.trim().length > max) throw new InputError(`${label} must be ${max} characters or fewer.`);
   return value.trim() || null;
 }
-function toIsoDate(value, label) {
-  if (typeof value !== 'string' || !Number.isFinite(Date.parse(value))) throw new InputError(`${label} must be a valid date and time.`);
-  return new Date(value).toISOString();
-}
-function assertApplicationDeadline(application) {
-  if (Date.parse(application.individual_deadline) <= nowMs()) {
-    return false;
-  }
-  return true;
-}
 async function assertApplicationOwner(applications, appId, studentId) {
   const app = await applications.getForStudent(appId, studentId);
   if (!app) throw new InputError('Application not found.', 404);
@@ -162,32 +152,6 @@ function contentMatchesType(extension, buffer) {
   return false;
 }
 
-function validateChallenge(input, current = null) {
-  const roleTitle = requiredText(input.roleTitle ?? current?.role_title, 'Role or title', 150);
-  const taskDescription = requiredText(input.taskDescription ?? current?.task_description, 'Task description', 12000);
-  const skillInput = input.requiredSkills ?? current?.requiredSkills ?? [];
-  const requiredSkills = parseSkills(skillInput);
-  if (!requiredSkills.length) throw new InputError('Add at least one required skill.');
-  const opensAt = toIsoDate(input.applicationOpensAt ?? current?.application_opens_at, 'Application opening date');
-  const closesAt = toIsoDate(input.applicationClosesAt ?? current?.application_closes_at, 'Application closing date');
-  if (Date.parse(closesAt) < Date.parse(opensAt)) throw new InputError('Application closing date must be after the opening date.');
-  const duration = Number(input.individualTaskDurationDays ?? current?.individual_task_duration_days);
-  if (!Number.isInteger(duration) || duration < 1 || duration > 365) throw new InputError('Individual task duration must be between 1 and 365 days.');
-  const paidValue = input.isPaid ?? current?.is_paid ?? false;
-  if (![true, false, 0, 1].includes(paidValue)) throw new InputError('Paid status must be true or false.');
-  const candidate = input.candidateCount ?? current?.candidate_count ?? null;
-  if (candidate != null && (!Number.isInteger(Number(candidate)) || Number(candidate) < 0)) throw new InputError('Candidate count must be a non-negative whole number.');
-  return {
-    roleTitle, taskDescription, requiredSkills,
-    reference: optionalText(input.reference ?? current?.reference, 'Reference', 300),
-    language: optionalText(input.language ?? current?.language, 'Language', 100),
-    extraInformation: optionalText(input.extraInformation ?? current?.extra_information, 'Extra information', 5000),
-    isPaid: paidValue === true || paidValue === 1 ? 1 : 0,
-    compensationDetails: optionalText(input.compensationDetails ?? current?.compensation_details, 'Compensation details', 500),
-    candidateCount: candidate == null || candidate === '' ? null : Number(candidate),
-    applicationOpensAt: opensAt, applicationClosesAt: closesAt, individualTaskDurationDays: duration,
-  };
-}
 function challengeView(row) { // row comes from the challenges repository (already carries requiredSkills)
   return {
     id: row.id, companyId: row.company_id,
@@ -405,7 +369,6 @@ export function createPlatformRouter({ student, challenges, applications, assess
     res.json({ challenge: challengeView(row) });
   }));
 
-
   router.get('/student/applications', studentAuth, asyncRoute(async (req, res) => {
     res.json({ applications: await applications.listForStudent(req.student.student_id, nowMs(), nowIso()) });
   }));
@@ -416,9 +379,6 @@ export function createPlatformRouter({ student, challenges, applications, assess
     const rows = await challenges.listForCompany(req.session.company_id);
     res.json({ challenges: rows.map(row => ({ ...challengeView(row), applicationCount: row.applicationCount })) });
   }));
-
-
-
 
   // Company applicant, submission, and evaluation views always join through owned challenges.
   router.get('/company/challenges/:id/applications', companyAuth, asyncRoute(async (req, res) => {
@@ -521,7 +481,6 @@ export function createPlatformRouter({ student, challenges, applications, assess
     if (submission?.fileReference) submission.file = await publicFileMetadata(applications, app.id, submission.fileReference);
     res.json({ submission });
   }));
-
 
   // Company-authored MCQ assessments keep answer keys on the server. Student-facing repo methods
   // never select correct_answer; only company views (companyAssessment/companyAttempt) carry it.

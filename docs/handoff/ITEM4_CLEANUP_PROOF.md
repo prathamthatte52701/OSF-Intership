@@ -24,7 +24,7 @@ Search: `rg -n 'router\.(post|put)|r\.(post|put)|createWorkflowRouter|createPlat
 
 GET /company/challenges is retained, along with all other live handlers. Pass 1 does not remove helper/repository functions until a subsequent search proves their remaining usage.
 
-## Pass 2 — planned symbol proof
+## Pass 2 — applied symbol proof
 
 - `rg -n 'useScrollReveal' server client`: definition only in client/src/useScrollReveal.js; no import.
 - `rg -n 'studentContactEmail' server client`: repository definition only; no caller/test.
@@ -38,3 +38,5 @@ GET /company/challenges is retained, along with all other live handlers. Pass 1 
 Baseline and pass counts/build outcomes are recorded in LOOP_STATE.md once actual runs finish. No test is removed or weakened for Item 4. Empty final scan passes produce proof/state updates, not artificial empty code commits.
 
 Pass 1 result: both production builds passed; full backend 67 passed, 0 failed/skipped (283.19s), unchanged from baseline 67. Seven live workflow route calls passed again. Logs: loop-item4-pass1-build.log, loop-item4-pass1-backend.log, loop-item4-proof-pass1.log. No test was changed.
+
+Pass 2 result: removed the listed three platform helpers, studentContactEmail, useScrollReveal.js, four local-only export keywords and the impossible contact-email branch. Retained all test-used methods/functions. Both builds and seven route proofs passed; 67 backend passed, 0 failed/skipped (264.97s), no test changes. Logs: loop-item4-pass2-build.log, loop-item4-pass2-backend.log, loop-item4-proof-pass2.log.

@@ -1,5 +1,5 @@
 import { InputError } from './validation.js';
-export const COOKIE_NAMES = { company: 'osf_session', student: 'osf_student_session', admin: 'osf_admin_session' };
+const COOKIE_NAMES = { company: 'osf_session', student: 'osf_student_session', admin: 'osf_admin_session' };
 export function sessionPolicy(role, rememberMe = false) {
   if (typeof rememberMe !== 'boolean') throw new InputError('Remember Me must be true or false.');
   if (role === 'admin' && rememberMe) throw new InputError('Remember Me is not available for admins.');
