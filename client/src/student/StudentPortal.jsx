@@ -1,3 +1,4 @@
+import PasswordInput from '../ui/PasswordInput.jsx';
 import React, { useEffect, useState } from 'react';
 import { studentApi } from './studentApi.js';
 import { returnPath } from '../api.js';
@@ -202,8 +203,8 @@ function AuthPage({ path, go, onLogin, notify, pendingEmail, setPendingEmail }) 
         <form onSubmit={submit} className="student-auth-form">
           <label className="sp-field"><span>Email address</span><input type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={254} disabled={isVerify && Boolean(new URLSearchParams(location.search).get('email'))} /></label>
           {isVerify ? <label className="sp-field"><span>Verification code</span><input inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={otp} onChange={event => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} required aria-describedby="student-otp-help" /><small id="student-otp-help">The code expires after five minutes.</small></label>
-            : <label className="sp-field"><span>Password</span><input type="password" autoComplete={isRegister ? 'new-password' : 'current-password'} value={password} onChange={event => setPassword(event.target.value)} required minLength={isRegister ? 12 : undefined} maxLength={128} />{isRegister && <small>At least 12 characters, including uppercase, lowercase, number and special character.</small>}{isRegister && <StrengthMeter password={password} />}</label>}
-          {isRegister && <label className="sp-field"><span>Confirm password</span><input type="password" autoComplete="new-password" value={confirmation} onChange={event => setConfirmation(event.target.value)} required minLength={12} maxLength={128} /></label>}
+            : <label className="sp-field"><span>Password</span><PasswordInput autoComplete={isRegister ? 'new-password' : 'current-password'} value={password} onChange={event => setPassword(event.target.value)} required minLength={isRegister ? 12 : undefined} maxLength={128} />{isRegister && <small>At least 12 characters, including uppercase, lowercase, number and special character.</small>}{isRegister && <StrengthMeter password={password} />}</label>}
+          {isRegister && <label className="sp-field"><span>Confirm password</span><PasswordInput autoComplete="new-password" value={confirmation} onChange={event => setConfirmation(event.target.value)} required minLength={12} maxLength={128} /></label>}
           {error && <div className="student-alert student-alert-error" role="alert">{error}</div>}
           {message && <div className="student-alert student-alert-success" role="status">{message}</div>}
           {!isRegister && !isVerify && <label className="ws-check"><input type="checkbox" checked={rememberMe} onChange={event=>setRememberMe(event.target.checked)}/>Remember me for up to 30 days</label>}

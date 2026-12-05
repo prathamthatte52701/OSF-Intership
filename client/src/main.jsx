@@ -1,3 +1,4 @@
+import PasswordInput from './ui/PasswordInput.jsx';
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import CompanyProfile from './CompanyProfile.jsx';
@@ -160,7 +161,6 @@ function App() {
 
   const [loginId, setLoginId] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
 
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
@@ -598,10 +598,6 @@ function App() {
       const blockBack = inPortal || dialogOpen;
 
       if (event.key === 'Escape') {
-        if (showPassword) {
-          setShowPassword(false);
-          return;
-        }
         if (showSetupRecovery) {
           setShowSetupRecovery(false);
           return;
@@ -638,7 +634,7 @@ function App() {
 
     window.addEventListener('keydown', handleKeyboardShortcuts);
     return () => window.removeEventListener('keydown', handleKeyboardShortcuts);
-  }, [page, step, busy, showPassword, showSetupRecovery]);
+  }, [page, step, busy, showSetupRecovery]);
 
   async function logout() {
     try {
@@ -1263,22 +1259,15 @@ function App() {
                   New Password <span className="required-star">*</span>
                 </label>
                 <div className="password-box">
-                  <input
+                  <PasswordInput
                     id="new-setup-pass"
-                    type={showPassword ? 'text' : 'password'}
+                    type="password"
                     value={setupPassword}
                     autoComplete="new-password"
                     placeholder="Enter new password"
                     onChange={e => setSetupPassword(e.target.value)}
                   />
-                  <button
-                    type="button"
-                    className="password-toggle-btn"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    onClick={() => setShowPassword(v => !v)}
-                  >
-                    {showPassword ? <Icon name="EyeOff" size={16} /> : <Icon name="Eye" size={16} />}
-                  </button>
+
                 </div>
               </div>
 
@@ -1291,9 +1280,9 @@ function App() {
                   Confirm Password <span className="required-star">*</span>
                 </label>
                 <div className="password-box">
-                  <input
+                  <PasswordInput
                     id="confirm-setup-pass"
-                    type={showPassword ? 'text' : 'password'}
+                    type="password"
                     value={setupConfirmation}
                     autoComplete="new-password"
                     placeholder="Repeat new password"
@@ -1354,22 +1343,15 @@ function App() {
                   Password <span className="required-star">*</span>
                 </label>
                 <div className="password-box">
-                  <input
+                  <PasswordInput
                     id="login-password"
                     autoComplete="current-password"
-                    type={showPassword ? 'text' : 'password'}
+                    type="password"
                     value={loginPassword}
                     placeholder="Enter your password"
                     onChange={e => setLoginPassword(e.target.value)}
                   />
-                  <button
-                    type="button"
-                    className="password-toggle-btn"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    onClick={() => setShowPassword(v => !v)}
-                  >
-                    {showPassword ? <Icon name="EyeOff" size={16} /> : <Icon name="Eye" size={16} />}
-                  </button>
+
                 </div>
               </div>
 
@@ -1475,22 +1457,15 @@ function App() {
                   Current Password <span className="required-star">*</span>
                 </label>
                 <div className="password-box">
-                  <input
+                  <PasswordInput
                     id="current-pass"
-                    type={showPassword ? 'text' : 'password'}
+                    type="password"
                     value={currentPassword}
                     autoComplete="current-password"
                     placeholder="Enter current password"
                     onChange={e => setCurrentPassword(e.target.value)}
                   />
-                  <button
-                    type="button"
-                    className="password-toggle-btn"
-                    aria-label={showPassword ? 'Hide password' : 'Show password'}
-                    onClick={() => setShowPassword(v => !v)}
-                  >
-                    {showPassword ? <Icon name="EyeOff" size={16} /> : <Icon name="Eye" size={16} />}
-                  </button>
+
                 </div>
               </div>
 
@@ -1499,9 +1474,9 @@ function App() {
                   New Password <span className="required-star">*</span>
                 </label>
                 <div className="password-box">
-                  <input
+                  <PasswordInput
                     id="new-pass"
-                    type={showPassword ? 'text' : 'password'}
+                    type="password"
                     value={newPassword}
                     autoComplete="new-password"
                     placeholder="Enter new password"
@@ -1519,9 +1494,9 @@ function App() {
                   Confirm New Password <span className="required-star">*</span>
                 </label>
                 <div className="password-box">
-                  <input
+                  <PasswordInput
                     id="confirm-pass"
-                    type={showPassword ? 'text' : 'password'}
+                    type="password"
                     value={confirmPassword}
                     autoComplete="new-password"
                     placeholder="Repeat new password"

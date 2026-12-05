@@ -1,3 +1,4 @@
+import PasswordInput from '../ui/PasswordInput.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { studentApi } from './studentApi.js';
 import { errorMessage, formatDate, PageTitle, StudentIcon } from './StudentUI.jsx';
@@ -98,10 +99,10 @@ export function StudentSettingsPage({ session, profile, onLogout, onProfileSaved
       <h2 id="ss-password">Change password</h2>
       <p className="ss-help">Changing it signs you out of every other device.</p>
       <form className="ss-form" onSubmit={changePassword} noValidate>
-        <label className="ss-field"><span>Current password</span><input type="password" autoComplete="current-password" value={form.currentPassword} onChange={set('currentPassword')} maxLength={128} /></label>
-        <label className="ss-field"><span>New password</span><input type="password" autoComplete="new-password" value={form.newPassword} onChange={set('newPassword')} maxLength={128} /></label>
+        <label className="ss-field"><span>Current password</span><PasswordInput autoComplete="current-password" value={form.currentPassword} onChange={set('currentPassword')} maxLength={128} /></label>
+        <label className="ss-field"><span>New password</span><PasswordInput autoComplete="new-password" value={form.newPassword} onChange={set('newPassword')} maxLength={128} /></label>
         <PasswordStrength value={form.newPassword} />
-        <label className="ss-field"><span>Confirm new password</span><input type="password" autoComplete="new-password" value={form.confirmation} onChange={set('confirmation')} maxLength={128} /></label>
+        <label className="ss-field"><span>Confirm new password</span><PasswordInput autoComplete="new-password" value={form.confirmation} onChange={set('confirmation')} maxLength={128} /></label>
         {passwordError && <div className="student-alert student-alert-error" role="alert">{passwordError}</div>}
         <div><button className="sp-button sp-button-primary" type="submit" disabled={passwordBusy}>{passwordBusy ? 'Updating…' : 'Update password'}</button></div>
       </form>

@@ -1,10 +1,11 @@
+import PasswordInput from '../ui/PasswordInput.jsx';
 import React, { useId, useState } from 'react';
 import { useDialog } from '../ui/useDialog.js';
 import { label } from './api.js';
 export function Field({ label: title, error, children, hint, ...props }) {
   const generated = useId(),id=children?.props?.id||generated;
   const accessibility={id,'aria-labelledby':`${id}-label`,'aria-invalid':Boolean(error),'aria-describedby':error||hint?`${id}-help`:undefined};
-  return <label className="ws-field" htmlFor={id}><span id={`${id}-label`}>{title}</span>{children?React.isValidElement(children)?React.cloneElement(children,accessibility):children:<input {...accessibility} {...props}/>}{(error || hint) && <small id={`${id}-help`} className={error ? 'ws-danger' : ''}>{error || hint}</small>}</label>;
+  return <label className="ws-field" htmlFor={id}><span id={`${id}-label`}>{title}</span>{children?React.isValidElement(children)?React.cloneElement(children,accessibility):children:props.type==='password'?<PasswordInput {...accessibility} {...props} visibilityLabel={String(title).toLowerCase()}/>:<input {...accessibility} {...props}/>}{(error || hint) && <small id={`${id}-help`} className={error ? 'ws-danger' : ''}>{error || hint}</small>}</label>;
 }
 export function Select({ label: title, options, ...props }) { return <Field label={title}><select {...props}>{options.map(o => <option key={Array.isArray(o) ? o[0] : o} value={Array.isArray(o) ? o[0] : o}>{Array.isArray(o) ? o[1] : label(o)}</option>)}</select></Field>; }
 export function Badge({ value }) { return <span className={`ws-badge ws-status-${String(value || '').toLowerCase()}`}>{label(value) || 'Not set'}</span>; }

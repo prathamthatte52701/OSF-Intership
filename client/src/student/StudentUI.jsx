@@ -1,3 +1,4 @@
+import PasswordInput from '../ui/PasswordInput.jsx';
 import React from 'react';
 
 const paths = {
@@ -47,7 +48,7 @@ export function formatDate(value, withTime = false) {
 
 export function Field({ label, hint, error, className = '', as: Component = 'input', ...props }) {
   const id = props.id || `sp-${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
-  return <label className={`sp-field ${className}`} htmlFor={id}><span>{label}</span>{Component === 'textarea' ? <textarea id={id} {...props} /> : Component === 'select' ? <select id={id} {...props} /> : <input id={id} {...props} />}{hint && !error && <small>{hint}</small>}{error && <small className="sp-field-error">{error}</small>}</label>;
+  return <label className={`sp-field ${className}`} htmlFor={id}><span>{label}</span>{Component === 'textarea' ? <textarea id={id} {...props} /> : Component === 'select' ? <select id={id} {...props} /> : props.type === 'password' ? <PasswordInput id={id} {...props} visibilityLabel={label.toLowerCase()} /> : <input id={id} {...props} />}{hint && !error && <small>{hint}</small>}{error && <small className="sp-field-error">{error}</small>}</label>;
 }
 
 export function errorMessage(error) {

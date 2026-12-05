@@ -1,3 +1,4 @@
+import PasswordInput from '../ui/PasswordInput.jsx';
 import React, { useState } from 'react';
 import { studentApi } from './studentApi.js';
 import { errorMessage } from './StudentUI.jsx';
@@ -54,9 +55,9 @@ export default function StudentForgotPasswordPage({ go, notify }) {
         : <form onSubmit={reset} className="student-auth-form" noValidate>
           {info && <div className="student-alert student-alert-success" role="status">{info}</div>}
           <label className="sp-field"><span>Reset code</span><input inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} onChange={event => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} /></label>
-          <label className="sp-field"><span>New password</span><input type="password" autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)} maxLength={128} /></label>
+          <label className="sp-field"><span>New password</span><PasswordInput autoComplete="new-password" value={password} onChange={event => setPassword(event.target.value)} maxLength={128} /></label>
           <PasswordStrength value={password} />
-          <label className="sp-field"><span>Confirm new password</span><input type="password" autoComplete="new-password" value={confirmation} onChange={event => setConfirmation(event.target.value)} maxLength={128} /></label>
+          <label className="sp-field"><span>Confirm new password</span><PasswordInput autoComplete="new-password" value={confirmation} onChange={event => setConfirmation(event.target.value)} maxLength={128} /></label>
           {error && <div className="student-alert student-alert-error" role="alert">{error}</div>}
           <button className="sp-button sp-button-primary sp-button-wide" type="submit" disabled={busy}>{busy ? 'Resetting…' : 'Reset password'}</button>
           <button type="button" className="student-text-button" onClick={() => { setStep(1); setError(''); setOtp(''); }}>Use a different email or resend the code</button>
