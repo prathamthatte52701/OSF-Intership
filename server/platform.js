@@ -398,7 +398,7 @@ export function createPlatformRouter({ student, challenges, applications, assess
     const evaluation = await applications.getEvaluation(application.id);
     res.json({ application: { id: application.id, challengeId: application.challenge_id, appliedAt: application.applied_at, individualDeadline: application.individual_deadline, status: application.status, student: profile, submission, evaluation,outcome:application.candidate_outcome??null,candidateNotes:application.candidate_notes??'' } });
   }));
-  // Full profile + contact email, only for students who applied to one of this company's challenges.
+  // Company-safe student fields only; contact details and other private fields are excluded.
   router.get('/company/applications/:id/student', companyAuth, asyncRoute(async (req, res) => {
     const application = await ownedApplication(applications, req.params.id, req.session.company_id);
     const profile = await student.buildStudentProfile(application.student_id, { includeResume: true });

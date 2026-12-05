@@ -27,12 +27,13 @@ export function ranks(evaluations) {
   let rank = 0, previous;
   return sorted.map((e,i) => { if (e.weighted_total !== previous) rank = i+1; previous=e.weighted_total; return { ...e, rank }; });
 }
+// Computes the granted deadline when a task first starts.
 export function startDeadline(now, durationDays, overall) {
   const final = Date.parse(overall);
   if (!Number.isFinite(now) || !Number.isInteger(durationDays) || durationDays < 1 || !Number.isFinite(final) || now >= final) throw new InputError('The final deadline has passed or is invalid.', 409);
   return new Date(Math.min(now + durationDays * DAY, final)).toISOString();
 }
-// Stored task time includes legitimate suspension compensation; the overall cap still applies.
+// Returns an existing task's effective deadline, preserving compensation and the overall cap.
 export function effectiveDeadline(application, challenge) {
   const individual = Date.parse(application.individual_deadline);
   const overall = challenge?.overall_deadline == null ? Infinity : Date.parse(challenge.overall_deadline);

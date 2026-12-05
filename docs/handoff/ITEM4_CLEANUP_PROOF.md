@@ -40,3 +40,14 @@ Baseline and pass counts/build outcomes are recorded in LOOP_STATE.md once actua
 Pass 1 result: both production builds passed; full backend 67 passed, 0 failed/skipped (283.19s), unchanged from baseline 67. Seven live workflow route calls passed again. Logs: loop-item4-pass1-build.log, loop-item4-pass1-backend.log, loop-item4-proof-pass1.log. No test was changed.
 
 Pass 2 result: removed the listed three platform helpers, studentContactEmail, useScrollReveal.js, four local-only export keywords and the impossible contact-email branch. Retained all test-used methods/functions. Both builds and seven route proofs passed; 67 backend passed, 0 failed/skipped (264.97s), no test changes. Logs: loop-item4-pass2-build.log, loop-item4-pass2-backend.log, loop-item4-proof-pass2.log.
+
+## Pass 3 — final whole-project scan
+
+An rg --files backed scan of all server/client/test JS/JSX modules found no outside references for createFailedLoginLimiter (rateLimits.js, 2 local references), COUNTS (seed-demo.js, 3 local references), profileReady (StudentChallengeDetail.jsx, 2 local references), CompanyProfileEditor (CompanyWorkspace.jsx, 2 local references). Remove only their export keywords; local behavior/data remain. Named local-function occurrence scan found only CompanyPortal.jsx EmptyModule (definition only); its Clock3 icon name appears only in that dead function and its icon-map entry, so both are removed. Search: rg -n "EmptyModule|Clock3" client/src/company/CompanyPortal.jsx. Imported page modules are retained, not guessed unused from component names. Required safe-profile and deadline-purpose comments are corrected. No styles/landing/test edits.
+
+
+Pass 3 result: both builds PASS; seven live workflow route calls PASS; full backend **67 passed, 0 failed/skipped**, 284.87s (loop-item4-pass3-backend.log), unchanged from baseline. Final rg-backed export scan reports no further no-outside-reference named exports outside the explicitly excluded landing/test declarations. No tests, styles, landing, environment, deployment or SMTP files changed.
+
+## Brief self-verification
+
+All seven duplicate bodies deleted; live workflow handlers confirmed by HTTP. Sole GET company/challenges retained. Unused hook removed. Only proven local-only exports removed; actual test-used exports retained. Only impossible contact fetch/property/display removed. Misleading student-profile comment corrected. Initial-start and existing-effective-deadline functions have separate one-line purposes and remain separate functions. Three scan passes completed, all builds and all full suites at the same 67 tests. Search evidence and deleted-symbol list above are complete. No test was weakened/deleted and no working API behavior changed.

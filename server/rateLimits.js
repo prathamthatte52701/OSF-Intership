@@ -33,7 +33,7 @@ export function createGeneralLimiter(db) {
 
 // Failed-login limiter, keyed by IP + attempted identifier. Counts failures only; success clears the key.
 // ponytail: in-memory, single process; move to a shared store if the API is ever scaled out.
-export function createFailedLoginLimiter({ limit = 10, windowLengthMs = windowMs } = {}) {
+function createFailedLoginLimiter({ limit = 10, windowLengthMs = windowMs } = {}) {
   const entries = new Map();
   const keyFor = (req, identifier) => `${ipKeyGenerator(req.ip || '')}|${String(identifier).trim().toLowerCase().slice(0, 254)}`;
   const live = key => {

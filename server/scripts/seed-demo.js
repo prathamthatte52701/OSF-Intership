@@ -7,7 +7,7 @@ import { randomInt } from 'node:crypto';
 
 const serverDir = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const uploadsDir = resolve(serverDir, 'uploads');
-export const COUNTS = { companies: 5, students: 5, challenges: 12, applications: 8, savedStudents: 2, assessments: 1 };
+const COUNTS = { companies: 5, students: 5, challenges: 12, applications: 8, savedStudents: 2, assessments: 1 };
 
 const DAY = 86400000;
 const companies = [

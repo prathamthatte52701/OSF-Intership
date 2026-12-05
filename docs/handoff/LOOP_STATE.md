@@ -6,7 +6,7 @@ Order: **4, 5, 2, 3, 1, 6**. Source of truth: complete pasted work brief supplie
 
 | Item | Status | Commits |
 | --- | --- | --- |
-| 4 Cleanup | IN PROGRESS, pass 2 verified | Pending |
+| 4 Cleanup | IN PROGRESS, pass 3 | Pending |
 | 5 Timing/audit | TODO | — |
 | 2 Error format | TODO | — |
 | 3 Late-start consent | TODO | — |
@@ -36,3 +36,7 @@ Pass 1 code commit f9bba74056af9de38708ab481f98558dd5afe44a pushed/remote verifi
 Pass 2 READ/TEST LIST/IMPLEMENT: remove only declaration-only platform helpers toIsoDate/assertApplicationDeadline/validateChallenge, studentContactEmail method, unused hook, local-only export keywords, and unreachable contact branch. Searches are in ITEM4_CLEANUP_PROOF.md. Retain all test-used functions. Run both builds, seven live-path proof, full suite; require baseline 67 with no changes to tests. Pass 3 is required comments/final whole-project scan.
 
 Pass 2 VERIFIED: both builds PASS; seven live-path proofs PASS; full backend 67 passed, 0 failed/skipped, 264.97s (loop-item4-pass2-backend.log), same as baseline. No test changed. Commit/push this pass, then pass 3 required comments + final usage scan. Whole-project export scan also found four local-only exports for pass 3 review: createFailedLoginLimiter, COUNTS, profileReady and CompanyProfileEditor; retain their local functions/data, remove only unconsumed export keywords if confirmed.
+
+Pass 2 commit 60d0ac0c8c7d9472d4978fc61d070f2e9177638c pushed/remote verified. Pass 3 READ/test list: whole-project rg-backed symbol scan confirmed four additional local-only exports (createFailedLoginLimiter, COUNTS, profileReady, CompanyProfileEditor) and declaration-only EmptyModule/its exclusive Clock3 icon. Remove only those unused exports/component/data entry; add requested deadline-purpose and safe-profile comments. No styles, landing, API output or tests change. Then both builds, all seven live workflow path proofs, full backend at unchanged 67; scan again and stop when no further high-confidence dead declarations remain.
+
+Pass 3 VERIFIED: both builds PASS, seven workflow route calls PASS, 67 backend passed/0 failed/skipped (284.87s), unchanged baseline. Final no-outside-reference named-export scan clean outside excluded landing/tests. Self-verification bullets complete in ITEM4_CLEANUP_PROOF.md. Commit/push pass 3, then the required Item 4 DONE state commit.

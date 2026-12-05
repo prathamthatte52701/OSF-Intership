@@ -20,7 +20,6 @@ const iconPaths = {
   Building2:
     'M3 21h18 M5 21V7l8-4v18 M19 21V11l-6-4 M9 9v.01 M9 12v.01 M9 15v.01 M9 18v.01 M14 9v.01 M14 12v.01',
   CheckCircle2: 'M22 11.08V12a10 10 0 1 1-5.93-9.14 M22 4 12 14.01l-3-3',
-  Clock3: 'M12 8v4l3 2 M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0',
   LogOut: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4 M16 17l5-5-5-5 M21 12H9',
   Target:
     'M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20Z M12 16a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z M12 12h.01',
@@ -80,18 +79,6 @@ function moduleForPath(path) {
   // applicant review pages live under the Live Challenge module
   if (/^\/dashboard\/(applications|students)\/[^/]+$/.test(path)) return MODULES[0];
   return MODULES.find((item) => path === item.path || path.startsWith(`${item.path}/`)) || null;
-}
-
-function EmptyModule({ title }) {
-  return (
-    <div className="empty-state-box">
-      <div className="empty-state-icon">
-        <Icon name="Clock3" size={22} />
-      </div>
-      <strong>{title}</strong>
-      <p>This module is coming in the next step.</p>
-    </div>
-  );
 }
 
 export default function CompanyPortal({ path, go, account, logout, onProfileUpdated, date }) {

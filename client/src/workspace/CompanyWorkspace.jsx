@@ -250,7 +250,7 @@ function ApprovalStatus({ state, go }) {
     </>
   );
 }
-export function CompanyProfileEditor({ onUpdated }) {
+function CompanyProfileEditor({ onUpdated }) {
   const profile = useResource('/company/profile'),
     options = useResource('/registration-options'),
     action = useAction();

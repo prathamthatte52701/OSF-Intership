@@ -18,7 +18,7 @@ const fmt = (value) =>
 
 // Apply is blocked until the basics are filled in. The overview's 10-field score is a nudge, not a gate;
 // we require its essential subset only.
-export const profileReady = (p) => Boolean(p && p.fullName && p.skills?.length);
+const profileReady = (p) => Boolean(p && p.fullName && p.skills?.length);
 
 function countdown(closes, now) {
   const ms = closes - now;
