@@ -11,6 +11,8 @@ import {Registration,Login,CompanyRecovery,PolicyPage} from './workspace/Account
 import { citiesForState, INDIAN_STATES, normalizeIndianPhone } from './india.js';
 import { api, returnPath } from './api.js';
 import './styles.css';
+import './ui/buttons.css';
+import './ui/portal.css';
 import './motion.css';
 
 /* SVG Icon Component */

@@ -2,6 +2,8 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import AdminWorkspace from './workspace/AdminWorkspace.jsx';
 import './styles.css';
+import './ui/buttons.css';
+import './ui/portal.css';
 import './motion.css';
 import './workspace/workspace.css';
 

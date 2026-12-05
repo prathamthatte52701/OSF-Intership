@@ -1,0 +1,225 @@
+/* One visual system for the admin, student and company portals. Visual only.
+   Only the accent changes: green for admin, lavender for student and company.
+   `:root body` keeps these above the per-portal stylesheets whatever order they load in. */
+
+:root body :is(.workspace, .auth-v2, .student-shell, .student-auth-wrap, .dash-container) {
+  --pt-accent: #5b4691; /* white text 7.7:1 */
+  --pt-accent-hover: #6f58a8;
+  --pt-soft: #eee7fb;
+  --pt-line: color-mix(in srgb, #171b38 14%, transparent);
+  --pt-text: #171b38;
+  --pt-danger: #a3243b;
+  --pt-radius: 6px;
+  --pt-radius-card: 10px;
+  --pt-shadow: 0 1px 2px rgb(23 27 56 / 0.05);
+  --pt-space: 16px;
+  --pt-width: 1440px;
+  --pt-gutter: clamp(16px, 3vw, 48px);
+  --ui-fill: var(--pt-accent);
+  --ui-fill-hover: var(--pt-accent-hover);
+  --ui-ring: var(--pt-accent);
+  --ws-accent: var(--pt-accent);
+  --ws-soft: var(--pt-soft);
+  --osf-blue: var(--pt-accent);
+  --osf-blue-light: var(--pt-soft);
+}
+:root body :is(.ws-role-admin, .auth-v2.ws-role-admin) {
+  --pt-accent: #1f5d45; /* white text 7.8:1 */
+  --pt-accent-hover: #2b7a5b;
+  --pt-soft: #e4f2eb;
+  --ws-lavender: #8bc3a7;
+  --ws-bg: #f7faf8;
+}
+
+/* ---------- one container width ---------- */
+:root body :is(.ws-content, .student-content) {
+  width: 100%;
+  max-width: var(--pt-width);
+  margin-inline: auto;
+  padding-inline: var(--pt-gutter);
+}
+
+/* ---------- primary: split button (arrow drawn with a mask, so names stay unchanged) ---------- */
+:root body :is(.ws-button:not(.ws-button-secondary, .ws-button-danger), .btn-primary:not(.btn-sm), .sp-button-primary) {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 60px 8px 18px;
+  border: 1px solid var(--pt-accent, #5b4691);
+  border-radius: 6px;
+  background: var(--pt-accent, #5b4691);
+  box-shadow: none;
+  color: #fff;
+  transform: none;
+  transition: background-color 0.18s;
+}
+:root body :is(.ws-button:not(.ws-button-secondary, .ws-button-danger), .btn-primary:not(.btn-sm), .sp-button-primary)::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 44px;
+  border-left: 1px solid rgb(255 255 255 / 0.38);
+  transition: background-color 0.18s;
+}
+:root body :is(.ws-button:not(.ws-button-secondary, .ws-button-danger), .btn-primary:not(.btn-sm), .sp-button-primary)::after {
+  content: '';
+  position: absolute;
+  right: 13px;
+  top: 50%;
+  width: 18px;
+  height: 18px;
+  translate: 0 -50%;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14M12 5l7 7-7 7'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+:root body :is(.ws-button:not(.ws-button-secondary, .ws-button-danger), .btn-primary:not(.btn-sm), .sp-button-primary):hover:not(:disabled) {
+  background: var(--pt-accent, #5b4691);
+  transform: none;
+}
+:root body :is(.ws-button:not(.ws-button-secondary, .ws-button-danger), .btn-primary:not(.btn-sm), .sp-button-primary):hover:not(:disabled)::before {
+  background: var(--pt-accent-hover, #6f58a8);
+}
+
+/* ---------- secondary: bold link with a growing underline ---------- */
+:root body :is(.ws-button-secondary, .sp-button-secondary, .btn-outline:not(.btn-sm)) {
+  min-height: 40px;
+  padding: 8px 4px;
+  border: 0;
+  border-radius: 6px;
+  background: linear-gradient(currentColor, currentColor) 4px calc(100% - 6px) / 0 2px no-repeat;
+  box-shadow: none;
+  color: var(--pt-accent, #5b4691);
+  font-weight: 700;
+  transform: none;
+  transition: background-size 0.18s;
+}
+:root body :is(.ws-button-secondary, .sp-button-secondary, .btn-outline:not(.btn-sm)):is(:hover, :focus-visible):not(:disabled) {
+  background: linear-gradient(currentColor, currentColor) 4px calc(100% - 6px) / calc(100% - 8px) 2px no-repeat;
+  transform: none;
+}
+
+/* ---------- quiet (small table actions) and plain danger ---------- */
+:root body :is(.btn-sm, .ws-table button) {
+  min-height: 40px;
+  padding: 6px 12px;
+  border: 1px solid var(--pt-line, #dcdbe3);
+  border-radius: 6px;
+  box-shadow: none;
+}
+:root body .btn-primary.btn-sm {
+  border-color: var(--pt-accent, #5b4691);
+  background: var(--pt-accent, #5b4691);
+  color: #fff;
+}
+:root body :is(.ws-button-danger, .sp-button-danger, .sp-button-danger-outline, .ss-button-danger, .ss-button-danger-outline) {
+  min-height: 40px;
+  border: 1px solid var(--pt-danger, #a3243b);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--pt-danger, #a3243b);
+}
+:root body :is(.ws-button, .sp-button, .btn):disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* ---------- forms ---------- */
+:root body :is(.workspace, .auth-v2, .student-shell, .student-auth-wrap, .dash-container)
+  :is(input:not([type='checkbox'], [type='radio'], [type='range'], [type='file']), select, textarea) {
+  min-height: 42px;
+  border-radius: 6px;
+  border-color: var(--pt-line);
+}
+:root body :is(.workspace, .auth-v2, .student-shell, .student-auth-wrap, .dash-container)
+  :is(input, select, textarea):focus-visible {
+  outline: 3px solid var(--pt-accent);
+  outline-offset: 1px;
+}
+:root body :is(.workspace, .auth-v2, .student-shell, .student-auth-wrap, .dash-container)
+  :is(input, select, textarea):disabled {
+  background: #f1f0f5;
+  cursor: not-allowed;
+}
+
+/* ---------- cards, tables, badges ---------- */
+:root body :is(.workspace, .student-shell, .dash-container)
+  :is(.ws-panel, .ws-card, .ws-stat, .sp-card, .sp-panel, .cp-card) {
+  border: 1px solid var(--pt-line);
+  border-radius: var(--pt-radius-card);
+  box-shadow: var(--pt-shadow);
+}
+:root body :is(.workspace, .student-shell, .dash-container) table {
+  width: 100%;
+  border-collapse: collapse;
+}
+:root body :is(.workspace, .student-shell, .dash-container) thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: 44px;
+  background: #f6f5fa;
+  color: var(--pt-text);
+  font-size: 0.78rem;
+  font-weight: 700;
+  text-align: left;
+  letter-spacing: 0.02em;
+}
+:root body :is(.workspace, .student-shell, .dash-container) tbody td {
+  height: 52px;
+  font-variant-numeric: tabular-nums;
+}
+:root body :is(.workspace, .student-shell, .dash-container) tbody tr:hover > td {
+  background: color-mix(in srgb, var(--pt-soft) 55%, #fff);
+}
+:root body :is(.ws-badge, .sp-status, .status-pill) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.3;
+  white-space: nowrap;
+}
+
+/* ---------- responsive: tables scroll in their own box, touch targets 40px ---------- */
+:root body .ws-table-wrap,
+:root body .table-responsive {
+  max-width: 100%;
+  overflow-x: auto;
+}
+@media (max-width: 900px) {
+  :root body :is(.workspace, .student-shell, .dash-container) table {
+    display: block;
+    max-width: 100%;
+    overflow-x: auto;
+  }
+  :root body :is(.workspace, .student-shell, .dash-container, .auth-v2, .student-auth-wrap)
+    :is(button:not(.osf-password-toggle), select, nav a) {
+    min-height: 40px;
+  }
+}
+
+/* ---------- calm motion ---------- */
+@keyframes pt-in {
+  from {
+    opacity: 0;
+  }
+}
+:root body :is(.ws-content, .student-content) > * {
+  animation: pt-in 0.18s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root body :is(.ws-content, .student-content) > * {
+    animation: none;
+  }
+  :root body :is(.ws-button, .sp-button, .btn),
+  :root body :is(.ws-button, .sp-button, .btn)::before {
+    transition: none;
+  }
+}

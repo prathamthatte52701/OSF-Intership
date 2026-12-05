@@ -28,3 +28,13 @@
 
 ## Next
 - Phase 2: portals.
+
+## Phase 2 (partly done, stopped on user request to finish quickly)
+Done: `client/src/ui/portal.css` (tokens, green admin / lavender student+company, split primary,
+underline secondary, quiet and danger styles, forms, tables, badges, 1440px content width, small page fade,
+reduced motion), imported in `main.jsx` and `admin-main.jsx`. CSS only, no logic or text change.
+Verified: public + admin build pass; `npm run test:browser` 5 passed (4.1m);
+5 sign-in/registration pages at 360/768/1024/1440/1920: no horizontal scroll, no JS errors.
+Not done: signed-in dashboard / list / form / notification screenshots at five widths; backend tests
+with the database; per-page polish beyond shared styles (sidebar/top bar structure unchanged);
+one commit per mini-phase (shipped as one commit).
