@@ -1,0 +1,79 @@
+S1 Foundation — real command output excerpts
+
+
+$ npm run build
+
+> @osf/client@1.0.0 build:admin
+> vite build --mode admin
+
+vite v8.3.5 building client environment for admin...
+transforming...
+✓ 40 modules transformed.
+rendering chunks...
+computing gzip size...
+../dist-admin/admin.html                   0.58 kB │ gzip:  0.35 kB
+../dist-admin/assets/admin-BDkqY1nV.css   81.11 kB │ gzip: 16.21 kB
+../dist-admin/assets/admin-DH6heaX9.js   275.41 kB │ gzip: 84.36 kB
+
+✓ built in 241ms
+
+$ node --test --test-concurrency=3 --test-timeout=180000 server/test/*.test.js
+✔ admin and public mutation origins are isolated by route (0.3449ms)
+ℹ tests 94
+ℹ suites 0
+ℹ pass 94
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 422473.8284
+
+$ npm run test:browser --workspace client
+  ok 5 test\platform.spec.js:120:1 › final directive: closed/shortened starts, decision gates, denial navigation and paginated notifications (1.8m)
+
+  Slow test file: test\platform.spec.js (6.0m)
+  Consider running tests from slow files in parallel. See: https://playwright.dev/docs/test-parallel
+  5 passed (6.3m)
+
+$ node --test docs/handoff/student-ui/logic.test.mjs
+warning contrast 6.03:1
+high contrast 6.57:1
+critical contrast 7.34:1
+✔ strength uses the exact105 point formula and caps at100 (3.8059ms)
+✔ recommendations rank unique case-insensitive overlap, closing ties and exclude every application (2.0881ms)
+✔ equal inclusive previous period handles month/year boundaries (4.5534ms)
+✔ urgency uses strict5day/3day/24hour thresholds (0.777ms)
+✔ all severity foreground/background pairs meet4.5:1 (2.5017ms)
+✔ all mapped statuses provide a defined severity, icon and nonempty presentation label (0.8747ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 222.9988
+
+$ node docs/handoff/student-ui/qa.mjs --stage=foundation --widths=1440,768,390
+PASS overview axe serious/critical
+PASS overview reduced motion and keyboard
+PASS profile axe serious/critical
+PASS profile reduced motion and keyboard
+PASS challenges axe serious/critical
+PASS challenges reduced motion and keyboard
+PASS applications axe serious/critical
+PASS applications reduced motion and keyboard
+PASS privacy axe serious/critical
+PASS privacy reduced motion and keyboard
+PASS skills axe serious/critical
+PASS skills reduced motion and keyboard
+PASS notifications axe serious/critical
+PASS notifications reduced motion and keyboard
+PASS settings axe serious/critical
+PASS settings reduced motion and keyboard
+PASS account menu keyboard/Escape
+PASS bell open/close and focus restoration
+PASS mobile navigation focus trap/Escape
+{"stage":"foundation","screenshots":27,"problems":[]}
+
+Existing browser suite was not edited: first run failed on the renamed navigation dialog; restored the original accessible name/content hook and reran all5 successfully. Initial new harness argument mismatch and one profile contrast failure were fixed and all27 screenshots/19 audit/interaction checks rerun successfully. Existing build warnings concern unchanged bundle size/Framer directives. Only synthetic throwaway credentials are present in the QA helper; no real credentials are staged.

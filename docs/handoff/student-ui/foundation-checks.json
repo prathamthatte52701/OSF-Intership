@@ -1,0 +1,110 @@
+[
+  {
+    "name": "overview axe details",
+    "violations": []
+  },
+  {
+    "name": "overview axe serious/critical",
+    "pass": true
+  },
+  {
+    "name": "overview reduced motion and keyboard",
+    "pass": true
+  },
+  {
+    "name": "profile axe details",
+    "violations": []
+  },
+  {
+    "name": "profile axe serious/critical",
+    "pass": true
+  },
+  {
+    "name": "profile reduced motion and keyboard",
+    "pass": true
+  },
+  {
+    "name": "challenges axe details",
+    "violations": []
+  },
+  {
+    "name": "challenges axe serious/critical",
+    "pass": true
+  },
+  {
+    "name": "challenges reduced motion and keyboard",
+    "pass": true
+  },
+  {
+    "name": "applications axe details",
+    "violations": []
+  },
+  {
+    "name": "applications axe serious/critical",
+    "pass": true
+  },
+  {
+    "name": "applications reduced motion and keyboard",
+    "pass": true
+  },
+  {
+    "name": "privacy axe details",
+    "violations": []
+  },
+  {
+    "name": "privacy axe serious/critical",
+    "pass": true
+  },
+  {
+    "name": "privacy reduced motion and keyboard",
+    "pass": true
+  },
+  {
+    "name": "skills axe details",
+    "violations": []
+  },
+  {
+    "name": "skills axe serious/critical",
+    "pass": true
+  },
+  {
+    "name": "skills reduced motion and keyboard",
+    "pass": true
+  },
+  {
+    "name": "notifications axe details",
+    "violations": []
+  },
+  {
+    "name": "notifications axe serious/critical",
+    "pass": true
+  },
+  {
+    "name": "notifications reduced motion and keyboard",
+    "pass": true
+  },
+  {
+    "name": "settings axe details",
+    "violations": []
+  },
+  {
+    "name": "settings axe serious/critical",
+    "pass": true
+  },
+  {
+    "name": "settings reduced motion and keyboard",
+    "pass": true
+  },
+  {
+    "name": "account menu keyboard/Escape",
+    "pass": true
+  },
+  {
+    "name": "bell open/close and focus restoration",
+    "pass": true
+  },
+  {
+    "name": "mobile navigation focus trap/Escape",
+    "pass": true
+  }
+]

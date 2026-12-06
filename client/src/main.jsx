@@ -203,10 +203,12 @@ function App() {
   }, [notice]);
 
   const onPolicyPage = page === '/terms' || page === '/privacy';
+  const onStudentPage = page.startsWith('/student');
   /* Public policy documents need no authenticated session. Restore when leaving them. */
   useEffect(() => {
     if (!apiMode) return;
     if (onPolicyPage) { setAuthLoading(false); return; }
+    if (onStudentPage) { setAuthLoading(false); return; }
     setAuthLoading(true);
     let active = true;
     api.session()
@@ -226,7 +228,7 @@ function App() {
     return () => {
       active = false;
     };
-  }, [onPolicyPage]);
+  }, [onPolicyPage, onStudentPage]);
 
   useEffect(() => {
     if (!history.state?.osfPortalRoute) {

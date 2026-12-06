@@ -1,0 +1,173 @@
+{
+  "stage": "foundation",
+  "widths": [
+    1440,
+    768,
+    390
+  ],
+  "snapshots": [
+    {
+      "name": "overview",
+      "width": 1440,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\1440\\overview.png",
+      "sha256": "a6406773eb6eec7410e302345cddd016c11a922e59f468eec09d9b00ebe75d44"
+    },
+    {
+      "name": "profile",
+      "width": 1440,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\1440\\profile.png",
+      "sha256": "9f362fa6f82d7769d0aabb113afbcf8b572e37d5b4fae9b5052c66b40f19216c"
+    },
+    {
+      "name": "challenges",
+      "width": 1440,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\1440\\challenges.png",
+      "sha256": "709338691a00683f4a8384e641e38afa35450a816c403b5e9385ffb62f17a123"
+    },
+    {
+      "name": "applications",
+      "width": 1440,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\1440\\applications.png",
+      "sha256": "806b2168cde90962e22c4cedeed73be269178fda278c6ed1a2fa9b5eb45767d1"
+    },
+    {
+      "name": "privacy",
+      "width": 1440,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\1440\\privacy.png",
+      "sha256": "6b0920a2ef2e915874091699329d62fb36da92cec872fef89da5abc21165e7b1"
+    },
+    {
+      "name": "skills",
+      "width": 1440,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\1440\\skills.png",
+      "sha256": "6a26ec19dd1111f4d7046b7d87bddc1604034ae1bacf2f3ad89a7484bdf31712"
+    },
+    {
+      "name": "notifications",
+      "width": 1440,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\1440\\notifications.png",
+      "sha256": "759d7481066a25dfcfcf950242f454933aa6bd5e6e7afab7baede5db989dbda5"
+    },
+    {
+      "name": "settings",
+      "width": 1440,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\1440\\settings.png",
+      "sha256": "07ac00517a58da76b8b3322d49966328f1be5ec55451e9ba606ce64fec87b06e"
+    },
+    {
+      "name": "overview",
+      "width": 768,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\768\\overview.png",
+      "sha256": "17e00f99b416acc86f07935c3f773a415b6bf5ee50eeb96cdf23a32638dbb214"
+    },
+    {
+      "name": "profile",
+      "width": 768,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\768\\profile.png",
+      "sha256": "a60a74fbc448529a7010116f3cdfdb5d7dc2c3ca4c652034c48c7d6871ff7e71"
+    },
+    {
+      "name": "challenges",
+      "width": 768,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\768\\challenges.png",
+      "sha256": "2e97e4b95ade0b2453369a5b913f8f32a3018667fae4c0d282b93e5282352f6f"
+    },
+    {
+      "name": "applications",
+      "width": 768,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\768\\applications.png",
+      "sha256": "27e5576c3824f2b1f22423ee32600c24dc269d30738c589415eab587e07c71c2"
+    },
+    {
+      "name": "privacy",
+      "width": 768,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\768\\privacy.png",
+      "sha256": "5cf46becef79361aabe3044ca8d49a73e3a3652ebf1461bb05b7f7eef0c9f985"
+    },
+    {
+      "name": "skills",
+      "width": 768,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\768\\skills.png",
+      "sha256": "6a3bf82583d0ca0a02aa506a83b4c93762207349079dfea9f16f08e19bbb8785"
+    },
+    {
+      "name": "notifications",
+      "width": 768,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\768\\notifications.png",
+      "sha256": "0373ad769ba72df9c44088800cb07fe87b081823af7eaf2fb21d7d07debadaea"
+    },
+    {
+      "name": "settings",
+      "width": 768,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\768\\settings.png",
+      "sha256": "c3a11c066c3c1aa08ec558b9a8a78b721439b24e5faca06f0f1d9273e40dfec9"
+    },
+    {
+      "name": "overview",
+      "width": 390,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\390\\overview.png",
+      "sha256": "e188b42d298628e32ac0b93cc792bc2b3824f7e53c5ffa3f201f630c0a3aeba0"
+    },
+    {
+      "name": "profile",
+      "width": 390,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\390\\profile.png",
+      "sha256": "8587dcdb3214f8639d86aaa45900aa0c9ec89ad1c9a3e615b46fd982880f5d52"
+    },
+    {
+      "name": "challenges",
+      "width": 390,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\390\\challenges.png",
+      "sha256": "f4606b4895154ea0fb368d6ce8e5f7928b2cb5c17c457b10193f0902da1b98b3"
+    },
+    {
+      "name": "applications",
+      "width": 390,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\390\\applications.png",
+      "sha256": "b25368822229f5092a9e096be3dc625d0299ca92cb80a0cac0e1e4ddfd4ecc6a"
+    },
+    {
+      "name": "privacy",
+      "width": 390,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\390\\privacy.png",
+      "sha256": "d37bf05407b4ad2450ff2403db7587d7ab1fddb0a7ad238f8286e33a6696ab2d"
+    },
+    {
+      "name": "skills",
+      "width": 390,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\390\\skills.png",
+      "sha256": "00e610301e0f7f565f7a12c06a06e359b08248e1a858117c7c97f728081a8632"
+    },
+    {
+      "name": "notifications",
+      "width": 390,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\390\\notifications.png",
+      "sha256": "97e638c8868cb78e77e1f0f34258f51ae8e08bf573fc81e62ac172dbd3c3fffa"
+    },
+    {
+      "name": "settings",
+      "width": 390,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\390\\settings.png",
+      "sha256": "0ded722562ea0b684bc945394cb72147dd59d81d2f016f7b5b99a130b75508fc"
+    },
+    {
+      "name": "public",
+      "width": 1440,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\isolation\\public.png",
+      "sha256": "7c83ffb06ed9ee183c424d548fdb0c68210c0036d5e7b8036eb94ff3f08e2d5e"
+    },
+    {
+      "name": "company",
+      "width": 1440,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\isolation\\company.png",
+      "sha256": "9715438a23a5642e4cb296286e0299f02e31a9fa2be3974060e19950b18191bf"
+    },
+    {
+      "name": "admin",
+      "width": 1440,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\isolation\\admin.png",
+      "sha256": "581ea01092f4671cc3af87df9499d1e4ab2b66e099842d8c23bba209148def65"
+    }
+  ],
+  "problems": []
+}

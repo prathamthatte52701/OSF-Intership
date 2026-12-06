@@ -17,7 +17,9 @@ import { StudentSettingsPage } from './StudentSettings.jsx';
 import StudentForgotPasswordPage from './StudentForgotPassword.jsx';
 import './student.css';
 import './student-auth.css';
-import Shell from '../workspace/Shell.jsx';
+import Shell from './ui/StudentShell.jsx';
+import { Toast } from './ui/Primitives.jsx';
+import './ui/momentum.css';
 import {
   Dashboard,
   Notifications,
@@ -43,7 +45,11 @@ const authPaths = new Set([
   '/student/forgot-password',
 ]);
 
-export default function StudentPortal({ path, go }) {
+export default function StudentPortal(props) {
+  return <div className="student-portal"><StudentPortalContent {...props} /></div>;
+}
+
+function StudentPortalContent({ path, go }) {
   const [session, setSession] = useState(null);
   const [pendingEmail, setPendingEmail] = useState('');
   const [sessionLoading, setSessionLoading] = useState(true);
@@ -122,10 +128,7 @@ export default function StudentPortal({ path, go }) {
 
   const notify = (tone, message) => {
     setNotice({ tone, message });
-    window.setTimeout(
-      () => setNotice((current) => (current?.message === message ? null : current)),
-      4200,
-    );
+
   };
 
   async function logout() {
@@ -185,14 +188,7 @@ export default function StudentPortal({ path, go }) {
     return (
       <>
         <StudentForgotPasswordPage go={go} notify={notify} />
-        {notice && (
-          <div
-            className={`student-toast student-toast-${notice.tone}`}
-            role={notice.tone === 'error' ? 'alert' : 'status'}
-          >
-            {notice.message}
-          </div>
-        )}
+        {notice && <Toast notice={notice} onDismiss={() => setNotice(null)} />}
       </>
     );
   if (!session) {
@@ -241,7 +237,7 @@ export default function StudentPortal({ path, go }) {
 
   return (
     <Shell
-      role="student"
+      image={profile?.profileImage}
       name={profile?.fullName || 'Student workspace'}
       email={session.email}
       path={path}
@@ -295,14 +291,7 @@ export default function StudentPortal({ path, go }) {
           notify={notify}
         />
       )}
-      {notice && (
-        <div
-          className={`student-toast student-toast-${notice.tone}`}
-          role={notice.tone === 'error' ? 'alert' : 'status'}
-        >
-          {notice.message}
-        </div>
-      )}
+      {notice && <Toast notice={notice} onDismiss={() => setNotice(null)} />}
     </Shell>
   );
 }

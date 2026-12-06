@@ -13,7 +13,8 @@ const root = fileURLToPath(new URL('../../..', import.meta.url));
 const arg = (name, fallback) => process.argv.find(a => a.startsWith(`--${name}=`))?.split('=')[1] || fallback;
 const stage = arg('stage', 'before');
 const widths = arg('widths', '1440').split(',').map(Number);
-const out = resolve(root, 'docs/handoff/student-ui', stage === 'before' ? 'before' : '');
+const out = resolve(root, 'docs/handoff/student-ui', stage === 'before' || stage.endsWith('-before') ? stage : '');
+const selected = arg('pages', '').split(',').filter(Boolean);
 const fixed = Date.parse('2026-12-06T08:00:00Z'), day = 86400000;
 const at = n => new Date(fixed + n * day).toISOString();
 const password = 'MomentumOnly!2026';
@@ -26,7 +27,7 @@ const mongo = await useThrowawayDb();
 if (!mongo) throw new Error('Isolated MongoDB is required for real API/browser verification.');
 const backend = await import('../../../server/index.js');
 const db = mongo.db, hash = await hashPassword(password);
-await db.collection('companies').insertMany(['Orbit Works', 'Northstar Studio', 'Fieldwork Labs'].map((name, i) => ({ _id: `momentum-co${i}`, company_name: name, email: i ? `hello${i}@osf.example` : companyEmail, approval_status: 'APPROVED', status: 'VERIFIED', created_at: at(-60 - i), verified_at: at(-59), country: 'India', country_code: 'IN', state: 'Maharashtra', city: 'Pune', postal: '411001', address1: 'Company headquarters', contact_name: 'Asha Rao', industry: 'Information Technology', company_size: '11–50', description: 'A team building useful digital products.' })));
+await db.collection('companies').insertMany(['Orbit Works', 'Northstar Studio', 'Fieldwork Labs'].map((name, i) => ({ _id: `momentum-co${i}`, company_name: name, email: i ? `hello${i}@osf.example` : companyEmail, approval_status: 'APPROVED', status: 'VERIFIED', created_at: at(-60 - i), verified_at: at(-59), country: 'India', country_code: 'IN', state: 'Maharashtra', city: 'Pune', postal: '411001', address1: 'Company headquarters', contact_name: 'Asha Rao', industry: 'Information Technology', company_size: '11â€“50', description: 'A team building useful digital products.' })));
 await db.collection('users').insertOne({ _id: 'momentum-user', company_id: 'momentum-co0', user_id: 'OSF-MOMENTUM', password_hash: hash, password_setup_status: 'COMPLETED', email_verified: 1 });
 await db.collection('student_users').insertOne({ _id: 'momentum-account', email: studentEmail, password_hash: hash, email_verified: 1, account_status: 'ACTIVE', created_at: at(-60), password_created_at: at(-60) });
 await db.collection('students').insertOne({ _id: 'momentum-student', account_id: 'momentum-account', full_name: 'Mira Shah', college: 'Western Institute of Technology', degree: 'B.Tech, Computer Science', graduation_year: 2027, location: 'Pune, India', about: 'I build thoughtful interfaces that make everyday work a little easier. My interests are accessible product design, clean front-end architecture and learning through practical projects with a clear purpose.', github_url: 'https://github.com/mira', portfolio_url: 'https://mira.example', profile_visible: 1, created_at: at(-60), updated_at: at(-1) });
@@ -88,7 +89,8 @@ try {
   p.on('pageerror', e => problems.push(`JS ${e.message}`));
   p.on('console', m => { if (m.type() === 'error') problems.push(`CONSOLE ${m.text()}`); });
   p.on('response', r => { if (r.status() >= 400) problems.push(`HTTP ${r.status()} ${new URL(r.url()).pathname}`); });
-  for (const width of widths) for (const [name, path] of Object.entries(pages)) await shot(p, name, path, width);
+  for (const width of widths) for (const [name, path] of Object.entries(pages)) if (!selected.length || selected.includes(name)) await shot(p, name, path, width);
+  if (arg('isolation', 'run') !== 'skip') {
   const company = await context('company'), admin = await context('admin');
   const publicContext = await browser.newContext({ viewport: { width: 1440, height: 1000 }, reducedMotion: 'reduce' }); contexts.push(publicContext);
   const publicPage = await publicContext.newPage();
@@ -100,10 +102,13 @@ try {
       else console.log(`PASS pixel-identical ${name}`);
     }
   }
-  if (stage !== 'before') {
-    const check = await import('./checks.mjs').catch(e => { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; return null; });
-    if (check) await check.default({ page: p, context: c, browser, db, base: 'http://127.0.0.1:3210', problems, fixed, root });
   }
+  if (stage !== 'before' && !stage.endsWith('-before')) {
+    const check = await import('./checks.mjs').catch(e => { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; return null; });
+    if (check) await check.default({ page: p, context: c, browser, db, base: 'http://127.0.0.1:3210', problems, fixed, root, stage, pages: Object.entries(pages).filter(([name]) => !selected.length || selected.includes(name)) });
+  }
+} catch (error) {
+  problems.push(`HARNESS ${error.stack || error.message}`);
 } finally {
   await mkdir(out, { recursive: true });
   await writeFile(resolve(out, `${stage}-results.json`), JSON.stringify({ stage, widths, snapshots, problems }, null, 2) + '\n');

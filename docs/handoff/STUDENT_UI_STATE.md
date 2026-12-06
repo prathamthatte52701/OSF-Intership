@@ -7,7 +7,7 @@ Starting commit: `8eb057f7fc9021fca6225317ec583a3828b1e4f2`; branch main, clean 
 | Item | Status | Code / state commits |
 | --- | --- | --- |
 | S0 Scan and baseline | DONE | 8e434c53d054c1b1edc78f5ceffe4c5f915733a0 |
-| S1 Foundation | TODO | — |
+| S1 Foundation | IN PROGRESS | — |
 | Overview | TODO | — |
 | Explore challenges | TODO | — |
 | My applications | TODO | — |
@@ -58,3 +58,7 @@ Next exact step: run the S0 screenshot harness for all eight pages and public/co
 S0 VERIFIED: source/routes/features/API inventory read;11 baseline screenshots captured under student-ui/before (8student at1440, publicTerms/companyOverview/adminOverview isolation). Zero1440 horizontal overflows. Baseline recorded8 unnecessary company auth/session401 responses and their console errors on signed-in student direct loads; no hidden filtering. Root main.jsx owns that request, outside StudentPortal. Necessary shared-file exception for S1: additive student-route guard + hook dependency only, preserving company restore on exit; prove all3 non-student screenshots byte/pixel-identical. No shared CSS/UI or server edit. Axe4.14.1 script obtained in ignored artifacts/student-ui-tools, no dependency addition. Next code commit scan artifacts then small S0 DONE state commit/push/verify; begin foundation only afterward.
 
 S0 DONE. Code author verified. Next S1 foundation: student-only shell/components/CSS, exact severity system, motion and charts; additive root student-auth-probe exception with isolation screenshots. Keep original page content/API functionality until each S2 page is implemented. Run both builds and unchanged existing tests plus student QA; commit code then state/push.
+
+S1 IN PROGRESS: ui/ primitives, student-only shell/styles/charts/motion; necessary additive main.jsx auth probe guard. Isolation proof required before retaining the guard. Existing page content remains unchanged in this phase.
+
+S1 verification in progress: both builds PASS (existing Vite bundle/directive warnings only), six independent logic checks PASS. Latest foundation browser audit captures27 screens (8pages x1440/768/390 +3isolation), zero horizontal overflow/HTTP/console errors, all8 axe serious/critical zero, all8 reduced-motion and keyboard checks PASS, avatar/bell/drawer focus/Escape PASS. Public/company/admin baseline PNG hashes are identical, justifying the additive main.jsx guard. QA repair1 fixed an argument mismatch caused by adding the checker while the earlier harness was still running; repair2 fixed the existing profile footer contrast; browser regression1 restored the established “Workspace navigation” accessible name and ws-content hook, without editing existing tests. Full94 backend and5 browser suites are still running; do not claim completion or start S2 before their result. Exact next step: collect artifacts/student-s1-backend.log and artifacts/student-s1-browser-retest.log; fix any remaining failure, then code/state commit and push S1. Preserve all8 navigation routes, session/profile retry, unread refresh event, own image/initials, sign-out and authentication flows.
