@@ -1,0 +1,206 @@
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { netState, onNet } from './http.js';
+import { useDialog } from '../useDialog.js';
+
+const Ctx = createContext({ toast: () => {}, online: true });
+export const useStates = () => useContext(Ctx);
+export const useToast = () => useContext(Ctx).toast;
+
+const LOGIN = {
+  admin: { path: '/admin/auth/login', id: 'Admin email', key: 'email', type: 'email' },
+  student: { path: '/student/auth/login', id: 'Email address', key: 'email', type: 'email' },
+  company: { path: '/auth/login', id: 'OSF User ID', key: 'userId', type: 'text' },
+};
+
+export function StatesProvider({ children }) {
+  const [net, setNet] = useState(netState()),
+    [shells, setShells] = useState(0),
+    [toasts, setToasts] = useState([]),
+    [session, setSession] = useState(null);
+  const id = useRef(0);
+  useEffect(() => onNet(setNet), []);
+  useEffect(() => {
+    document.documentElement.classList.toggle('osf-offline', !net.online);
+  }, [net.online]);
+  const registerShell = useCallback(() => {
+    setShells((n) => n + 1);
+    return () => setShells((n) => n - 1);
+  }, []);
+  useEffect(() => {
+    window.__osfSessionHost = true;
+    const open = (e) => setSession((s) => s || e.detail);
+    window.addEventListener('osf:session-expired', open);
+    return () => {
+      window.__osfSessionHost = false;
+      window.removeEventListener('osf:session-expired', open);
+    };
+  }, []);
+  useEffect(() => {
+    if (net.online) return;
+    const back = () =>
+      toast({ kind: 'success', message: 'You are back online. Pages are refreshing.' });
+    window.addEventListener('osf:online', back, { once: true });
+    return () => window.removeEventListener('osf:online', back);
+  }, [net.online]);
+  const toast = useCallback((t) => {
+    const key = ++id.current;
+    setToasts((list) => [...list.slice(-2), { key, ...t }]);
+    return key;
+  }, []);
+  const dismiss = useCallback((key) => setToasts((list) => list.filter((t) => t.key !== key)), []);
+  return (
+    <Ctx.Provider
+      value={{
+        toast,
+        dismiss,
+        registerShell,
+        shells,
+        toasts,
+        online: net.online,
+        lastOk: net.lastOk,
+        session,
+        closeSession: () => setSession(null),
+      }}
+    >
+      {children}
+    </Ctx.Provider>
+  );
+}
+
+// Renders the shared overlays. Portal shells put it inside their root, so the theme variables apply.
+export function StatesHost({ className = '', shell = false }) {
+  const { toasts, dismiss, online, lastOk, session, closeSession, registerShell, shells } =
+    useContext(Ctx);
+  useEffect(() => (shell && registerShell ? registerShell() : undefined), [shell]);
+  if (!shell && shells > 0) return null;
+  return (
+    <div className={`osf-st-host ${className}`}>
+      {!online && (
+        <div className="osf-offline-strip" role="status" aria-live="polite">
+          <b>You are offline.</b>
+          <span>
+            {' '}
+            What you see was last updated{' '}
+            {new Date(lastOk).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}.
+            Changes are paused until the connection returns.
+          </span>
+        </div>
+      )}
+      <div className="osf-toasts" aria-live="polite">
+        {toasts.map((t) => (
+          <Toast key={t.key} t={t} dismiss={() => dismiss(t.key)} />
+        ))}
+      </div>
+      {session && <SessionExpiredDialog info={session} close={closeSession} />}
+    </div>
+  );
+}
+
+function Toast({ t, dismiss }) {
+  const [paused, setPaused] = useState(false);
+  useEffect(() => {
+    if (paused) return;
+    const timer = setTimeout(dismiss, 5000);
+    return () => clearTimeout(timer);
+  }, [paused]);
+  return (
+    <div
+      className={`osf-toast osf-${t.kind === 'error' ? 'critical' : 'success'}`}
+      role={t.kind === 'error' ? 'alert' : 'status'}
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+    >
+      <span>{t.message}</span>
+      <button type="button" aria-label="Dismiss" onClick={dismiss}>
+        ×
+      </button>
+    </div>
+  );
+}
+
+// A modal over the current page, so context and typed text are never lost. A mutation is never retried automatically.
+function SessionExpiredDialog({ info, close }) {
+  const ref = useDialog({ onCancel: () => {}, initialFocus: 'input' });
+  const cfg = LOGIN[info.role] || LOGIN.company;
+  const [id, setId] = useState(''),
+    [pw, setPw] = useState(''),
+    [err, setErr] = useState(''),
+    [busy, setBusy] = useState(false);
+  async function submit(e) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    setErr('');
+    try {
+      const res = await fetch(`/api${cfg.path}`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ [cfg.key]: id.trim(), password: pw }),
+      });
+      if (!res.ok)
+        throw new Error(
+          (await res.json().catch(() => ({}))).error ||
+            'Sign-in did not work. Check your details and try again.',
+        );
+      sessionStorage.setItem(`osf-authed-${info.role}`, '1');
+      close();
+      window.dispatchEvent(new Event('osf:session-restored'));
+    } catch (x) {
+      setErr(
+        x.message === 'Failed to fetch' ? 'We could not reach the server. Try again.' : x.message,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="osf-backdrop">
+      <form
+        className="osf-dialog"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="osf-sess-title"
+        ref={ref}
+        onSubmit={submit}
+      >
+        <h2 id="osf-sess-title">Your session ended</h2>
+        <p>Sign in again to continue. Everything you typed on this page is kept.</p>
+        {info.method !== 'GET' && (
+          <p className="osf-note" role="status">
+            Your last change may not have been saved. After signing in, check the page and submit
+            again. We do not resend it for you.
+          </p>
+        )}
+        <label className="osf-field">
+          <span>{cfg.id}</span>
+          <input
+            type={cfg.type}
+            required
+            autoComplete="username"
+            value={id}
+            onChange={(e) => setId(e.target.value)}
+          />
+        </label>
+        <label className="osf-field">
+          <span>Password</span>
+          <input
+            type="password"
+            required
+            autoComplete="current-password"
+            value={pw}
+            onChange={(e) => setPw(e.target.value)}
+          />
+        </label>
+        {err && (
+          <p role="alert" className="osf-inline-error">
+            {err}
+          </p>
+        )}
+        <button type="submit" className="osf-btn osf-btn-primary" disabled={busy}>
+          {busy ? 'Signing in…' : 'Sign in'}
+        </button>
+      </form>
+    </div>
+  );
+}

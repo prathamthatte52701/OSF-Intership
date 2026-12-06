@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import AdminWorkspace from './workspace/AdminWorkspace.jsx';
+import { StatesProvider } from './ui/states/index.js';
 import './styles.css';
 import './ui/buttons.css';
 import './ui/portal.css';
@@ -22,7 +23,7 @@ function AdminApp() {
     window.addEventListener('popstate', sync);
     return () => window.removeEventListener('popstate', sync);
   }, []);
-  const go = target => {
+  const go = (target) => {
     const next = adminPath(target);
     history.pushState(null, '', next);
     setPath(next);
@@ -31,4 +32,8 @@ function AdminApp() {
   return <AdminWorkspace path={path} go={go} />;
 }
 
-createRoot(document.getElementById('root')).render(<AdminApp />);
+createRoot(document.getElementById('root')).render(
+  <StatesProvider>
+    <AdminApp />
+  </StatesProvider>,
+);

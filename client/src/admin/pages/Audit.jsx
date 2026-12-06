@@ -1,7 +1,15 @@
 import React, { useState } from 'react';
 import { useResource, formatDate, label } from '../../workspace/api.js';
 import { Field, Select } from '../../workspace/UI.jsx';
-import { Card, EmptyState, PageHeader, Region, SeverityBadge, usePaged } from '../ui/kit.jsx';
+import {
+  Card,
+  EmptyState,
+  PageHeader,
+  Region,
+  SeverityBadge,
+  usePaged,
+  StateNoResults,
+} from '../ui/kit.jsx';
 import { LEVELS, auditLevel } from '../ui/severity.js';
 
 const ORDER = ['critical', 'high', 'warning', 'partial', 'info', 'success'];
@@ -105,10 +113,31 @@ export default function Audit() {
                 </ul>
                 {paged.pager}
               </>
-            ) : (
-              <EmptyState
-                title={entries.length ? 'No events match these filters' : 'No audit events yet'}
+            ) : entries.length ? (
+              <StateNoResults
+                what="events"
+                search={search}
+                filters={[
+                  { label: 'Severity', value: level && LEVELS[level].name },
+                  { label: 'Action', value: action },
+                  { label: 'Actor', value: actor },
+                  { label: 'From', value: from },
+                  { label: 'To', value: to },
+                ]}
+                onClearSearch={() => setSearch('')}
+                onClearFilters={() => {
+                  setSearch('');
+                  setLevel('');
+                  setAction('');
+                  setActor('');
+                  setFrom('');
+                  setTo('');
+                }}
               />
+            ) : (
+              <EmptyState title="No audit events yet">
+                Decisions and account changes are recorded here.
+              </EmptyState>
             )
           }
         </Region>

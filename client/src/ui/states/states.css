@@ -1,0 +1,392 @@
+/* Shared state system. No component colour is hardcoded: portals supply --brand-*, --indigo-*, --violet-*, --border, --text...
+   The severity palette is the one set used by all three portals. */
+:root {
+  --sev-success: #1f9d55;
+  --sev-success-bg: #e3f5ea;
+  --sev-success-ink: #14663a;
+  --sev-info: #1f6fb2;
+  --sev-info-bg: #e4f0fa;
+  --sev-info-ink: #17507f;
+  --sev-warning: #e58a1f;
+  --sev-warning-bg: #ffefd9;
+  --sev-warning-ink: #8a4b00;
+  --sev-high: #d4551c;
+  --sev-high-bg: #fde6da;
+  --sev-high-ink: #8f3410;
+  --sev-critical: #c62f2f;
+  --sev-critical-bg: #fbe3e3;
+  --sev-critical-ink: #8e1d1d;
+}
+.osf-st-host,
+.osf-state,
+.osf-field,
+.osf-summary,
+.osf-success,
+.osf-sk-table,
+.osf-sk-cards,
+.osf-sk-form,
+.osf-sk-chart {
+  --st-accent: var(--brand-700, var(--indigo-600, var(--violet-600, #3d3a8f)));
+  --st-accent-ink: var(--on-accent, #fff);
+  --st-surface: var(--surface, #fff);
+  --st-text: var(--text, #141a2e);
+  --st-muted: var(--text-muted, #5a6177);
+  --st-border: var(--border, #dfe2ec);
+  --st-soft: var(--canvas-deep, #eceef5);
+}
+.osf-st-host {
+  position: static;
+}
+.osf-success {
+  --fg: var(--sev-success);
+  --bg: var(--sev-success-bg);
+  --ink: var(--sev-success-ink);
+}
+.osf-info {
+  --fg: var(--sev-info);
+  --bg: var(--sev-info-bg);
+  --ink: var(--sev-info-ink);
+}
+.osf-warning {
+  --fg: var(--sev-warning);
+  --bg: var(--sev-warning-bg);
+  --ink: var(--sev-warning-ink);
+}
+.osf-high {
+  --fg: var(--sev-high);
+  --bg: var(--sev-high-bg);
+  --ink: var(--sev-high-ink);
+}
+.osf-critical {
+  --fg: var(--sev-critical);
+  --bg: var(--sev-critical-bg);
+  --ink: var(--sev-critical-ink);
+}
+
+/* state view */
+.osf-state {
+  display: grid;
+  justify-items: center;
+  gap: 6px;
+  text-align: center;
+  color: var(--st-muted);
+}
+.osf-state h3 {
+  margin: 0;
+  color: var(--st-text);
+  font-size: 1rem;
+}
+.osf-state-body {
+  max-width: 52ch;
+}
+.osf-state-inline {
+  padding: 12px;
+}
+.osf-state-region {
+  padding: 32px 16px;
+}
+.osf-state-page {
+  min-height: 50vh;
+  align-content: center;
+  padding: 48px 16px;
+}
+.osf-state.osf-warning,
+.osf-state.osf-high,
+.osf-state.osf-critical,
+.osf-state.osf-success {
+  color: var(--ink);
+}
+.osf-state.osf-warning > svg,
+.osf-state.osf-high > svg,
+.osf-state.osf-critical > svg,
+.osf-state.osf-success > svg {
+  color: var(--fg);
+}
+.osf-state-action {
+  margin-top: 6px;
+}
+.osf-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: center;
+}
+.osf-reqid {
+  display: block;
+  margin-top: 6px;
+  color: var(--st-muted);
+}
+.osf-reqid code {
+  word-break: break-all;
+}
+.osf-still {
+  margin: 8px 0 0;
+  color: var(--st-muted);
+  text-align: center;
+}
+.osf-stale {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--st-muted);
+}
+
+/* buttons inside states */
+.osf-btn {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--st-border);
+  border-radius: 8px;
+  background: var(--st-surface);
+  color: var(--st-text);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.osf-btn-primary {
+  border-color: var(--st-accent);
+  background: var(--st-accent);
+  color: var(--st-accent-ink);
+}
+.osf-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.osf-btn:focus-visible,
+.osf-link:focus-visible,
+.osf-field :is(input, textarea, select):focus-visible {
+  outline: 2px solid var(--st-accent);
+  outline-offset: 2px;
+}
+.osf-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--st-accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* skeletons: same shape as the content, soft shimmer */
+.osf-sk {
+  display: block;
+  background: linear-gradient(90deg, var(--st-soft) 25%, var(--st-surface) 50%, var(--st-soft) 75%)
+    0 0 / 200% 100%;
+  animation: osf-shimmer 1.2s linear infinite;
+}
+.osf-sk-table {
+  display: grid;
+  gap: 0;
+}
+.osf-sk-row {
+  display: grid;
+  align-items: center;
+  gap: 16px;
+  height: var(--row, 52px);
+  padding: 0 12px;
+  border-top: 1px solid var(--st-border);
+}
+.osf-sk-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 12px;
+}
+.osf-sk-card {
+  display: grid;
+  gap: 10px;
+  min-height: 150px;
+  padding: 16px;
+  border: 1px solid var(--st-border);
+  border-radius: 10px;
+  background: var(--st-surface);
+}
+.osf-sk-form {
+  display: grid;
+  gap: 14px;
+}
+.osf-sk-form > div {
+  display: grid;
+  gap: 6px;
+}
+
+/* offline strip, toasts, dialog */
+.osf-offline-strip {
+  position: sticky;
+  top: 0;
+  z-index: 85;
+  padding: 8px 16px;
+  background: var(--sev-warning-bg);
+  border-bottom: 1px solid var(--sev-warning);
+  color: var(--sev-warning-ink);
+}
+.osf-toasts {
+  position: fixed;
+  top: 72px;
+  right: 16px;
+  z-index: 95;
+  display: grid;
+  gap: 8px;
+  max-width: min(380px, calc(100vw - 32px));
+}
+.osf-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border: 1px solid var(--fg);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+  animation: osf-slide 0.16s ease-out;
+}
+.osf-toast span {
+  flex: 1;
+}
+.osf-toast button {
+  min-width: 32px;
+  min-height: 32px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-size: 1.2rem;
+  cursor: pointer;
+}
+.osf-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(20 20 30 / 0.5);
+}
+.osf-dialog {
+  display: grid;
+  gap: 12px;
+  width: min(440px, 100%);
+  padding: 20px;
+  border-radius: 10px;
+  background: var(--st-surface);
+  color: var(--st-text);
+}
+.osf-dialog h2,
+.osf-dialog p {
+  margin: 0;
+}
+.osf-note {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--sev-warning-bg);
+  color: var(--sev-warning-ink);
+}
+
+/* forms */
+.osf-field {
+  display: grid;
+  gap: 4px;
+}
+.osf-field > label {
+  font-weight: 700;
+}
+.osf-field :is(input, textarea, select) {
+  min-height: 40px;
+  padding: 8px 10px;
+  border: 1px solid var(--st-border);
+  border-radius: 8px;
+  background: var(--st-surface);
+  color: var(--st-text);
+  font: inherit;
+}
+.osf-field-error :is(input, textarea, select) {
+  border-color: var(--sev-critical);
+}
+.osf-field-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 1.3em;
+  font-size: 0.8125rem;
+}
+.osf-hint {
+  color: var(--st-muted);
+}
+.osf-inline-error {
+  margin: 0;
+  color: var(--sev-critical-ink);
+}
+.osf-counter {
+  color: var(--st-muted);
+  font-variant-numeric: tabular-nums;
+}
+.osf-counter-warn {
+  color: var(--sev-warning-ink);
+  font-weight: 700;
+}
+.osf-summary {
+  padding: 12px 14px;
+  border: 1px solid var(--sev-critical);
+  border-radius: 8px;
+  background: var(--sev-critical-bg);
+  color: var(--sev-critical-ink);
+}
+.osf-summary ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+.osf-summary a {
+  color: inherit;
+}
+.osf-success {
+  display: flex;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--fg);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--ink);
+}
+.osf-success p {
+  margin: 2px 0 0;
+}
+
+/* offline: mutating controls pause (the request layer also refuses writes) */
+html.osf-offline :is(form button[type='submit'], [data-mutates]):not([data-allow-offline]) {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+@keyframes osf-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+@keyframes osf-slide {
+  from {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .osf-sk,
+  .osf-toast {
+    animation: none !important;
+  }
+  .osf-btn {
+    transition: none !important;
+  }
+}
+
+/* fallback host sits outside any portal shell: it must not add layout */
+.student-portal.osf-host-reset {
+  min-height: 0;
+  height: 0;
+  background: none;
+  padding: 0;
+  margin: 0;
+  overflow: visible;
+}
+
+.osf-required::after {
+  content: ' *';
+  color: var(--sev-critical-ink);
+}

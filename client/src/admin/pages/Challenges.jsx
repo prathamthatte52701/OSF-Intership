@@ -9,6 +9,7 @@ import {
   Region,
   StatusPill,
   usePaged,
+  StateNoResults,
 } from '../ui/kit.jsx';
 import { stateOf } from '../ui/severity.js';
 
@@ -46,7 +47,12 @@ const Requirements = ({ challenge }) => (
     <summary>Requirements</summary>
     <p>{challenge.task_description}</p>
     <p>Deliverables: {challenge.expected_deliverables}</p>
-    {challenge.closedBy && <p>Closed by {challenge.closedBy === 'ADMIN' ? 'OSF administration' : challenge.closedBy}: {challenge.closedReason}</p>}
+    {challenge.closedBy && (
+      <p>
+        Closed by {challenge.closedBy === 'ADMIN' ? 'OSF administration' : challenge.closedBy}:{' '}
+        {challenge.closedReason}
+      </p>
+    )}
   </details>
 );
 
@@ -156,7 +162,22 @@ export default function Challenges() {
             </>
           ) : (
             <Card>
-              <EmptyState title="No matching challenges">Try another search or status.</EmptyState>
+              search || status ? (
+              <StateNoResults
+                what="challenges"
+                search={search}
+                filters={[{ label: 'Status', value: status }]}
+                onClearSearch={() => setSearch('')}
+                onClearFilters={() => {
+                  setSearch('');
+                  setStatus('');
+                }}
+              />
+              ) : (
+              <EmptyState title="No challenges have been created yet">
+                Challenges appear here once companies publish them.
+              </EmptyState>
+              )
             </Card>
           )
         }

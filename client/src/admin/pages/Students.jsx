@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useResource, mutate, formatDate } from '../../workspace/api.js';
 import { Field, Select, useAction } from '../../workspace/UI.jsx';
+import { FormField, fieldErrors } from '../../ui/states/index.js';
 import {
   Avatar,
   Card,
@@ -13,6 +14,7 @@ import {
   StatusPill,
   Toast,
   usePaged,
+  StateNoResults,
 } from '../ui/kit.jsx';
 
 export default function Students() {
@@ -22,7 +24,8 @@ export default function Students() {
     [status, setStatus] = useState(''),
     [open, setOpen] = useState(null),
     [confirm, setConfirm] = useState(null),
-    [reason, setReason] = useState('');
+    [reason, setReason] = useState(''),
+    [tried, setTried] = useState(false);
   const rows = (state.data?.students || []).filter(
     (s) =>
       String(s.email || '')
@@ -35,6 +38,7 @@ export default function Students() {
   const ask = (s) => {
     setOpen(null);
     setReason('');
+    setTried(false);
     action.clear();
     setConfirm(s);
   };
@@ -104,9 +108,20 @@ export default function Students() {
                 />
                 {paged.pager}
               </>
+            ) : search || status ? (
+              <StateNoResults
+                what="student accounts"
+                search={search}
+                filters={[{ label: 'Status', value: status }]}
+                onClearSearch={() => setSearch('')}
+                onClearFilters={() => {
+                  setSearch('');
+                  setStatus('');
+                }}
+              />
             ) : (
-              <EmptyState title="No matching student accounts">
-                Try another search or status.
+              <EmptyState title="No student accounts yet">
+                Accounts appear here once students register.
               </EmptyState>
             )
           }
@@ -139,24 +154,32 @@ export default function Students() {
           busy={action.busy}
           danger={confirm.account_status !== 'SUSPENDED'}
           onCancel={() => setConfirm(null)}
-          onConfirm={() =>
-            action.run(async () => {
-              if (reason.trim().length < 2) throw new Error('A reason is required.');
+          onConfirm={() => {
+            setTried(true);
+            if (reason.trim().length < 2) return;
+            return action.run(async () => {
               await mutate(`/admin/students/${confirm._id}/status`, {
                 status: confirm.account_status === 'SUSPENDED' ? 'ACTIVE' : 'SUSPENDED',
                 reason,
               });
               state.refresh();
               setConfirm(null);
-            }, 'Student account updated.')
-          }
+            }, 'Student account updated.');
+          }}
         >
           <p>{confirm.email}. Existing work is preserved; active sessions are revoked.</p>
-          <Field
+          <FormField
+            as="textarea"
             label="Reason"
             required
-            minLength={2}
-            maxLength={2000}
+            min={2}
+            max={2000}
+            focusOnError
+            error={
+              tried && reason.trim().length < 2
+                ? 'Enter a reason of 2 to 2000 characters.'
+                : fieldErrors(action.error, ['reason']).mine.reason
+            }
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />

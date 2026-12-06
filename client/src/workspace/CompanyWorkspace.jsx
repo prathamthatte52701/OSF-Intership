@@ -39,7 +39,9 @@ export default function CompanyWorkspace({ path, go, account, logout, onProfileU
   }, []);
   useEffect(() => approval.refresh(), [path]);
   useEffect(() => {
-    if (approval.error?.status === 401) go('/login');
+    // A session that ended while signed in is handled by the sign-in dialog; only a never-signed-in visit redirects.
+    if (approval.error?.status === 401 && sessionStorage.getItem('osf-authed-company') !== '1')
+      go('/login');
   }, [approval.error]);
   const approved = approval.data?.approvalStatus === 'APPROVED';
   const nav = approved

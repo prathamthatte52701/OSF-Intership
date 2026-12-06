@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useResource } from '../workspace/api.js';
 import { useDialog } from '../ui/useDialog.js';
 import { Avatar, Icon } from './ui/kit.jsx';
+import { RouteErrorBoundary, StatesHost } from '../ui/states/index.js';
 import './admin.css';
 
 export const NAV = [
@@ -156,6 +157,7 @@ export default function AdminShell({ name, email, path, go, logout, children }) 
   );
   return (
     <div className={`admin-portal ${collapsed ? 'ap-collapsed' : ''}`}>
+      <StatesHost shell />
       <a className="ap-skip" href="#workspace-main">
         Skip to content
       </a>
@@ -194,7 +196,7 @@ export default function AdminShell({ name, email, path, go, logout, children }) 
           <AccountMenu name={name} email={email} go={go} logout={logout} />
         </header>
         <main id="workspace-main" className="ap-content ws-content" tabIndex={-1} key={path}>
-          {children}
+          <RouteErrorBoundary resetKey={path}>{children}</RouteErrorBoundary>
         </main>
       </div>
     </div>

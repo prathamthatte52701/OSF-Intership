@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useState } from 'react';
+import { osfFetch, sessionEnded, useRequest } from '../ui/states/index.js';
 import { attachErrorMetadata } from '../api.js';
 export async function request(path, { body, ...options } = {}) {
-  const response = await fetch(`/api${path}`, {
+  const response = await osfFetch(`/api${path}`, {
     credentials: 'include',
     ...options,
     headers: {
@@ -16,7 +16,7 @@ export async function request(path, { body, ...options } = {}) {
     error.status = response.status;
     error.retryAfter = Number(response.headers.get('Retry-After')) || 0;
     attachErrorMetadata(error, data);
-    if (response.status === 401 && !/^\/(?:admin\/|student\/)?auth\//.test(path)) {
+    if (response.status === 401 && !/^\/(?:admin\/|student\/)?auth\//.test(path) && !sessionEnded({ url: `/api${path}`, method: options.method, code: data.code })) {
       const login = path.startsWith('/admin/')
         ? '/admin/login'
         : path.startsWith('/student/')
@@ -54,30 +54,8 @@ export function uploadBinary(path, file, onProgress) {
     xhr.send(file);
   });
 }
-export function useResource(path) {
-  const [data, setData] = useState(null),
-    [error, setError] = useState(null),
-    [loading, setLoading] = useState(true),
-    [revision, setRevision] = useState(0);
-  const refresh = useCallback(() => setRevision((v) => v + 1), []);
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    setError(null);
-    request(path, { signal: controller.signal })
-      .then((d) => {
-        if (!controller.signal.aborted) setData(d);
-      })
-      .catch((e) => {
-        if (!controller.signal.aborted) setError(e);
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setLoading(false);
-      });
-    return () => controller.abort();
-  }, [path, revision]);
-  return { data, error, loading, refresh, setData };
-}
+// Loading, slow, error, offline retry and session restore live in the shared useRequest hook.
+export const useResource = (path) => useRequest(path, request);
 export const formatDate = (value) =>
   value && Number.isFinite(Date.parse(value))
     ? new Intl.DateTimeFormat('en-IN', { dateStyle: 'medium', timeStyle: 'short' }).format(

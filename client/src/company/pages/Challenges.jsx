@@ -16,6 +16,7 @@ import {
   rowKeys,
   timeLeft,
   useSlashSearch,
+  StateNoResults,
 } from '../ui/kit.jsx';
 import { effects, lifecycle } from '../ui/severity.js';
 
@@ -271,11 +272,13 @@ export default function Challenges({ go }) {
                   </table>
                 </div>
               ) : filtered ? (
-                <EmptyState title="No challenges match these filters">
-                  <button type="button" className="cp-btn cp-btn-secondary" onClick={clear}>
-                    Clear filters
-                  </button>
-                </EmptyState>
+                <StateNoResults
+                  what="challenges"
+                  search={search}
+                  filters={[{ label: 'Status', value: filter !== 'ALL' && label(filter) }]}
+                  onClearSearch={() => setSearch('')}
+                  onClearFilters={clear}
+                />
               ) : (
                 <EmptyState title="No challenges yet">
                   <button

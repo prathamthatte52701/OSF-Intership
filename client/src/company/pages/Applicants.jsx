@@ -10,6 +10,7 @@ import {
   Toast,
   rowKeys,
   useSlashSearch,
+  StateNoResults,
 } from '../ui/kit.jsx';
 
 const STATUS = {
@@ -222,19 +223,23 @@ export default function Applicants({ id, go }) {
                   </table>
                 </div>
               ) : filtered ? (
-                <EmptyState title="No applications match these filters">
-                  <button
-                    type="button"
-                    className="cp-btn cp-btn-secondary"
-                    onClick={() => {
-                      setSearch('');
-                      setStatus('');
-                      setEvaluated('');
-                    }}
-                  >
-                    Clear filters
-                  </button>
-                </EmptyState>
+                <StateNoResults
+                  what="applications"
+                  search={search}
+                  filters={[
+                    { label: 'Status', value: status && label(status) },
+                    {
+                      label: 'Evaluation',
+                      value: evaluated && (evaluated === 'true' ? 'Evaluated' : 'Unevaluated'),
+                    },
+                  ]}
+                  onClearSearch={() => setSearch('')}
+                  onClearFilters={() => {
+                    setSearch('');
+                    setStatus('');
+                    setEvaluated('');
+                  }}
+                />
               ) : (
                 <EmptyState title="No applications yet">
                   Students who apply will appear here.

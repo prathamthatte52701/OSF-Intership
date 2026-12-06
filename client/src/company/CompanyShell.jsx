@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { useResource } from '../workspace/api.js';
 import { useDialog } from '../ui/useDialog.js';
 import { Avatar, Icon, usePref } from './ui/kit.jsx';
+import { RouteErrorBoundary, StatesHost } from '../ui/states/index.js';
 import './console.css';
 
 function MobileNav({ close, children }) {
@@ -145,6 +146,7 @@ export default function CompanyShell({ name, email, path, go, logout, nav, appro
   );
   return (
     <div className={`company-portal ${rail ? 'cp-rail' : ''}`} data-density={density}>
+      <StatesHost shell />
       <a className="cp-skip" href="#workspace-main">
         Skip to content
       </a>
@@ -213,7 +215,7 @@ export default function CompanyShell({ name, email, path, go, logout, nav, appro
           </div>
         )}
         <main id="workspace-main" className="cp-content ws-content" tabIndex={-1} key={path}>
-          {children}
+          <RouteErrorBoundary resetKey={path}>{children}</RouteErrorBoundary>
         </main>
       </div>
     </div>

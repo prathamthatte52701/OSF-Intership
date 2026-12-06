@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useResource, mutate, formatDate, label } from '../../workspace/api.js';
 import { Field, Select, useAction } from '../../workspace/UI.jsx';
+import { FormField, fieldErrors } from '../../ui/states/index.js';
 import {
   Avatar,
   Card,
@@ -13,6 +14,7 @@ import {
   StatusPill,
   Toast,
   usePaged,
+  StateNoResults,
 } from '../ui/kit.jsx';
 import { stateOf } from '../ui/severity.js';
 
@@ -122,9 +124,20 @@ export function CompanyQueue({ go }) {
                 />
                 {paged.pager}
               </>
+            ) : search || status ? (
+              <StateNoResults
+                what="companies"
+                search={search}
+                filters={[{ label: 'Status', value: status && stateOf('company', status).text }]}
+                onClearSearch={() => setSearch('')}
+                onClearFilters={() => {
+                  setSearch('');
+                  setStatus('');
+                }}
+              />
             ) : (
-              <EmptyState title="No companies match this view">
-                Try another status or search.
+              <EmptyState title="No companies have registered yet">
+                New company applications will appear here for review.
               </EmptyState>
             )
           }
@@ -150,7 +163,8 @@ export function CompanyReview({ id, go }) {
     action = useAction();
   const [decision, setDecision] = useState(''),
     [reason, setReason] = useState(''),
-    [confirm, setConfirm] = useState(null);
+    [confirm, setConfirm] = useState(null),
+    [tried, setTried] = useState(false);
   async function apply() {
     if (NEEDS_REASON.includes(decision) && reason.trim().length < 2) return;
     await action.run(async () => {
@@ -361,12 +375,13 @@ export function CompanyReview({ id, go }) {
           onConfirm={() =>
             confirm === 'decision'
               ? apply()
-              : action.run(async () => {
-                  if (reason.trim().length < 2) throw new Error('Provide a resume reason.');
-                  await mutate(`/admin/companies/${id}/challenges/${confirm}/resume`, { reason });
-                  challenges.refresh();
-                  setConfirm(null);
-                }, 'Challenge resumed with compensated task time.')
+              : (setTried(true), reason.trim().length < 2)
+                ? undefined
+                : action.run(async () => {
+                    await mutate(`/admin/companies/${id}/challenges/${confirm}/resume`, { reason });
+                    challenges.refresh();
+                    setConfirm(null);
+                  }, 'Challenge resumed with compensated task time.')
           }
         >
           <p>
@@ -377,12 +392,19 @@ export function CompanyReview({ id, go }) {
                 : `Record ${stateOf('company', decision).text} in the approval history. The company is informed of the decision.`}
           </p>
           {confirm !== 'decision' && (
-            <Field
+            <FormField
               label="Authorization reason"
+              required
+              min={2}
+              max={2000}
+              focusOnError
+              error={
+                tried && reason.trim().length < 2
+                  ? 'Enter a reason of 2 to 2000 characters.'
+                  : fieldErrors(action.error, ['reason']).mine.reason
+              }
               value={reason}
               onChange={(e) => setReason(e.target.value)}
-              required
-              minLength={2}
             />
           )}
           {action.error && <p role="alert">{action.error.message}</p>}

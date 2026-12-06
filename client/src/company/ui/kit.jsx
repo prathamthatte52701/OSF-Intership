@@ -1,6 +1,28 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useDialog } from '../../ui/useDialog.js';
 import { LEVELS, stateOf } from './severity.js';
+import {
+  Region,
+  StateEmpty,
+  StateNoResults,
+  StateError,
+  Skeleton,
+  useToast,
+} from '../../ui/states/index.js';
+
+export { Region, StateNoResults, StateError, Skeleton };
+export const EmptyState = StateEmpty;
+export const ErrorState = StateError;
+export function Toast({ error, message }) {
+  const toast = useToast();
+  useEffect(() => {
+    if (error) toast({ kind: 'error', message: error.message || String(error) });
+  }, [error]);
+  useEffect(() => {
+    if (message) toast({ kind: 'success', message });
+  }, [message]);
+  return null;
+}
 
 const PATHS = {
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
@@ -91,79 +113,6 @@ export function PageStrip({ title, description, accent, counters = [], action })
       )}
       {action && <div className="cp-strip-action">{action}</div>}
     </header>
-  );
-}
-
-export function EmptyState({ title, children }) {
-  return (
-    <div className="cp-empty">
-      <Icon name="inbox" size={26} />
-      <h3>{title}</h3>
-      {children && <div>{children}</div>}
-    </div>
-  );
-}
-
-export function TableSkeleton({ rows = 5 }) {
-  return (
-    <div className="cp-skeleton" role="status" aria-label="Loading">
-      {Array.from({ length: rows }, (_, i) => (
-        <span key={i} />
-      ))}
-    </div>
-  );
-}
-
-export function ErrorState({ error, retry }) {
-  return (
-    <div className="cp-error" role="alert">
-      <Icon name="triangle" size={22} />
-      <p>{error?.message || 'This section could not be loaded.'}</p>
-      <button type="button" className="cp-btn cp-btn-secondary" onClick={retry}>
-        Try again
-      </button>
-    </div>
-  );
-}
-
-export function Region({ state, rows, children }) {
-  if (state.error) return <ErrorState error={state.error} retry={state.refresh} />;
-  if (!state.data) return <TableSkeleton rows={rows} />;
-  return children(state.data);
-}
-
-export function Toast({ error, message, clear }) {
-  const [paused, setPaused] = useState(false);
-  useEffect(() => {
-    if (!message || paused) return;
-    const timer = setTimeout(() => clear?.(), 5000);
-    return () => clearTimeout(timer);
-  }, [message, paused]);
-  return (
-    <div
-      className="cp-toasts"
-      aria-live="polite"
-      onMouseEnter={() => setPaused(true)}
-      onMouseLeave={() => setPaused(false)}
-    >
-      {error ? (
-        <div className="cp-toast cp-critical" role="alert">
-          <Icon name="shield" />
-          <span>{error.message || error}</span>
-          <button type="button" className="cp-icon-btn" aria-label="Dismiss" onClick={clear}>
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-      ) : message ? (
-        <div className="cp-toast cp-success" role="status">
-          <Icon name="check" />
-          <span>{message}</span>
-          <button type="button" className="cp-icon-btn" aria-label="Dismiss" onClick={clear}>
-            <Icon name="close" size={16} />
-          </button>
-        </div>
-      ) : null}
-    </div>
   );
 }
 

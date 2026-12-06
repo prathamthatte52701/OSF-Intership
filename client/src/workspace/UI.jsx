@@ -1,5 +1,6 @@
 import PasswordInput from '../ui/PasswordInput.jsx';
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import { Region } from '../ui/states/index.js';
 import { useDialog } from '../ui/useDialog.js';
 import { label } from './api.js';
 export function Field({ label: title, error, children, hint, ...props }) {
@@ -79,23 +80,12 @@ export function Empty({ title = 'Nothing here yet', children }) {
     </div>
   );
 }
-export function Resource({ state, children }) {
-  if (state.error)
-    return (
-      <div>
-        <Feedback error={state.error} />
-        <button className="ws-button" onClick={state.refresh}>
-          Try again
-        </button>
-      </div>
-    );
-  if (state.loading && !state.data)
-    return (
-      <div className="ws-skeleton" role="status">
-        Loading your workspace…
-      </div>
-    );
-  return children(state.data);
+export function Resource({ state, children, shape = 'table', rows }) {
+  return (
+    <Region state={state} shape={shape} rows={rows}>
+      {children}
+    </Region>
+  );
 }
 export function Panel({ title, eyebrow, action, children }) {
   return (
@@ -147,12 +137,25 @@ export function Confirm({ title, children, busy, confirmDisabled = false, onCanc
     </div>
   );
 }
+// One guard for every submit: a ref (not state) blocks a second call in the same tick, so a double click sends one request.
+// A rate limit keeps the action busy and counts down, then frees it by itself.
 export function useAction() {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(null),
-    [message, setMessage] = useState('');
+    [message, setMessage] = useState(''),
+    [wait, setWait] = useState(0),
+    flight = useRef(false);
+  useEffect(() => {
+    if (wait <= 0) return;
+    const timer = setTimeout(() => setWait((n) => n - 1), 1000);
+    return () => clearTimeout(timer);
+  }, [wait]);
+  useEffect(() => {
+    if (wait === 0 && error?.code === 'RATE_LIMITED') setError(null);
+  }, [wait]);
   async function run(fn, success = 'Saved successfully.') {
-    if (busy) return;
+    if (flight.current || wait > 0) return;
+    flight.current = true;
     setBusy(true);
     setError(null);
     setMessage('');
@@ -162,14 +165,26 @@ export function useAction() {
       return result;
     } catch (e) {
       setError(e);
+      if (e?.code === 'RATE_LIMITED' || e?.status === 429)
+        setWait(Math.max(1, Number(e.retryAfterSeconds || e.retryAfter) || 5));
       return undefined;
     } finally {
+      flight.current = false;
       setBusy(false);
     }
   }
   return {
-    busy,
-    error,
+    busy: busy || wait > 0,
+    wait,
+    error:
+      wait > 0
+        ? Object.assign(
+            new Error(
+              `Too many requests. You can try again in ${wait} second${wait === 1 ? '' : 's'}.`,
+            ),
+            { code: 'RATE_LIMITED' },
+          )
+        : error,
     message,
     run,
     clear: () => {

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useResource, mutate, formatDate, label } from '../../workspace/api.js';
-import { Field, useAction } from '../../workspace/UI.jsx';
+import { useAction } from '../../workspace/UI.jsx';
+import { FormField } from '../../ui/states/index.js';
 import {
   Card,
   ConfirmDialog,
@@ -17,7 +18,8 @@ export default function Privacy() {
   const state = useResource('/admin/private-data-requests'),
     action = useAction();
   const [confirm, setConfirm] = useState(null),
-    [reason, setReason] = useState('');
+    [reason, setReason] = useState(''),
+    [tried, setTried] = useState(false);
   async function perform(path, body) {
     await action.run(async () => {
       await mutate(path, body);
@@ -27,6 +29,7 @@ export default function Privacy() {
   }
   const open = (config) => {
     setReason('');
+    setTried(false);
     setConfirm(config);
   };
   return (
@@ -140,16 +143,25 @@ export default function Privacy() {
           danger={confirm.reason}
           onCancel={() => setConfirm(null)}
           onConfirm={() => {
+            setTried(true);
             if (!confirm.reason || reason.trim().length >= 2)
               perform(confirm.path, confirm.reason ? { reason } : undefined);
           }}
         >
           <p>{confirm.text}</p>
           {confirm.reason && (
-            <Field
+            <FormField
+              as="textarea"
               label="Reason"
               required
-              minLength={2}
+              min={2}
+              max={2000}
+              focusOnError
+              error={
+                tried && reason.trim().length < 2
+                  ? 'Enter a reason of 2 to 2000 characters.'
+                  : undefined
+              }
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />

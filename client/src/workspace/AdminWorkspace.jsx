@@ -1,5 +1,6 @@
 import React, { useEffect } from 'react';
 import AdminShell from '../admin/AdminShell.jsx';
+import { StatesHost } from '../ui/states/index.js';
 import AdminLogin from '../admin/AdminLogin.jsx';
 import Overview from '../admin/pages/Overview.jsx';
 import { CompanyQueue, CompanyReview } from '../admin/pages/Companies.jsx';
@@ -22,13 +23,16 @@ export default function AdminWorkspace({ path, go }) {
   }, [session.data, session.error, clean]);
   if (clean === '/admin/login')
     return (
-      <AdminLogin
-        go={go}
-        onLogin={async () => {
-          session.refresh();
-          go('/admin');
-        }}
-      />
+      <>
+        <AdminLogin
+          go={go}
+          onLogin={async () => {
+            session.refresh();
+            go('/admin');
+          }}
+        />
+        <StatesHost className="osf-host-reset" />
+      </>
     );
   if (!session.data)
     return (

@@ -1,6 +1,28 @@
 import React, { useEffect, useState } from 'react';
 import { useDialog } from '../../ui/useDialog.js';
 import { LEVELS, stateOf } from './severity.js';
+import {
+  Region,
+  StateEmpty,
+  StateNoResults,
+  StateError,
+  Skeleton,
+  useToast,
+} from '../../ui/states/index.js';
+
+export { Region, StateNoResults, StateError, Skeleton };
+export const EmptyState = StateEmpty;
+// Messages go to the shared toast host; pages keep the same one-line usage.
+export function Toast({ error, message }) {
+  const toast = useToast();
+  useEffect(() => {
+    if (error) toast({ kind: 'error', message: error.message || String(error) });
+  }, [error]);
+  useEffect(() => {
+    if (message) toast({ kind: 'success', message });
+  }, [message]);
+  return null;
+}
 
 const PATHS = {
   grid: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
@@ -94,60 +116,6 @@ export function Card({ title, action, children, className = '' }) {
       )}
       {children}
     </section>
-  );
-}
-
-export function EmptyState({ title, children }) {
-  return (
-    <div className="ap-empty">
-      <Icon name="inbox" size={28} />
-      <h3>{title}</h3>
-      {children && <div>{children}</div>}
-    </div>
-  );
-}
-
-export function Skeleton({ rows = 4 }) {
-  return (
-    <div className="ap-skeleton" role="status" aria-label="Loading">
-      {Array.from({ length: rows }, (_, i) => (
-        <span key={i} />
-      ))}
-    </div>
-  );
-}
-
-// Loading, error and data in one place, so offline / permission states can be added here later.
-export function Region({ state, rows, children }) {
-  if (state.error)
-    return (
-      <div className="ap-error" role="alert">
-        <Icon name="triangle" size={22} />
-        <p>{state.error.message || 'This section could not be loaded.'}</p>
-        <button type="button" className="ap-btn ap-btn-outline" onClick={state.refresh}>
-          Try again
-        </button>
-      </div>
-    );
-  if (!state.data) return <Skeleton rows={rows} />;
-  return children(state.data);
-}
-
-export function Toast({ error, message }) {
-  return (
-    <div className="ap-toasts" aria-live="polite">
-      {error ? (
-        <div className="ap-toast ap-critical" role="alert">
-          <Icon name="shield" />
-          {error.message || error}
-        </div>
-      ) : message ? (
-        <div className="ap-toast ap-success" role="status">
-          <Icon name="check" />
-          {message}
-        </div>
-      ) : null}
-    </div>
   );
 }
 

@@ -1,3 +1,4 @@
+import { osfFetch } from '../ui/states/http.js';
 import { handleUnauthorized } from '../api.js';
 
 const jsonHeaders = { 'Content-Type': 'application/json' };
@@ -7,12 +8,12 @@ async function request(path, options = {}) {
     ...(options.body && typeof options.body === 'string' ? jsonHeaders : {}),
     ...options.headers,
   };
-  const response = await fetch(`/api${path}`, { credentials: 'include', ...options, headers });
+  const response = await osfFetch(`/api${path}`, { credentials: 'include', ...options, headers });
   const result = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(result.error || 'The request could not be completed.');
     error.status = response.status;
-    if (response.status === 401) handleUnauthorized('company', path);
+    if (response.status === 401) handleUnauthorized('company', path, result.code, options.method);
     error.retryAfter = Number(response.headers.get('Retry-After')) || 0;
     throw error;
   }
