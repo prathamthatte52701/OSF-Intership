@@ -7,7 +7,7 @@ Starting commit: `8eb057f7fc9021fca6225317ec583a3828b1e4f2`; branch main, clean 
 | Item | Status | Code / state commits |
 | --- | --- | --- |
 | S0 Scan and baseline | DONE | 8e434c53d054c1b1edc78f5ceffe4c5f915733a0 |
-| S1 Foundation | IN PROGRESS | — |
+| S1 Foundation | DONE | cd7dc24e6e04ccff2c272815f99394ae629684ff |
 | Overview | TODO | — |
 | Explore challenges | TODO | — |
 | My applications | TODO | — |
@@ -62,3 +62,5 @@ S0 DONE. Code author verified. Next S1 foundation: student-only shell/components
 S1 IN PROGRESS: ui/ primitives, student-only shell/styles/charts/motion; necessary additive main.jsx auth probe guard. Isolation proof required before retaining the guard. Existing page content remains unchanged in this phase.
 
 S1 verification in progress: both builds PASS (existing Vite bundle/directive warnings only), six independent logic checks PASS. Latest foundation browser audit captures27 screens (8pages x1440/768/390 +3isolation), zero horizontal overflow/HTTP/console errors, all8 axe serious/critical zero, all8 reduced-motion and keyboard checks PASS, avatar/bell/drawer focus/Escape PASS. Public/company/admin baseline PNG hashes are identical, justifying the additive main.jsx guard. QA repair1 fixed an argument mismatch caused by adding the checker while the earlier harness was still running; repair2 fixed the existing profile footer contrast; browser regression1 restored the established “Workspace navigation” accessible name and ws-content hook, without editing existing tests. Full94 backend and5 browser suites are still running; do not claim completion or start S2 before their result. Exact next step: collect artifacts/student-s1-backend.log and artifacts/student-s1-browser-retest.log; fix any remaining failure, then code/state commit and push S1. Preserve all8 navigation routes, session/profile retry, unread refresh event, own image/initials, sign-out and authentication flows.
+
+S1 DONE: code cd7dc24, both builds PASS,94/94 backend,5/5 existing browser,6/6 independent logic;27 screenshots, zero browser problems,19 new audit/interaction checks PASS, all3 isolation PNGs identical. Commands/output excerpts: student-ui/S1-validation.txt. Next: Overview IN PROGRESS after push verification; before1440 captured in student-ui/overview-before, original shared Dashboard reread, retain date filtering/counts/history/deadlines/activity/Published performance and add computed strength/recommendations without new API.
