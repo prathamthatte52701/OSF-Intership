@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import Shell from './Shell.jsx';
+import CompanyShell from '../company/CompanyShell.jsx';
+import Challenges from '../company/pages/Challenges.jsx';
+import ApprovalGate from '../company/pages/ApprovalGate.jsx';
 import { useResource, mutate, request, uploadBinary, formatDate, label } from './api.js';
 import {
   Resource,
@@ -18,12 +20,7 @@ import { INDIAN_STATES, citiesForState } from '../india.js';
 import SkillVerificationPage from '../company/SkillVerificationPage.jsx';
 import AssessmentFormPage from '../company/AssessmentFormPage.jsx';
 import { AttemptsList, AttemptDetail } from '../company/AssessmentAttemptsPage.jsx';
-import {
-  ChallengeEditor,
-  ChallengeList,
-  ApplicantList,
-  ApplicationReview,
-} from './CompanyChallenges.jsx';
+import { ChallengeEditor, ApplicantList, ApplicationReview } from './CompanyChallenges.jsx';
 import '../company/company.css';
 export default function CompanyWorkspace({ path, go, account, logout, onProfileUpdated }) {
   const approval = useResource('/company/approval');
@@ -44,19 +41,19 @@ export default function CompanyWorkspace({ path, go, account, logout, onProfileU
   const approved = approval.data?.approvalStatus === 'APPROVED';
   const nav = approved
     ? [
-        { title: 'Overview', path: '/dashboard', icon: '◈' },
-        { title: 'Challenges', path: '/dashboard/challenges', icon: '▤' },
-        { title: 'Skill verification', path: '/dashboard/skills', icon: '◇' },
-        { title: 'Talent discovery', path: '/dashboard/talent', icon: '◎' },
-        { title: 'Private requests', path: '/dashboard/privacy', icon: '▣' },
-        { title: 'Company profile', path: '/dashboard/company', icon: '▥' },
-        { title: 'Settings', path: '/dashboard/settings', icon: '⚙' },
+        { title: 'Overview', path: '/dashboard', icon: 'grid' },
+        { title: 'Challenges', path: '/dashboard/challenges', icon: 'flag' },
+        { title: 'Skill verification', path: '/dashboard/skills', icon: 'shieldcheck' },
+        { title: 'Talent discovery', path: '/dashboard/talent', icon: 'users' },
+        { title: 'Private requests', path: '/dashboard/privacy', icon: 'lock' },
+        { title: 'Company profile', path: '/dashboard/company', icon: 'building' },
+        { title: 'Settings', path: '/dashboard/settings', icon: 'gear' },
       ]
     : [
-        { title: 'Approval status', path: '/dashboard/approval', icon: '◇' },
-        { title: 'Company profile', path: '/dashboard/company', icon: '▥' },
-        { title: 'Notifications', path: '/dashboard/notifications', icon: '♧' },
-        { title: 'Settings', path: '/dashboard/settings', icon: '⚙' },
+        { title: 'Approval status', path: '/dashboard/approval', icon: 'shieldcheck' },
+        { title: 'Company profile', path: '/dashboard/company', icon: 'building' },
+        { title: 'Notifications', path: '/dashboard/notifications', icon: 'bell' },
+        { title: 'Settings', path: '/dashboard/settings', icon: 'gear' },
       ];
   const clean = path.split('?')[0],
     parts = clean.split('/');
@@ -74,10 +71,10 @@ export default function CompanyWorkspace({ path, go, account, logout, onProfileU
       />
     );
   else if (!approved || clean === '/dashboard/approval')
-    page = <ApprovalStatus state={approval} go={go} />;
+    page = <ApprovalGate state={approval} go={go} />;
   else if (['/dashboard', '/dashboard/overview', '/dashboard/activity'].includes(clean))
     page = <Dashboard role="company" go={go} />;
-  else if (clean === '/dashboard/challenges') page = <ChallengeList go={go} />;
+  else if (clean === '/dashboard/challenges') page = <Challenges go={go} />;
   else if (
     clean === '/dashboard/challenges/new' ||
     /^\/dashboard\/challenges\/[^/]+\/(edit|preview)$/.test(clean)
@@ -120,8 +117,8 @@ export default function CompanyWorkspace({ path, go, account, logout, onProfileU
       </Empty>
     );
   return (
-    <Shell
-      role="company"
+    <CompanyShell
+      approved={approved}
       name={account?.profile?.company || 'Company workspace'}
       email={account?.profile?.email}
       path={!approved && clean === '/dashboard' ? '/dashboard/approval' : clean}
@@ -143,7 +140,7 @@ export default function CompanyWorkspace({ path, go, account, logout, onProfileU
       ) : (
         page
       )}
-    </Shell>
+    </CompanyShell>
   );
 }
 function ApprovalStatus({ state, go }) {

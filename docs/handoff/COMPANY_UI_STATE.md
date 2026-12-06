@@ -6,12 +6,32 @@
 ## Status
 | Item | Status |
 |---|---|
-| C0 route scan | DONE (below) |
-| C0 before screenshots | TODO |
-| C1 and later | TODO, **on hold**, see decision |
+| C0 route scan | DONE |
+| C1 foundation (tokens, shell, primitives) | DONE |
+| C2 Challenges (lifecycle actions, drawer, close visible) | DONE |
+| C2 Not-approved gate | DONE |
+| C2 Applications, Evaluation, Dashboard, Private requests, Challenge form, Profile, Notifications, Settings | TODO. They already render inside the new shell with Console colours (CSS over the old markup) but are not rebuilt |
+| C3 QA: other widths, axe, privacy audit, report | TODO |
 
-## Decision (needs owner)
-The prompt says to run after the student portal prompt is finished and pushed. At scan time the student agent is still running (`STUDENT_UI_STATE.md`: S1 done, uncommitted edits in the main folder). Redesign has not started. Waiting for the owner to say "start now" or for the student work to be pushed.
+## Decisions
+- Owner said "start now" while the student UI agent was still running. Work is in worktree `.worktrees/company-ui`; only company files are touched.
+- New files: `company/CompanyShell.jsx`, `company/console.css`, `company/ui/*`, `company/pages/*`. Severity colours are copied into `company/ui/severity.js` (admin code is blocked from the public build).
+- Actions menu is a native `details/summary` with plain buttons, because the existing browser tests click `summary` then a button named exactly "Announcement" and a dialog button "Confirm".
+- The existing text "Closed by OSF administration: <reason>" is kept as one text node (a test asserts it).
+- Company close has no reason field in the backend, so the dialog has none; it states the effect and that students who applied are notified.
+- Test "public policies" fails on current main (policy table of contents count). It is unrelated to this work (Codex policy commit e83b809); the other 4 browser tests pass.
+
+## Lifecycle state to action (real run, `docs/handoff/company-ui/shots.mjs`)
+| State | Enabled actions (besides Preview and Announcement) |
+|---|---|
+| Published | Edit / extend deadline, Pause, Close, Archive |
+| Not published | Edit / extend deadline, Publish, Archive |
+| Paused | Edit / extend deadline, Resume, Close, Archive |
+| Closed | Archive |
+| Archived | none (disabled with reason) |
+| Suspended | none (disabled with reason) |
+
+Close is a visible button on every row; when not allowed it is disabled with the reason as tooltip.
 
 ## Live company stack (what `/dashboard/*` really renders)
 `client/src/main.jsx` renders `workspace/CompanyWorkspace.jsx` for `/dashboard*`. The older `company/CompanyPortal.jsx` is imported by `main.jsx` but is not the dashboard path any more. Shared with the student portal (must not be edited): `workspace/Shell.jsx`, `workspace/UI.jsx`, `workspace/SharedPages.jsx`, `workspace/api.js`, `ui/*`, `ui/portal.css`.
@@ -34,7 +54,5 @@ The prompt says to run after the student portal prompt is finished and pushed. A
 
 Backend lifecycle routes (ENDPOINTS.md): create, edit, publish, close, extend-deadline, assessments publish/close, evaluation save/publish, decision.
 
-## To do on scan (before C1)
-- List every field, filter, button and API call per page (not yet written out line by line).
-- Before screenshots at 1440 for each route, plus one public, admin and student page.
-- Check where each private field is rendered (privacy audit baseline).
+## Next step
+Rebuild Applications list + candidate view, Evaluation (private notes vs published feedback labelling), company Dashboard, then the remaining pages; then QA at 1760/1440/1024/768/390, axe, privacy audit, report.
