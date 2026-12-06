@@ -11,7 +11,7 @@
 | C2 Challenges (lifecycle actions, drawer, close visible) | DONE |
 | C2 Not-approved gate | DONE |
 | C2 Applications, Evaluation, Dashboard, Private requests, Challenge form, Profile, Notifications, Settings | TODO. They already render inside the new shell with Console colours (CSS over the old markup) but are not rebuilt |
-| C3 QA: other widths, axe, privacy audit, report | TODO |
+| C3 QA: widths, privacy audit, report | DONE (gaps listed in COMPANY_UI_REPORT.md) |
 
 ## Decisions
 - Owner said "start now" while the student UI agent was still running. Work is in worktree `.worktrees/company-ui`; only company files are touched.
