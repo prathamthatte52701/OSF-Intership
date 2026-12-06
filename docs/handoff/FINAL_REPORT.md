@@ -10,7 +10,7 @@ All backend master-prompt phases are integrated with the existing React/Express/
 
 The frontend now includes a four-step registration flow, policy pages, company/student/admin authentication and settings, shared desktop/mobile navigation, approval/correction states, company challenge/applicant/evaluation/talent screens, student participation and submission/revision/results, admin review/monitoring/audit/privacy/session screens, and explicit consent management. Existing profiles/projects and manually reviewed skill assessments remain functional. Student/company portals use lavender, admin green; the landing page changed only for policy links. Contact actions use the contact details already present in the site.
 
-No public admin signup, automatic candidate selection, AI scoring, chat, interview scheduling, payment processing or event-email delivery was added. These were outside the specified implementation decisions. Policy text is explicitly a legal-review draft. Technical study remains pending.
+No public admin signup, automatic candidate selection, AI scoring, chat, interview scheduling, payment processing or event-email delivery was added. These were outside the specified implementation decisions. The policy text is maintained as a dated public release in docs/POLICIES.md. Technical study remains pending.
 
 ## Review findings corrected
 

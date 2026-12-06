@@ -6,6 +6,7 @@ import {skip,useThrowawayDb} from '../testSupport/mongo.js';
 import {createMongoRepositories} from '../repositories/mongo/index.js';
 import {identifyDevelopmentDatabase,backupDevelopmentDatabase,installDevelopmentFixtures} from '../scripts/development-data.js';
 import {verifyPassword} from '../security.js';
+import {POLICIES} from '../registration.js';
 test('development reset verifies target, backs up before replacement, retains indexes and installs exactly 3/3/1',{skip},async()=>{
   const conn=await useThrowawayDb();
   try{
@@ -20,6 +21,9 @@ test('development reset verifies target, backs up before replacement, retains in
     const prior=JSON.parse(await readFile(join(backup.directory,'companies.json'),'utf8'));assert.equal(prior[0]._id,'prior-demo');
     const credentials=await installDevelopmentFixtures(conn);
     assert.equal(await conn.db.collection('companies').countDocuments({}),3);assert.equal(await conn.db.collection('student_users').countDocuments({}),3);assert.equal(await conn.db.collection('admin_users').countDocuments({}),1);assert.equal(credentials.length,7);
+    for(const company of await conn.db.collection('companies').find({},{projection:{policy_acceptance:1}}).toArray()){
+      assert.equal(company.policy_acceptance.termsVersion,POLICIES.terms);assert.equal(company.policy_acceptance.privacyVersion,POLICIES.privacy);assert.ok(Number.isFinite(Date.parse(company.policy_acceptance.acceptedAt)));
+    }
     assert.deepEqual((await conn.db.collection('companies').indexes()).map(i=>i.name).sort(),indexesBefore);
     for(const c of credentials){const coll=c.role==='company'?'users':c.role==='student'?'student_users':'admin_users',key=c.role==='company'?'user_id':'email';const row=await conn.db.collection(coll).findOne({[key]:c.login});assert.ok(await verifyPassword(row.password_hash,c.password));assert.equal(row.password,undefined);}
     const old=process.env.NODE_ENV;process.env.NODE_ENV='production';try{await assert.rejects(identifyDevelopmentDatabase(conn),/Production/);}finally{if(old===undefined)delete process.env.NODE_ENV;else process.env.NODE_ENV=old;}

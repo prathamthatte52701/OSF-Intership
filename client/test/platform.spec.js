@@ -6,6 +6,7 @@ import {mkdir} from 'node:fs/promises';
 import {createServer as createVite} from 'vite';
 import {useThrowawayDb} from '../../server/testSupport/mongo.js';
 import {bootstrapAdmin} from '../../server/scripts/bootstrap-admin.js';
+import {POLICIES} from '../../server/registration.js';
 const repo=fileURLToPath(new URL('../..',import.meta.url));
 test.describe.configure({mode:'serial'});
 const password='BrowserOnly!2026',companyEmail='browser-company@example.test',studentEmail='browser-student@example.test',adminEmail='browser-admin@example.test';
@@ -83,7 +84,14 @@ test('all role dashboards fit 320, 390, 768, 1024 and 1440px; mobile navigation 
 });
 test('public policies, invalid registration, direct role URLs and expired sessions have honest states',async({browser})=>{
   const context=await createContext(browser),page=await context.newPage();watch(page);
-  await page.goto('/privacy');await expect(page.getByRole('heading',{name:'Privacy Policy'})).toBeVisible();await expect(page.getByRole('status')).toContainText('Draft policy');
+  const policyConsoleErrors=[],policySessionRequests=[];const policyConsole=message=>{if(message.type()==='error')policyConsoleErrors.push(message.text());};const policyRequest=request=>{if(new URL(request.url()).pathname.endsWith('/auth/session'))policySessionRequests.push(request.url());};page.on('console',policyConsole);page.on('request',policyRequest);
+  for(const width of [360,768,1440])for(const [path,title,count]of [['terms','Terms of Use',14],['privacy','Privacy Policy',13]]){
+    await page.setViewportSize({width,height:1000});await page.goto(`/${path}`);await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();await expect(page.locator('time')).toHaveAttribute('datetime',POLICIES[path]);
+    const toc=page.getByRole('navigation',{name:'Table of contents'});await expect(toc.locator('a')).toHaveCount(count);await expect(page.locator('.ws-policy-content section')).toHaveCount(count);
+    await toc.locator('a').last().click();await expect(page).toHaveURL(new RegExp(`#${path}-${count}$`));await expect(page.locator(`#${path}-${count}`)).toBeVisible();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+  }
+  expect(policyConsoleErrors).toEqual([]);expect(policySessionRequests).toEqual([]);page.off('console',policyConsole);page.off('request',policyRequest);await page.setViewportSize({width:1440,height:1000});
   await page.goto('/register');await page.getByRole('button',{name:'Continue',exact:true}).click();await expect(page.getByRole('heading',{name:'Tell us about your company'})).toBeVisible();expect(await page.getByLabel('Company name',{exact:true}).evaluate(i=>i.validity.valueMissing)).toBeTruthy();
   expect((await page.goto('/admin/companies')).status()).toBe(404);expect((await page.request.get('/admin.html')).status()).toBe(404);expect((await page.request.get('/api/admin/auth/session')).status()).toBe(404);const adminContext=await createContext(browser,'admin'),adminPage=await adminContext.newPage();await adminPage.goto('/');await expect(adminPage).toHaveURL(/admin\/login/);expect((await adminPage.request.get('/api/company/profile')).status()).toBe(404);await adminContext.close();
   await page.goto('/student/profile');await expect(page).toHaveURL(/student\/login/);

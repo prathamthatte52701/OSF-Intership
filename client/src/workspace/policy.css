@@ -1,0 +1,26 @@
+.osf-policy .auth-v2-card {
+  width: min(100%, 80ch);
+  max-width: 80ch;
+  margin-inline: auto;
+}
+.osf-policy .ws-policy-content {
+  overflow-wrap: anywhere;
+}
+.osf-policy nav {
+  margin-block: 1.5rem 2.5rem;
+  padding-block: 1rem;
+  border-block: 1px solid var(--ws-line);
+}
+.osf-policy nav li { margin-block: 0.4rem; }
+.osf-policy section { margin-block: 2.25rem; }
+.osf-policy h2 { line-height: 1.4; scroll-margin-top: 1.5rem; }
+.osf-policy p { margin-block: 1rem; }
+@media print {
+  .osf-policy { display: block; padding: 0; background: white; color: black; }
+  .osf-policy > header, .osf-policy > .auth-v2-brand { display: none; }
+  .osf-policy .auth-v2-card { width: auto; max-width: none; padding: 0; border: 0; box-shadow: none; }
+  .osf-policy .ws-policy-content { font-size: 11pt; line-height: 1.5; }
+  .osf-policy h1, .osf-policy h2 { break-after: avoid; }
+  .osf-policy p { orphans: 3; widows: 3; }
+  .osf-policy a { color: black; text-decoration: underline; }
+}

@@ -202,9 +202,12 @@ function App() {
     }
   }, [notice]);
 
-  /* Restore Session from API on mount */
+  const onPolicyPage = page === '/terms' || page === '/privacy';
+  /* Public policy documents need no authenticated session. Restore when leaving them. */
   useEffect(() => {
     if (!apiMode) return;
+    if (onPolicyPage) { setAuthLoading(false); return; }
+    setAuthLoading(true);
     let active = true;
     api.session()
       .then(async result => {
@@ -223,7 +226,7 @@ function App() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [onPolicyPage]);
 
   useEffect(() => {
     if (!history.state?.osfPortalRoute) {

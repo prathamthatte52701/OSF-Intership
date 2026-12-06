@@ -2,7 +2,7 @@ import { InputError } from './validation.js';
 
 export const INDUSTRIES = Object.freeze(['Agriculture', 'Automotive', 'Aerospace & Defence', 'Banking & Financial Services', 'Biotechnology', 'Chemicals', 'Construction', 'Consulting', 'Consumer Goods', 'Design', 'Education & Training', 'Energy & Utilities', 'Entertainment & Media', 'Environmental Services', 'Food & Beverages', 'Government & Public Sector', 'Healthcare', 'Hospitality & Tourism', 'Human Resources', 'Information Technology', 'Insurance', 'Legal Services', 'Logistics & Transportation', 'Manufacturing', 'Marketing & Advertising', 'Mining & Metals', 'Nonprofit & Social Enterprise', 'Pharmaceuticals', 'Real Estate', 'Retail & E-commerce', 'Scientific Research', 'Sports & Fitness', 'Telecommunications', 'Textiles & Apparel', 'Other']);
 export const COMPANY_SIZES = Object.freeze(['1–10', '11–50', '51–200', '201–500', '501–1,000', '1,001–5,000', '5,001–10,000', '10,001+']);
-export const POLICIES = Object.freeze({ terms: 'draft-2026-12-05', privacy: 'draft-2026-12-05' });
+export const POLICIES = Object.freeze({ terms: '2026-12-06', privacy: '2026-12-06' });
 export function field(value, label, min, max) {
   if (typeof value !== 'string' || value.trim().length < min || value.trim().length > max) throw new InputError(`${label} must contain ${min}–${max} characters.`);
   return value.trim();

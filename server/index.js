@@ -136,7 +136,7 @@ app.get('/api/health', (_req, res) => res.json({ ok: true, emailConfigured: Bool
 app.get('/api/registration-options', (_req, res) => res.json({ industries: INDUSTRIES, companySizes: COMPANY_SIZES, policies: POLICIES, policyContent: '/api/policies', countries: [{ code: 'IN', name: 'India', callingCode: '+91' }] }));
 app.get('/api/policies', asyncRoute(async (_req, res) => {
   const { readFile } = await import('node:fs/promises');
-  res.json({ versions: POLICIES, draft: true, content: await readFile(new URL('../docs/POLICIES_DRAFT.md', import.meta.url), 'utf8') });
+  res.json({ versions: POLICIES, content: await readFile(new URL('../docs/POLICIES.md', import.meta.url), 'utf8') });
 }));
 
 app.post('/api/registrations', asyncRoute(async (req, res) => {

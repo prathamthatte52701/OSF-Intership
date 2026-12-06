@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { request, mutate, useResource } from './api.js';
 import { Field, Select, Feedback, Resource, useAction } from './UI.jsx';
+import './policy.css';
 import {
   INDIAN_STATES,
   citiesForState,
@@ -400,7 +401,7 @@ export function Registration({ go, onRegistered }) {
                       </span>
                     </label>
                     <p className="ws-policy-note">
-                      These policies are drafts for OSF legal review. Email verification and account
+                      Read the current policies before accepting. Email verification and account
                       setup are followed by company approval.
                     </p>
                   </>
@@ -439,20 +440,23 @@ export function Registration({ go, onRegistered }) {
 }
 export function PolicyPage({ go, kind }) {
   const state = useResource('/policies');
+  const title = kind === 'terms' ? 'Terms of Use' : 'Privacy Policy';
   return (
-    <div className="auth-v2">
+    <div className="auth-v2 osf-policy">
       <Brand go={go} />
       <main className="auth-v2-card">
-        <h1>{kind === 'terms' ? 'Terms & Conditions' : 'Privacy Policy'}</h1>
-        <Feedback message="Draft policy — pending OSF legal review. This content has not been legally verified." />
+        <h1>{title}</h1>
         <Resource state={state}>
-          {(d) => (
-            <div className="ws-policy-content" style={{ whiteSpace: 'pre-wrap' }}>
-              {kind === 'terms'
-                ? d.content.split('## Terms draft')[1]?.split('## Privacy draft')[0]
-                : d.content.split('## Privacy draft')[1]}
-            </div>
-          )}
+          {(d) => {
+            const version = d.versions[kind];
+            const text = d.content.split(`## ${title}\n`)[1]?.split('\n## ')[0] || '';
+            const sections = [...text.matchAll(/^### (\d+)\. (.+)\n([\s\S]*?)(?=^### |$(?![\s\S]))/gm)].map(match => ({ number: match[1], title: match[2], body: match[3].trim(), id: `${kind}-${match[1]}` }));
+            return <article className="ws-policy-content" aria-label={title}>
+              <p>Last updated: <time dateTime={version}>{new Date(`${version}T00:00:00Z`).toLocaleDateString('en-IN', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' })}</time> · Version {version}</p>
+              <nav aria-label="Table of contents"><h2>Contents</h2><ol>{sections.map(section => <li key={section.id}><a href={`#${section.id}`}>{section.title}</a></li>)}</ol></nav>
+              {sections.map(section => <section key={section.id} aria-labelledby={section.id}><h2 id={section.id}>{section.number}. {section.title}</h2>{section.body.split(/\n\s*\n/).map((paragraph, i) => <p key={i}>{paragraph}</p>)}</section>)}
+            </article>;
+          }}
         </Resource>
       </main>
     </div>

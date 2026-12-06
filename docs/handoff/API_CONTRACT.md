@@ -10,7 +10,7 @@ Authentication is role-specific: company `osf_session`, student `osf_student_ses
 
 ## Registration V2
 
-`GET /registration-options`: standardized industries, company sizes, current policy versions and India country/calling-code metadata. `GET /policies`: versions, draft flag and policy content for legal review.
+`GET /registration-options`: standardized industries, company sizes, current policy versions and India country/calling-code metadata. `GET /policies`: dated release versions and full policy content from docs/POLICIES.md.
 
 `POST /registrations` keeps existing India company/address/contact/email/PAN/MSME fields and additionally requires `industry`, `companySize`, `description` (20–2000), `designation` (2–100), `phone`, `termsAccepted: true`, `privacyAccepted: true`, and matching `termsVersion`/`privacyVersion`. `industryOther` required for Other. `website`/`linkedin` optional HTTP(S), no embedded credentials; LinkedIn restricted to company URLs. Address lines max 200. Acceptance timestamp comes from the server. Email remains case-insensitively unique; normalized company name is indexed for admin duplicate review, not rejected for similarity.
 
@@ -150,3 +150,9 @@ All routes below require the independent admin session. No admin archive, reopen
 - GET `/admin/export/applications.csv` and `/admin/export/challenges.csv` share their respective list filters (pagination does not limit an export). Prescribed columns only; published score only; every cell uses csvCell formula/quote/newline protection. Maximum5000 rows, X-Export-Row-Limit:5000 and X-Export-Truncated:true/false; truncated filename also says truncated. Every export writes export.admin with kind/filters/row_count/truncated. Export truncation checks both total and fetched extra row, so a stale count cannot hide a cut. Responses use private,no-store.
 
 Application dates include applied/accepted/started/submitted/decided/shortlisted/selected and the effective deadline. Existing student-account moderation APIs are outside the new oversight DTO; their contracts are preserved. The strict new read/export whitelist must never be replaced with raw document spreading.
+
+## Policy release (backend loop Item 6)
+
+GET `/policies` returns `{versions:{terms:"2026-12-06",privacy:"2026-12-06"},content}` with full text from docs/POLICIES.md; the old pre-release flag is removed. GET `/registration-options` exposes the same versions. Registration requires both literal true acceptance values and both current version strings; obsolete versions are rejected. The server records both versions and its own acceptance timestamp, ignoring a client-supplied time. Historical database acceptance records are not migrated or rewritten. Existing dynamic consumers (company review, fixture generator and test inputs) inherit POLICIES; the fixture installer is tested only within its existing throwaway test database.
+
+Public `/terms` and `/privacy` show the release date from versions, 14/13 numbered sections and matching anchored TOCs. Full texts are2196/2070 words respectively, with scoped reading/print styles. Account-moderation visibility is distinguished from the restricted read-only application oversight DTOs; no new data visibility is introduced. No fixed unenforced retention period, invented office location, named officer or registration number is stated.
