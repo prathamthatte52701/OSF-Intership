@@ -20,6 +20,7 @@ import { hashOtp, hashPassword, newId, newOtp, newSecret, newUserId, otpMatches,
 import { InputError, validateCompanyProfile, validateRegistration } from './validation.js';
 import { registrationV2, INDUSTRIES, COMPANY_SIZES, POLICIES } from './registration.js';
 import { errorResponses, sessionErrorOptions } from './errors.js';
+import { createAdminControlsRouter } from './adminControls.js';
 
 // MongoDB is the only database (MONGODB_URI). See server/README.md and repositories/index.js.
 const { conn, auth, challenges, student, applications, assessments, governance } = await createRepositories();
@@ -319,6 +320,7 @@ app.post('/api/auth/change-password', requireAuth, asyncRoute(async (req, res) =
 
 const governanceRoutes = createGovernanceRouter({ conn, governance, requireCompanyAuth: requireAuth, requireStudentAuth: requireStudent(student) });
 app.use('/api', governanceRoutes.router);
+app.use('/api', createAdminControlsRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth }));
 app.use('/api', createCompanyRecoveryRouter({conn,governance}));
 const workflow = createWorkflowRepo(conn, governance);
 const v2Context = { conn, governance, workflow, companyAuth: requireApproved, studentAuth: requireStudent(student), adminAuth: governanceRoutes.adminAuth };

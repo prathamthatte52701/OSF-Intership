@@ -46,6 +46,7 @@ const Requirements = ({ challenge }) => (
     <summary>Requirements</summary>
     <p>{challenge.task_description}</p>
     <p>Deliverables: {challenge.expected_deliverables}</p>
+    {challenge.closedBy && <p>Closed by {challenge.closedBy === 'ADMIN' ? 'OSF administration' : challenge.closedBy}: {challenge.closedReason}</p>}
   </details>
 );
 

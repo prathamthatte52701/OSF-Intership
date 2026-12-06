@@ -584,6 +584,7 @@ export function ChallengeList({ go }) {
                         <tr key={c.id}>
                           <td>
                             <strong>{c.roleTitle}</strong>
+                            {c.closedBy && <p>Closed by {c.closedBy === 'ADMIN' ? 'OSF administration' : c.closedBy}: {c.closedReason}</p>}
                             <p>
                               {c.domain} · {label(c.challengeType || 'HIRING')}
                             </p>

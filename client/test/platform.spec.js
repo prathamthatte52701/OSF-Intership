@@ -151,5 +151,9 @@ test('final directive: closed/shortened starts, decision gates, denial navigatio
     await expect(page.getByRole('button',{name:'Load more',exact:true})).toHaveCount(0);expect(new Set(await page.locator('article.ws-list-item strong').allTextContents()).size).toBe(125);
     await page.getByRole('button',{name:'Mark all as read',exact:true}).click();await expect(page.getByRole('button',{name:'Notifications, 0 unread',exact:true})).toBeVisible();await page.reload();await expect(page.locator('article.ws-list-item')).toHaveCount(20);await expect(page.getByRole('button',{name:'Mark read',exact:true})).toHaveCount(0);
   }
+  const closeReason='Administrative closure verified in the browser.';
+  const adminClose=await adminContext.request.post(`/api/admin/challenges/${challengeId}/close`,{data:{reason:closeReason}});expect(adminClose.status()).toBe(200);
+  await company.goto('/dashboard/challenges');await expect(company.getByText(`Closed by OSF administration: ${closeReason}`,{exact:true})).toBeVisible();
+  await admin.goto('/admin/challenges');await admin.getByText('Requirements',{exact:true}).click();await expect(admin.getByText(`Closed by OSF administration: ${closeReason}`,{exact:true})).toBeVisible();
   expect(errors).toEqual([]);
 });

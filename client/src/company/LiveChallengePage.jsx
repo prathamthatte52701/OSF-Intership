@@ -317,7 +317,7 @@ function ApplicantsLink({ challenge, go }) {
 function ChallengeRow({ challenge, busy, error, go, onPublish, onClose }) {
   return (
     <tr>
-      <td>{challenge.roleTitle}</td>
+      <td>{challenge.roleTitle}{challenge.closedBy && <p>Closed by {challenge.closedBy === 'ADMIN' ? 'OSF administration' : challenge.closedBy}: {challenge.closedReason}</p>}</td>
       <td>
         <span className={`status-pill ${statusPillClass(challenge.status)}`}>
           {STATUS_LABEL[challenge.status]}
@@ -360,6 +360,7 @@ function ChallengeCard({ challenge, busy, error, go, onPublish, onClose }) {
       <div className="dash-card-header">
         <div>
           <h3>{challenge.roleTitle}</h3>
+          {challenge.closedBy && <p>Closed by {challenge.closedBy === 'ADMIN' ? 'OSF administration' : challenge.closedBy}: {challenge.closedReason}</p>}
           <span className={`status-pill ${statusPillClass(challenge.status)}`}>
             {STATUS_LABEL[challenge.status]}
           </span>

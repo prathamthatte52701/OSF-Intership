@@ -8,7 +8,7 @@ function challengeResponse(c) {
     allowedSubmissionFormats:c.allowed_submission_formats,isPaid:Boolean(c.is_paid),compensationDetails:c.compensation_details,candidateCount:c.candidate_count,
     acceptedCount:c.accepted_count||0,applicationOpensAt:c.application_opens_at,applicationClosesAt:c.application_closes_at,overallDeadline:c.overall_deadline,
     individualTaskDurationDays:c.individual_task_duration_days,evaluationCriteria:c.evaluation_criteria,reference:c.reference,language:c.language,extraInformation:c.extra_information,
-    createdAt:c.created_at,updatedAt:c.updated_at};
+    createdAt:c.created_at,updatedAt:c.updated_at,...c.closed_by?{closedBy:c.closed_by,closedReason:c.closed_reason,closedAt:c.closed_at}:{}};
 }
 const appResponse=a=>({id:a._id,challengeId:a.challenge_id,status:a.status,appliedAt:a.applied_at,startedAt:a.started_at,individualDeadline:a.individual_deadline,...a.deadlineShortened!==undefined?{deadlineShortened:a.deadlineShortened,...a.deadlineShortened?{normalDurationDays:a.normalDurationDays,grantedHours:a.grantedHours}:{}}:{}});
 export function createWorkflowRouter({workflow:w,companyAuth,studentAuth}) {

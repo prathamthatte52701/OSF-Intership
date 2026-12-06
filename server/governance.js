@@ -1,4 +1,3 @@
-import { isActiveChallenge,isExpiredChallenge } from './workflowRules.js';
 import express from 'express';
 import { cookieValue, newId, newSecret, sha256, hashPassword, verifyPassword, verifyLoginPassword, validatePassword } from './security.js';
 import { sessionCookie, sessionPolicy } from './sessions.js';
@@ -105,7 +104,6 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
       await g.audit({ role: 'admin', id: req.admin.id }, 'student.status', req.params.id, { status: req.body.status, reason }, opts);
     }); res.json({ updated: true });
   }));
-  r.get('/admin/challenges', adminAuth, route(async (_req, res) => res.json({ challenges: (await collection('challenges').find({}).sort({ created_at: -1 }).limit(100).toArray()).map(c=>({...c,isActive:isActiveChallenge(c),isExpired:isExpiredChallenge(c)})) })));
   r.get('/admin/audit-logs', adminAuth, route(async (_req, res) => res.json({ entries: await collection('audit_logs').find({}).sort({ created_at: -1 }).limit(100).toArray() })));
   // Other modules attach role-scoped routes using exactly these guards.
   return { router: r, adminAuth, studentAuth: requireStudentAuth };
