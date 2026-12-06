@@ -37,9 +37,10 @@ test('Bug 01: lifecycle start restrictions and existing work after manual closur
 });
 
 test('Bug 02: late starts, effective deadlines and published-evaluation decision gate',{skip},async()=>{
- const f=await fixture(),overall=new Date(Date.now()+3600000).toISOString();
+ const f=await fixture(),overall=new Date(Date.now()+4*3600000).toISOString();
  await db.collection('challenges').updateOne({_id:f.challenge},{$set:{overall_deadline:overall}});
- const start=await api(`/student/applications/${f.application}/start`,{method:'POST',cookie:f.studentCookie});assert.equal(start.status,200,'late start receives remaining time');assert.equal(start.body.application.individualDeadline,overall);
+ const offer=await api(`/student/applications/${f.application}/start`,{method:'POST',cookie:f.studentCookie});assert.equal(offer.status,409);assert.equal(offer.body.code,'LATE_START_CONFIRMATION_REQUIRED');
+ const start=await api(`/student/applications/${f.application}/start`,{method:'POST',cookie:f.studentCookie,body:{acceptShortenedWindow:true}});assert.equal(start.status,200,'confirmed late start receives remaining time');assert.equal(start.body.application.individualDeadline,overall);
  const submit=()=>api(`/student/applications/${f.application}/submission`,{method:'PUT',cookie:f.studentCookie,body:{githubUrl:'https://example.test/work'}});
  assert.equal((await submit()).status,200);assert.equal((await submit()).status,200,'early submission remains editable');
  const evaluation={scores:[{criterionId:'1',marks:8}],feedback:'Useful work.'};

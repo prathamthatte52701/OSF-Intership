@@ -123,7 +123,7 @@ export function PageTitle({ title, description, action }) {
     </div>
   );
 }
-export function Confirm({ title, children, busy, onCancel, onConfirm }) {
+export function Confirm({ title, children, busy, confirmDisabled = false, onCancel, onConfirm }) {
   const ref = useDialog({ onCancel, busy, initialFocus: '[data-cancel]' });
   return (
     <div className="ws-backdrop">
@@ -139,7 +139,7 @@ export function Confirm({ title, children, busy, onCancel, onConfirm }) {
           >
             Cancel
           </button>
-          <button className="ws-button" disabled={busy} onClick={onConfirm}>
+          <button className="ws-button" disabled={busy || confirmDisabled} onClick={onConfirm}>
             {busy ? 'Working…' : 'Confirm'}
           </button>
         </div>

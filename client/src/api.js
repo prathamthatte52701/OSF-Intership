@@ -1,5 +1,5 @@
 export function attachErrorMetadata(error, result) {
-  for (const key of ['code', 'next', 'fields', 'requestId', 'retryAfterSeconds']) {
+  for (const key of ['code', 'next', 'fields', 'requestId', 'retryAfterSeconds', 'normalDurationDays', 'grantedHours', 'grantedDeadline', 'overallDeadline']) {
     if (result[key] !== undefined) error[key] = result[key];
   }
   return error;

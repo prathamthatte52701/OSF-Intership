@@ -1189,6 +1189,8 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [confirm, setConfirm] = useState(null),
+    [shortenedOffer, setShortenedOffer] = useState(null),
+    [acceptShortened, setAcceptShortened] = useState(false),
     [now, setNow] = useState(Date.now());
   async function load() {
     setError('');
@@ -1223,7 +1225,7 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
     setBusy(true);
     setError('');
     try {
-      if (confirm === 'start') await studentApi.startApplication(applicationId);
+      if (confirm === 'start') await studentApi.startApplication(applicationId, Boolean(shortenedOffer && acceptShortened));
       else await mutate(`/student/applications/${applicationId}/withdraw`);
       setConfirm(null);
       await load();
@@ -1234,7 +1236,10 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
           : 'Application withdrawn.',
       );
     } catch (e) {
-      setError(errorMessage(e));
+      if (e.code === 'LATE_START_CONFIRMATION_REQUIRED') {
+        setShortenedOffer(e);
+        setAcceptShortened(false);
+      } else setError(errorMessage(e));
     } finally {
       setBusy(false);
     }
@@ -1260,7 +1265,7 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
     deadlinePassed = Number.isFinite(deadline) && deadline <= now;
   const canStart =
     ['PUBLISHED', 'PAUSED'].includes(application.challengeStatus) &&
-    Date.parse(application.overallDeadline) > now;
+    Date.parse(application.overallDeadline) - now >= 3600000;
   const canEdit =
     ['IN_PROGRESS', 'SUBMITTED'].includes(application.status) &&
     ['PUBLISHED', 'PAUSED', 'CLOSED'].includes(application.challengeStatus) &&
@@ -1331,8 +1336,7 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
           <p>Overall final deadline: {formatDate(application.overallDeadline, true)}</p>
           {application.status === 'ACCEPTED' && !canStart && (
             <p className="sp-muted">
-              New task starts are unavailable because this challenge is closed, archived, or past
-              its final deadline.
+              New task starts require an open challenge and at least one hour before the final deadline.
             </p>
           )}
           <div className="ws-actions">
@@ -1340,7 +1344,7 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
               <button
                 className="sp-button sp-button-primary"
                 disabled={suspended || busy || !canStart}
-                onClick={() => setConfirm('start')}
+                onClick={() => { setShortenedOffer(null); setAcceptShortened(false); setError(''); setConfirm('start'); }}
               >
                 Start task
               </button>
@@ -1433,6 +1437,7 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
         <Confirm
           title={confirm === 'start' ? 'Start your task now?' : 'Withdraw this application?'}
           busy={busy}
+          confirmDisabled={confirm === 'start' && (!canStart || (Boolean(shortenedOffer) && !acceptShortened))}
           onCancel={() => setConfirm(null)}
           onConfirm={act}
         >
@@ -1441,6 +1446,10 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
               ? `Your ${application.individualTaskDurationDays}-day timer begins after the server confirms this action. Your effective deadline is ${formatDate(new Date(Math.min(now + application.individualTaskDurationDays * 86400000, Date.parse(application.overallDeadline))).toISOString(), true)}. If less time remains, you receive only that remaining time.`
               : 'You can withdraw only before starting. An accepted participant slot will be released. Duplicate applications are not allowed.'}
           </p>
+          {confirm === 'start' && shortenedOffer && <>
+            <p>The normal duration is {shortenedOffer.normalDurationDays} days. The server offers {shortenedOffer.grantedHours.toFixed(2)} hours, ending {formatDate(shortenedOffer.grantedDeadline, true)}.</p>
+            <label><input type="checkbox" checked={acceptShortened} onChange={e => setAcceptShortened(e.target.checked)} /> I accept the shortened task window.</label>
+          </>}
           {error && <p role="alert">{error}</p>}
         </Confirm>
       )}

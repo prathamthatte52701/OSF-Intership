@@ -117,11 +117,16 @@ test('final directive: closed/shortened starts, decision gates, denial navigatio
   await student.goto('/student/login');await student.getByLabel('Email address',{exact:true}).fill(studentEmail);await student.getByLabel('Password',{exact:true}).fill(password);await student.getByRole('button',{name:'Sign in',exact:true}).click();await expect(student).toHaveURL(/student\/dashboard/);
   await mongo.db.collection('evaluations').deleteMany({application_id:applicationId});await mongo.db.collection('submissions').deleteMany({application_id:applicationId});
   await mongo.db.collection('applications').updateOne({_id:applicationId},{$set:{status:'ACCEPTED',started_at:null,individual_deadline:null,candidate_outcome:null}});
-  const overall=new Date(Date.now()+1800000).toISOString();
+  const overall=new Date(Date.now()+4*3600000).toISOString();
   await mongo.db.collection('challenges').updateOne({_id:challengeId},{$set:{status:'CLOSED',overall_deadline:overall}});
   await student.goto(`/student/applications/${applicationId}`);await expect(student.getByRole('button',{name:'Start task',exact:true})).toBeDisabled();
   await mongo.db.collection('challenges').updateOne({_id:challengeId},{$set:{status:'PUBLISHED'}});await student.reload();
+  await mongo.db.collection('challenges').updateOne({_id:challengeId},{$set:{overall_deadline:new Date(Date.now()+1800000).toISOString()}});await student.reload();await expect(student.getByRole('button',{name:'Start task',exact:true})).toBeDisabled();
+  const tooShort=await studentContext.request.post(`/api/student/applications/${applicationId}/start`,{data:{acceptShortenedWindow:true}});expect(tooShort.status()).toBe(409);expect((await tooShort.json()).code).toBe('START_WINDOW_TOO_SHORT');
+  await mongo.db.collection('challenges').updateOne({_id:challengeId},{$set:{overall_deadline:overall}});await student.reload();
   await student.getByRole('button',{name:'Start task',exact:true}).click();await expect(student.getByRole('dialog')).toContainText('only that remaining time');await student.getByRole('dialog').getByRole('button',{name:'Confirm',exact:true}).click();
+  await expect(student.getByRole('dialog').getByRole('button',{name:'Confirm',exact:true})).toBeDisabled();expect((await mongo.db.collection('applications').findOne({_id:applicationId})).status).toBe('ACCEPTED');
+  await student.getByRole('dialog').getByLabel('I accept the shortened task window.').check();await student.getByRole('dialog').getByRole('button',{name:'Confirm',exact:true}).click();
   await expect(student.getByRole('heading',{name:'Submit your work',exact:true})).toBeVisible();expect((await mongo.db.collection('applications').findOne({_id:applicationId})).individual_deadline).toBe(overall);
   await student.getByLabel('GitHub repository URL').fill('https://example.test/final-directive-work');await student.getByRole('button',{name:'Submit work',exact:true}).click();await expect(student.getByRole('heading',{name:'Your submission',exact:true})).toBeVisible();
   await company.goto(`/dashboard/applications/${applicationId}`);await expect(company.getByRole('button',{name:'Publish final evaluation',exact:true})).toBeDisabled();await expect(company.getByRole('button',{name:'Save decision',exact:true})).toBeDisabled();

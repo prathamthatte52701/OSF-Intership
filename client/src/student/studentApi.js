@@ -81,7 +81,7 @@ export const studentApi = {
   applications: () => request('/student/applications'),
   apply: (challengeId) =>
     post(`/student/challenges/${encodeURIComponent(challengeId)}/applications`),
-  startApplication: (id) => post(`/student/applications/${encodeURIComponent(id)}/start`),
+  startApplication: (id, acceptShortenedWindow = false) => post(`/student/applications/${encodeURIComponent(id)}/start`, { acceptShortenedWindow }),
   submission: (id) => request(`/student/applications/${encodeURIComponent(id)}/submission`),
   downloadFile: async (id) => {
     const response = await fetch(`/api/student/applications/${encodeURIComponent(id)}/file`, {

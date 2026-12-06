@@ -10,7 +10,7 @@ function challengeResponse(c) {
     individualTaskDurationDays:c.individual_task_duration_days,evaluationCriteria:c.evaluation_criteria,reference:c.reference,language:c.language,extraInformation:c.extra_information,
     createdAt:c.created_at,updatedAt:c.updated_at};
 }
-const appResponse=a=>({id:a._id,challengeId:a.challenge_id,status:a.status,appliedAt:a.applied_at,startedAt:a.started_at,individualDeadline:a.individual_deadline});
+const appResponse=a=>({id:a._id,challengeId:a.challenge_id,status:a.status,appliedAt:a.applied_at,startedAt:a.started_at,individualDeadline:a.individual_deadline,...a.deadlineShortened!==undefined?{deadlineShortened:a.deadlineShortened,...a.deadlineShortened?{normalDurationDays:a.normalDurationDays,grantedHours:a.grantedHours}:{}}:{}});
 export function createWorkflowRouter({workflow:w,companyAuth,studentAuth}) {
   const r=express.Router();
   r.get('/company/challenges/:id',companyAuth,route(async(req,res)=>res.json({challenge:challengeResponse(await w.read(req.params.id,req.session.company_id))})));
@@ -20,7 +20,7 @@ export function createWorkflowRouter({workflow:w,companyAuth,studentAuth}) {
   for(const [action,to] of Object.entries({publish:'PUBLISHED',pause:'PAUSED',resume:'PUBLISHED',close:'CLOSED',archive:'ARCHIVED'}))r.post(`/company/challenges/:id/${action}`,companyAuth,route(async(req,res)=>res.json({challenge:challengeResponse(await w.transition(req.params.id,to,req.session.company_id))})));
   r.post('/company/challenges/:id/extend-deadline',companyAuth,route(async(req,res)=>res.json({challenge:challengeResponse(await w.edit(req.params.id,{applicationClosesAt:req.body.applicationClosesAt,overallDeadline:req.body.overallDeadline},req.session.company_id))})));
   r.post('/student/challenges/:id/applications',studentAuth,route(async(req,res)=>res.status(201).json({application:appResponse(await w.apply(req.params.id,req.student.student_id))})));
-  r.post('/student/applications/:id/start',studentAuth,route(async(req,res)=>res.json({application:appResponse(await w.start(req.params.id,req.student.student_id))})));
+  r.post('/student/applications/:id/start',studentAuth,route(async(req,res)=>res.json({application:appResponse(await w.start(req.params.id,req.student.student_id,req.body?.acceptShortenedWindow))})));
   r.post('/student/applications/:id/withdraw',studentAuth,route(async(req,res)=>res.json(await w.withdraw(req.params.id,req.student.student_id))));
   for(const [action,accept] of Object.entries({accept:true,reject:false}))r.post(`/company/applications/:id/${action}`,companyAuth,route(async(req,res)=>res.json({application:appResponse(await w.decide(req.params.id,req.session.company_id,accept,req.body?.reason?field(req.body.reason,'Reason',1,2000):''))})));
   r.put('/company/applications/:id/evaluation',companyAuth,route(async(req,res)=>res.json({evaluation:await w.evaluate(req.params.id,req.session.company_id,req.body,false)})));
