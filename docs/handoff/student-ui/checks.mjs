@@ -21,6 +21,22 @@ export default async function checks({ page, problems, root, pages, stage }) {
       assert.ok(await page.evaluate(()=>document.activeElement!==document.body));
     });
   }
+  if(stage==='overview') await check('Overview date range filters real counts/chart and rejects reversed dates',async()=>{
+    await page.goto('/student/dashboard');await page.waitForLoadState('networkidle');
+    const applied=page.locator('.spm-stat').first();
+    await page.waitForFunction(()=>document.querySelector('.spm-stat')?.dataset.value==='4');
+    await page.getByLabel('From',{exact:true}).fill('2026-10-01');
+    await page.getByLabel('To',{exact:true}).fill('2026-10-31');
+    await page.waitForFunction(()=>document.querySelector('.spm-stat')?.dataset.value==='1');
+    assert.equal(await applied.getAttribute('data-value'),'1');
+    assert.ok(await page.locator('table').first().getByText('2026-10-27',{exact:true}).count());
+    await page.getByLabel('From',{exact:true}).fill('2026-12-07');
+    await page.getByRole('alert').filter({hasText:'Choose both dates'}).waitFor();
+    assert.equal(await page.locator('.spm-stats').count(),0);
+    await page.getByLabel('To',{exact:true}).fill('2026-12-06');
+    await page.getByLabel('From',{exact:true}).fill('2026-11-07');
+    await page.waitForFunction(()=>document.querySelector('.spm-stat')?.dataset.value==='4');
+  });
   await check('account menu keyboard/Escape',async()=>{
     const trigger=page.getByRole('button',{name:'Account menu',exact:true});await trigger.click();await page.getByRole('menu',{name:'Student account'}).waitFor();await page.keyboard.press('ArrowDown');await page.keyboard.press('Escape');assert.equal(await trigger.getAttribute('aria-expanded'),'false');assert.ok(await trigger.evaluate(el=>el===document.activeElement));
   });

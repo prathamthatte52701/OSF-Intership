@@ -50,7 +50,8 @@ export function BarChart({ title, items, maxValue, valueLabel = 'Applications' }
     plotWidth = width - left - 12;
   const max = maxValue || Math.max(4, Math.ceil(Math.max(0, ...items.map((x) => x.value)) / 4) * 4),
     step = plotWidth / Math.max(1, items.length),
-    labelEvery = Math.max(1, Math.ceil(items.length / Math.max(2, Math.floor(plotWidth / 70))));
+    tickCount = Math.min(items.length, Math.max(2, Math.floor(plotWidth / 88))),
+    tickIndices = new Set(Array.from({ length: tickCount }, (_, i) => Math.round(i * (items.length - 1) / Math.max(1, tickCount - 1))));
   return (
     <div className="spm-chart" ref={ref}>
       <svg
@@ -95,7 +96,7 @@ export function BarChart({ title, items, maxValue, valueLabel = 'Applications' }
                   {item.fullLabel || item.label}: {item.value}
                 </title>
               </rect>
-              {(i % labelEvery === 0 || i === items.length - 1) && (
+              {tickIndices.has(i) && (
                 <text x={x + step * 0.32} y={height - 25} textAnchor="middle">
                   {item.label}
                 </text>

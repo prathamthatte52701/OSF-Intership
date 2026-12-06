@@ -1,0 +1,30 @@
+[
+  {
+    "name": "overview axe details",
+    "violations": []
+  },
+  {
+    "name": "overview axe serious/critical",
+    "pass": true
+  },
+  {
+    "name": "overview reduced motion and keyboard",
+    "pass": true
+  },
+  {
+    "name": "Overview date range filters real counts/chart and rejects reversed dates",
+    "pass": true
+  },
+  {
+    "name": "account menu keyboard/Escape",
+    "pass": true
+  },
+  {
+    "name": "bell open/close and focus restoration",
+    "pass": true
+  },
+  {
+    "name": "mobile navigation focus trap/Escape",
+    "pass": true
+  }
+]

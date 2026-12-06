@@ -8,7 +8,7 @@ Starting commit: `8eb057f7fc9021fca6225317ec583a3828b1e4f2`; branch main, clean 
 | --- | --- | --- |
 | S0 Scan and baseline | DONE | 8e434c53d054c1b1edc78f5ceffe4c5f915733a0 |
 | S1 Foundation | DONE | cd7dc24e6e04ccff2c272815f99394ae629684ff |
-| Overview | TODO | — |
+| Overview | IN PROGRESS | — |
 | Explore challenges | TODO | — |
 | My applications | TODO | — |
 | My profile | TODO | — |
@@ -64,3 +64,13 @@ S1 IN PROGRESS: ui/ primitives, student-only shell/styles/charts/motion; necessa
 S1 verification in progress: both builds PASS (existing Vite bundle/directive warnings only), six independent logic checks PASS. Latest foundation browser audit captures27 screens (8pages x1440/768/390 +3isolation), zero horizontal overflow/HTTP/console errors, all8 axe serious/critical zero, all8 reduced-motion and keyboard checks PASS, avatar/bell/drawer focus/Escape PASS. Public/company/admin baseline PNG hashes are identical, justifying the additive main.jsx guard. QA repair1 fixed an argument mismatch caused by adding the checker while the earlier harness was still running; repair2 fixed the existing profile footer contrast; browser regression1 restored the established “Workspace navigation” accessible name and ws-content hook, without editing existing tests. Full94 backend and5 browser suites are still running; do not claim completion or start S2 before their result. Exact next step: collect artifacts/student-s1-backend.log and artifacts/student-s1-browser-retest.log; fix any remaining failure, then code/state commit and push S1. Preserve all8 navigation routes, session/profile retry, unread refresh event, own image/initials, sign-out and authentication flows.
 
 S1 DONE: code cd7dc24, both builds PASS,94/94 backend,5/5 existing browser,6/6 independent logic;27 screenshots, zero browser problems,19 new audit/interaction checks PASS, all3 isolation PNGs identical. Commands/output excerpts: student-ui/S1-validation.txt. Next: Overview IN PROGRESS after push verification; before1440 captured in student-ui/overview-before, original shared Dashboard reread, retain date filtering/counts/history/deadlines/activity/Published performance and add computed strength/recommendations without new API.
+
+Overview feature inventory confirmed from original shared Dashboard; before1440 fresh screenshot PASS. Implementation is student-only. Existing counts remain status-at-present for applications applied within range; recent activity remains latest updates as original API. Default30days, previous inclusive equal period via the existing dashboard endpoint only. Existing applications/challenges endpoints supply real deadline names/company and recommendations. No private details shown.
+
+## User-requested push checkpoint
+
+The user requested all current code be pushed now. Preserved incoming company UI commits by fast-forwarding main from7ffa605 to862149f; no company/admin/public source was edited by this student work. The previous S0 company screenshot belongs to the earlier company UI and must not be treated as the baseline for externally changed company code; retain that evidence and establish an updated isolation reference before final QA.
+
+Overview implementation is committed as a checkpoint, still IN PROGRESS for the full master prompt review. Latest combined public/admin builds PASS, independent logic6/6 PASS. The Overview QA run captured1680/1440/1024/768/390 with zero overflow/HTTP/console errors; axe serious/critical zero, reduced motion, keyboard, real date-count/chart change, reversed-date validation, avatar, bell and drawer checks all PASS. Corrected UTF-8 display text in the shell/loading/chart labels after review; rebuilt both clients successfully. Full94/94 backend and5/5 existing browser results are from the completed foundation commit, not a claim of rerunning them on this checkpoint or the externally updated company UI.
+
+Exact next step: finish Overview line-by-line/break review (including ranges beyond3660days; the current dense chart caps generated day bins), refresh post-correction screenshots, then mark Overview DONE with its small state commit. Continue the remaining7pages in the specified order; finish S3 and final report. This push does not claim the entire student redesign is complete.

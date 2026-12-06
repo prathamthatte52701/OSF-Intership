@@ -110,7 +110,7 @@ function BellPanel({ close, go }) {
         </button>
       </div>
       {state.loading ? (
-        <SkeletonRegion label="Loading notificationsâ€¦" />
+        <SkeletonRegion label="Loading notifications…" />
       ) : state.error ? (
         <ErrorState retry={state.refresh}>{state.error.message}</ErrorState>
       ) : (state.data?.notifications || []).length ? (
@@ -134,7 +134,7 @@ function BellPanel({ close, go }) {
           ))}
         </ul>
       ) : (
-        <p>Youâ€™re all caught up.</p>
+        <p>You’re all caught up.</p>
       )}
       <button
         className="sp-button sp-button-secondary"
@@ -282,7 +282,7 @@ export default function StudentShell({ name, email, image, path, go, logout, chi
           <div key={path} className="spm-page-enter">
             {children}
           </div>
-          <footer className="spm-footer">OSF Â· A little progress, every day.</footer>
+          <footer className="spm-footer">OSF · A little progress, every day.</footer>
         </main>
       </div>
     </div>

@@ -1,0 +1,23 @@
+Overview checkpoint validation
+
+Latest combined npm run build: public and admin builds succeeded; existing bundle/directive warnings remain.
+node --test docs/handoff/student-ui/logic.test.mjs: tests6, pass6, fail0.
+
+◇ injected env (9) from .env
+MongoDB connected; atomic operations use multi-document transactions.
+SCREEN overview overview 1680 overflow=0
+SCREEN overview overview 1440 overflow=0
+SCREEN overview overview 1024 overflow=0
+SCREEN overview overview 768 overflow=0
+2:50:58 pm [vite] (client) page reload src/student/ui/charts/Charts.jsx
+2:50:58 pm [vite] (client) page reload src/student/ui/Overview.jsx
+SCREEN overview overview 390 overflow=0
+PASS overview axe serious/critical
+PASS overview reduced motion and keyboard
+PASS Overview date range filters real counts/chart and rejects reversed dates
+PASS account menu keyboard/Escape
+PASS bell open/close and focus restoration
+PASS mobile navigation focus trap/Escape
+{"stage":"overview","screenshots":5,"problems":[]}
+
+The QA screenshots precede the final UTF-8 glyph correction. The subsequent combined build and logic checks passed. Full suites last passed at S1,94 backend and5 browser; not rerun after the external company UI update.

@@ -21,7 +21,7 @@ export function StatusBadge({ value }) {
   const state = stateOf(value);
   return <SeverityBadge level={state.level}>{state.label}</SeverityBadge>;
 }
-export function SkeletonRegion({ label = 'Loading your workspaceâ€¦', shape = 'cards' }) {
+export function SkeletonRegion({ label = 'Loading your workspace…', shape = 'cards' }) {
   return (
     <div className={`spm-skeleton-region spm-skeleton-${shape}`} role="status" aria-label={label}>
       <span className="spm-sr-only">{label}</span>

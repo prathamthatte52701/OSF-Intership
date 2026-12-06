@@ -1,0 +1,15 @@
+{
+  "stage": "overview-before",
+  "widths": [
+    1440
+  ],
+  "snapshots": [
+    {
+      "name": "overview",
+      "width": 1440,
+      "path": "E:\\OSF-Intership\\docs\\handoff\\student-ui\\overview-before\\1440\\overview.png",
+      "sha256": "5780e38b9f35542ced03195cf5473b4ed2afb2709bb8e5716aad27b4e0d08e1e"
+    }
+  ],
+  "problems": []
+}

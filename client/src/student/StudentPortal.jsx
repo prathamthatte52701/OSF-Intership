@@ -18,6 +18,7 @@ import StudentForgotPasswordPage from './StudentForgotPassword.jsx';
 import './student.css';
 import './student-auth.css';
 import Shell from './ui/StudentShell.jsx';
+import Overview from './ui/Overview.jsx';
 import { Toast } from './ui/Primitives.jsx';
 import './ui/momentum.css';
 import {
@@ -251,7 +252,7 @@ function StudentPortalContent({ path, go }) {
         </div>
       )}
       {path === '/student' || path === '/student/dashboard' ? (
-        <Dashboard role="student" go={go} />
+        <Overview profile={profile} go={go} />
       ) : path === '/student/profile' ? (
         <StudentProfilePage
           profile={profile}
