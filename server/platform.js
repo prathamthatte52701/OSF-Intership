@@ -13,6 +13,7 @@ import { hashOtp, hashPassword, newId, newOtp, newSecret, otpMatches, sha256, va
 import { sendStudentOtpEmail, sendStudentPasswordResetEmail } from './mail.js';
 import { failedLoginLimiter, loginBlockedMessage, sendTooMany } from './rateLimits.js';
 import { sessionPolicy, sessionCookie } from './sessions.js';
+import { sessionErrorOptions } from './errors.js';
 
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const validEmail = value => typeof value === 'string' && value.trim().length <= 254 && emailPattern.test(value.trim());
@@ -54,7 +55,7 @@ export function requireStudent(student) {
     if (!session || session.expires_at <= nowMs()) {
       if (session) await student.deleteSession(session.token_hash);
       res.setHeader('Set-Cookie', `${studentCookie}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
-      return res.status(401).json({ error: 'Sign in to continue.' });
+      return res.status(401).json({ error: 'Sign in to continue.', ...sessionErrorOptions(req, 'student') });
     }
     if (!await student.isAccountActive(session.account_id)) {
       return res.status(403).json({ error: 'This student account is not active.' });

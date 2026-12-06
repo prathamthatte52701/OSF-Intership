@@ -1,4 +1,4 @@
-import { handleUnauthorized } from '../api.js';
+import { handleUnauthorized, attachErrorMetadata } from '../api.js';
 
 const jsonHeaders = { 'Content-Type': 'application/json' };
 
@@ -19,6 +19,7 @@ async function request(path, options = {}) {
     );
     error.status = response.status;
     error.retryAfter = retryAfter;
+    attachErrorMetadata(error, result);
     if (response.status === 401) handleUnauthorized('student', path);
     throw error;
   }

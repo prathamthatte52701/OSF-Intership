@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { attachErrorMetadata } from '../api.js';
 export async function request(path, { body, ...options } = {}) {
   const response = await fetch(`/api${path}`, {
     credentials: 'include',
@@ -14,6 +15,7 @@ export async function request(path, { body, ...options } = {}) {
     const error = new Error(data.error || 'The request could not be completed.');
     error.status = response.status;
     error.retryAfter = Number(response.headers.get('Retry-After')) || 0;
+    attachErrorMetadata(error, data);
     if (response.status === 401 && !/^\/(?:admin\/|student\/)?auth\//.test(path)) {
       const login = path.startsWith('/admin/')
         ? '/admin/login'
@@ -45,6 +47,7 @@ export function uploadBinary(path, file, onProgress) {
       else {
         const error = new Error(xhr.response?.error || 'The upload could not be completed.');
         error.status = xhr.status;
+        attachErrorMetadata(error, xhr.response || {});
         reject(error);
       }
     };

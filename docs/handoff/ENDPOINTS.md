@@ -126,3 +126,5 @@ Static declarations; dynamic routes are described in API_CONTRACT.md. Lifecycle 
 | GET | `/api/company/challenges/:id/rankings` | `server/workflow.js:29` |
 
 Backend loop Item 5: POST /api/auth/login, /api/student/auth/login and /api/admin/auth/login each perform one Argon2id verification for an eligible credential or a fixed startup dummy hash. Unknown/ineligible accounts keep their existing generic 401 and failed-login limits. No endpoint or success-response shape changed.
+
+Backend loop Item 2 applies to all API error responses, including JSON parser, upload/download callbacks, guards and rate limiters. Existing `error` text remains; `code` and `next` are added. Session guards distinguish absent role cookie (`UNAUTHENTICATED`) from present invalid/expired/revoked role cookie (`SESSION_EXPIRED`). Non-approved operational company routes return `COMPANY_NOT_APPROVED`, naming the stored approval state. Foreign writes return `ORIGIN_NOT_ALLOWED`. Unknown API paths now return JSON `NOT_FOUND`.

@@ -134,7 +134,7 @@ test('argon2 verify errors are warned about server-side but still return the gen
   const warn = t.mock.method(console, 'warn', () => {});
   const result = await companyLogin(user);
   assert.equal(result.status, 401);
-  assert.deepEqual(result.json, { error: 'The User ID or password is incorrect.' });
+  assert.deepEqual(result.json, { error: 'The User ID or password is incorrect.', code: 'UNAUTHENTICATED', next: 'Log in to continue.' });
   assert.equal(warn.mock.calls.length, 1);
   const logged = warn.mock.calls[0].arguments.join(' ');
   assert.equal(logged.includes('not-a-valid-argon2-hash'), false);

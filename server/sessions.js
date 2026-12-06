@@ -15,7 +15,7 @@ export function protectOrigin(req, _res, next) {
   const adminRoute = /^\/api\/admin(?:\/|$)/.test(req.originalUrl || req.url || '');
   const allowed = (adminRoute ? process.env.ADMIN_APP_ORIGIN || 'http://localhost:4000' : process.env.APP_ORIGIN || 'http://localhost:3000').replace(/\/$/, '');
   const origin = req.get('origin');
-  if ((origin && origin !== allowed) || req.get('sec-fetch-site') === 'cross-site') return next(new InputError('Request origin is not allowed.', 403));
+  if ((origin && origin !== allowed) || req.get('sec-fetch-site') === 'cross-site') return next(new InputError('Request origin is not allowed.', 403, { code: 'ORIGIN_NOT_ALLOWED', next: 'Reload the page and try again.' }));
   // Non-browser API clients do not supply Origin. Browser cross-site requests are rejected above.
   next();
 }

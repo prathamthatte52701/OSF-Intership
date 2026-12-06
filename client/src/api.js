@@ -1,3 +1,10 @@
+export function attachErrorMetadata(error, result) {
+  for (const key of ['code', 'next', 'fields', 'requestId', 'retryAfterSeconds']) {
+    if (result[key] !== undefined) error[key] = result[key];
+  }
+  return error;
+}
+
 async function request(path, options = {}) {
   const response = await fetch(`/api${path}`, {
     credentials: 'include',
@@ -13,6 +20,7 @@ async function request(path, options = {}) {
       : result.error || 'The request could not be completed.');
     error.status = response.status;
     error.retryAfter = retryAfter;
+    attachErrorMetadata(error, result);
     if (response.status === 401) handleUnauthorized('company', path);
     throw error;
   }

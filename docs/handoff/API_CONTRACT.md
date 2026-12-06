@@ -118,3 +118,20 @@ Critical V2 multi-document operations require replica set/sharded MongoDB; unsup
 Backend loop Item 4: the workflow router is the sole owner of application apply/start, challenge create/edit/publish/close and evaluation writes. Unreachable platform duplicates were removed; contracts, authentication and the live company challenge list are unchanged. Cleanup proof: ITEM4_CLEANUP_PROOF.md.
 
 Backend loop Item 5: all three sign-in routes share one startup dummy Argon2id hash with normal credential costs. Unknown, inactive, unverified or password-setup-incomplete accounts still verify once before the existing generic 401; limiter behavior is unchanged. cross-spawn updated within major 7; no dependency added.
+
+## Standard API errors (backend loop Item 2)
+
+Existing `error` strings remain. Every error JSON adds `code` and `next`; success responses are unchanged.
+
+| Status | Default code | Additional fields |
+| --- | --- | --- |
+| 400 | VALIDATION_FAILED | fields: field-to-message map; _form for legacy cross-field validation |
+| 401 | UNAUTHENTICATED; SESSION_EXPIRED when a role cookie is present but invalid | none |
+| 403 | PERMISSION_DENIED; COMPANY_NOT_APPROVED; ORIGIN_NOT_ALLOWED | none |
+| 404 | NOT_FOUND | none |
+| 409 | CONFLICT | none |
+| 413 | TOO_LARGE | none |
+| 429 | RATE_LIMITED | retryAfterSeconds, matching Retry-After header |
+| 500 | SERVER_ERROR | requestId, also logged server-side; unexpected error text stays generic |
+
+Other retained statuses (such as expired setup link 410) use REQUEST_FAILED with existing safe text; upstream/unavailable 5xx use SERVER_ERROR plus requestId. Explicit route codes/next and controlled details are supported by InputError options. No cookie flags, session lifetimes, limiter storage or visual design change. The three fetch helpers and binary upload helper expose metadata on thrown errors while retaining existing messages/status/retryAfter behavior. Non-approved company guidance names PENDING_APPROVAL, UNDER_REVIEW, MORE_INFORMATION_REQUIRED, REJECTED or SUSPENDED as applicable.

@@ -19,6 +19,7 @@ import { sendOtpEmail, sendPasswordChangedEmail, sendSetupEmail } from './mail.j
 import { hashOtp, hashPassword, newId, newOtp, newSecret, newUserId, otpMatches, sha256, validatePassword, verifyPassword, verifyLoginPassword, cookieValue } from './security.js';
 import { InputError, validateCompanyProfile, validateRegistration } from './validation.js';
 import { registrationV2, INDUSTRIES, COMPANY_SIZES, POLICIES } from './registration.js';
+import { errorResponses, sessionErrorOptions } from './errors.js';
 
 // MongoDB is the only database (MONGODB_URI). See server/README.md and repositories/index.js.
 const { conn, auth, challenges, student, applications, assessments, governance } = await createRepositories();
@@ -43,6 +44,7 @@ if (!process.env.OTP_HMAC_SECRET) {
 
 app.disable('x-powered-by');
 app.use(helmet({ crossOriginResourcePolicy: { policy: 'same-site' } }));
+app.use(errorResponses);
 app.use(express.json({ limit: '32kb' }));
 if (process.env.TRUST_PROXY) {
   const hops = Number(process.env.TRUST_PROXY);
@@ -82,7 +84,7 @@ async function requireAuth(req, res, next) {
   if (!session || session.expires_at <= now()) {
     if (session) await auth.deleteSession(session.token_hash);
     res.setHeader('Set-Cookie', `${cookieName}=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
-    return res.status(401).json({ error: 'Sign in to continue.' });
+    return res.status(401).json({ error: 'Sign in to continue.', ...sessionErrorOptions(req, 'company') });
   }
   req.session = session;
   next();
@@ -91,7 +93,12 @@ const requireApproved = asyncRoute(async (req, res, next) => {
   await requireAuth(req, res, () => {
     Promise.resolve().then(async()=>{
       const c = await conn.db.collection('companies').findOne({ _id: req.session.company_id });
-      if (c?.approval_status !== 'APPROVED') throw new InputError('Company approval is required for operational access.', 403);
+      if (c?.approval_status !== 'APPROVED') {
+        const state = c?.approval_status || 'UNKNOWN';
+        throw new InputError(`Company approval is required for operational access. Current state: ${state}.`, 403, {
+          code: 'COMPANY_NOT_APPROVED', next: `Open the approval status page to see what is needed for ${state}.`,
+        });
+      }
       next();
     }).catch(next);
   });
@@ -347,14 +354,15 @@ if (process.env.NODE_ENV !== 'test') {
   assessmentExpirySweep.unref();
 }
 
-app.use((error, _req, res, _next) => {
+app.use('/api', (_req, _res, next) => next(new InputError('Not found.', 404)));
+app.use((error, req, res, _next) => {
   // Only InputError carries a message written for clients; everything else is logged here and kept generic.
-  if (error instanceof InputError) return res.status(error.status).json({ error: error.message });
+  if (error instanceof InputError) return res.status(error.status).json({ ...error.details, error: error.message, code: error.code, next: error.next, fields: error.fields });
   let status = 500; let message = 'Something went wrong. Please try again.';
   if (error?.type === 'entity.too.large') { status = 413; message = 'The request is too large.'; }
   else if (error?.type?.startsWith('entity.') || error instanceof SyntaxError) { status = 400; message = 'The request could not be read.'; }
   else if (error?.code === 11000) { status = 409; message = 'This record already exists.'; }
-  if (status >= 500) console.error(`OSF API request failed (${error?.code || error?.name || 'Error'}).`);
+  req.osfErrorKind = typeof error?.code === 'number' ? error.code : error?.name || 'Error';
   res.status(status).json({ error: message });
 });
 

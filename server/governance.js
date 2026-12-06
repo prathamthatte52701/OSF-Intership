@@ -5,6 +5,7 @@ import { sessionCookie, sessionPolicy } from './sessions.js';
 import { InputError, validateCompanyProfile } from './validation.js';
 import { field, registrationV2, POLICIES } from './registration.js';
 import { failedLoginLimiter, sendTooMany } from './rateLimits.js';
+import { sessionErrorOptions } from './errors.js';
 
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth, requireStudentAuth }) {
@@ -14,7 +15,7 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
     const token = cookieValue(req, 'osf_admin_session');
     const session = token && await collection('admin_sessions').findOne({ token_hash: sha256(token), expires_at: { $gt: Date.now() } });
     const user = session && await collection('admin_users').findOne({ _id: session.admin_id, account_status: 'ACTIVE' });
-    if (!user) throw new InputError('Admin sign-in required.', 401);
+    if (!user) throw new InputError('Admin sign-in required.', 401, sessionErrorOptions(req, 'admin'));
     req.admin = { id: user._id, email: user.email, name: user.full_name || user.name || 'OSF Admin', sessionId: session._id }; next();
   });
   r.post('/admin/auth/login', route(async (req, res) => {

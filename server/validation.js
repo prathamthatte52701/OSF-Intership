@@ -10,7 +10,10 @@ const normalizeName = value => String(value).normalize('NFC').trim();
 const matchesName = (candidate, value) => normalizeName(candidate).localeCompare(normalizeName(value), 'en-IN', { sensitivity: 'accent' }) === 0;
 
 export class InputError extends Error {
-  constructor(message, status = 400) { super(message); this.status = status; }
+  constructor(message, status = 400, { code, next, fields, details } = {}) {
+    super(message); this.status = status;
+    this.code = code; this.next = next; this.fields = fields; this.details = details;
+  }
 }
 
 const clean = (value, max = 200) => typeof value === 'string' ? value.trim().replace(/\s+/g, ' ').slice(0, max) : '';
