@@ -25,6 +25,7 @@ const PATHS = {
   more: 'M5 12h.01M12 12h.01M19 12h.01',
   plus: 'M12 5v14M5 12h14',
   search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3',
+  eye: 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',
   keyboard: 'M3 6h18v12H3zM7 10h.01M11 10h.01M15 10h.01M7 14h10',
 };
 
@@ -79,7 +80,7 @@ export function PageStrip({ title, description, accent, counters = [], action })
         <p>{description}</p>
       </div>
       {counters.length > 0 && (
-        <dl className="cp-counters">
+        <dl className="cp-counters ws-kpis">
           {counters.map(([name, value]) => (
             <div key={name}>
               <dd>{value}</dd>
@@ -330,7 +331,8 @@ export function useSlashSearch(ref) {
       )
         return;
       e.preventDefault();
-      ref.current?.focus();
+      const el = ref.current;
+      (el?.matches?.('input') ? el : el?.querySelector('input'))?.focus();
     };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);

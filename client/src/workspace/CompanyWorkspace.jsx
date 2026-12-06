@@ -1,6 +1,9 @@
 import React, { useEffect, useState } from 'react';
 import CompanyShell from '../company/CompanyShell.jsx';
 import Challenges from '../company/pages/Challenges.jsx';
+import Applicants from '../company/pages/Applicants.jsx';
+import Dashboard from '../company/pages/Dashboard.jsx';
+import Evaluation from '../company/pages/Evaluation.jsx';
 import ApprovalGate from '../company/pages/ApprovalGate.jsx';
 import { useResource, mutate, request, uploadBinary, formatDate, label } from './api.js';
 import {
@@ -15,12 +18,12 @@ import {
   useAction,
   Confirm,
 } from './UI.jsx';
-import { Dashboard, Notifications, PrivacyCenter, AccountSettings } from './SharedPages.jsx';
+import { Notifications, PrivacyCenter, AccountSettings } from './SharedPages.jsx';
 import { INDIAN_STATES, citiesForState } from '../india.js';
 import SkillVerificationPage from '../company/SkillVerificationPage.jsx';
 import AssessmentFormPage from '../company/AssessmentFormPage.jsx';
 import { AttemptsList, AttemptDetail } from '../company/AssessmentAttemptsPage.jsx';
-import { ChallengeEditor, ApplicantList, ApplicationReview } from './CompanyChallenges.jsx';
+import { ChallengeEditor } from './CompanyChallenges.jsx';
 import '../company/company.css';
 export default function CompanyWorkspace({ path, go, account, logout, onProfileUpdated }) {
   const approval = useResource('/company/approval');
@@ -73,7 +76,7 @@ export default function CompanyWorkspace({ path, go, account, logout, onProfileU
   else if (!approved || clean === '/dashboard/approval')
     page = <ApprovalGate state={approval} go={go} />;
   else if (['/dashboard', '/dashboard/overview', '/dashboard/activity'].includes(clean))
-    page = <Dashboard role="company" go={go} />;
+    page = <Dashboard go={go} />;
   else if (clean === '/dashboard/challenges') page = <Challenges go={go} />;
   else if (
     clean === '/dashboard/challenges/new' ||
@@ -88,9 +91,9 @@ export default function CompanyWorkspace({ path, go, account, logout, onProfileU
       />
     );
   else if (/^\/dashboard\/challenges\/[^/]+\/applicants$/.test(clean))
-    page = <ApplicantList id={parts[3]} go={go} />;
+    page = <Applicants id={parts[3]} go={go} />;
   else if (/^\/dashboard\/applications\/[^/]+$/.test(clean))
-    page = <ApplicationReview id={parts[3]} go={go} />;
+    page = <Evaluation id={parts[3]} go={go} />;
   else if (clean.startsWith('/dashboard/privacy'))
     page = (
       <PrivacyCenter
