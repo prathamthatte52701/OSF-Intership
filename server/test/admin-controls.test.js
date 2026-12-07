@@ -125,3 +125,27 @@ test('admin exports cap rows and mark truncation even when a concurrent insert m
   assert.equal(result.status, 200); assert.equal(result.headers.get('x-export-truncated'), 'true'); assert.equal(result.headers.get('x-export-row-limit'), '5000');
   assert.equal(result.text.split('\r\n').length, 5001);
 });
+
+test('admin challenge pagination reaches all 151 rows and applies global search/status before paging', { skip }, async () => {
+  const f = await workflowFixture(db), stamp = new Date().toISOString();
+  await db.collection('challenges').deleteOne({ _id: f.challenge });
+  await db.collection('challenges').insertMany(Array.from({ length: 151 }, (_, i) => ({
+    _id: `${f.company}-${String(i).padStart(3, '0')}`, company_id: f.company,
+    role_title: `Boundary ${i}`, status: i % 2 ? 'PAUSED' : 'PUBLISHED', created_at: stamp,
+    overall_deadline: new Date(Date.now() + 86400000).toISOString(),
+  })));
+  const seen = [];
+  for (let page = 1; page <= 6; page++) {
+    const result = await api(`/admin/challenges?companyId=${f.company}&page=${page}&limit=30`, { cookie: f.adminCookie });
+    assert.equal(result.status, 200); assert.equal(result.body.total, 151);
+    assert.equal(result.body.challenges.length, page === 6 ? 1 : 30);
+    seen.push(...result.body.challenges.map(c => c._id));
+  }
+  assert.equal(new Set(seen).size, 151);
+  const result = await api(`/admin/challenges?companyId=${f.company}&search=Boundary%20150&status=ACTIVE&limit=30`, { cookie: f.adminCookie });
+  assert.equal(result.body.total, 1); assert.equal(result.body.challenges[0].role_title, 'Boundary 150');
+  assert.equal((await api(`/admin/challenges?companyId=${f.company}&search=Boundary%20150&status=PAUSED`, { cookie: f.adminCookie })).body.total, 0);
+  for (const query of ['page=0', 'page=-1', 'page=1.5', 'limit=0', 'limit=101', 'limit=no']) {
+    assert.equal((await api(`/admin/challenges?${query}`, { cookie: f.adminCookie })).status, 400);
+  }
+});

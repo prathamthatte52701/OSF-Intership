@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useResource, mutate, formatDate } from '../../workspace/api.js';
 import { Field, Select, useAction } from '../../workspace/UI.jsx';
 import { FormField, fieldErrors } from '../../ui/states/index.js';
@@ -11,7 +11,6 @@ import {
   Region,
   StatusPill,
   Toast,
-  usePaged,
   StateNoResults,
 } from '../ui/kit.jsx';
 import { stateOf } from '../ui/severity.js';
@@ -62,7 +61,6 @@ const Requirements = ({ challenge }) => (
 const shown = (c) => (c.status === 'PUBLISHED' && c.isExpired ? 'EXPIRED' : c.status);
 
 export default function Challenges() {
-  const state = useResource('/admin/challenges');
   const action = useAction();
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
@@ -70,21 +68,18 @@ export default function Challenges() {
   const [closing, setClosing] = useState(null);
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
+  const [page, setPage] = useState(1);
+  const limit = 30;
+  const query = new URLSearchParams({ page: String(page), limit: String(limit), ...(search ? { search } : {}), ...(status ? { status } : {}) });
+  const state = useResource(`/admin/challenges?${query}`);
+  const total = state.data?.total || 0;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  useEffect(() => {
+    if (!state.loading && !state.error && state.data && page > totalPages) setPage(totalPages);
+  }, [state.data, state.loading, state.error, page, totalPages]);
 
   const companyName = (c) => c.companyName || `Company …${String(c.company_id).slice(-6)}`;
-  const rows = (state.data?.challenges || []).filter(
-    (c) =>
-      (!status ||
-        (status === 'ACTIVE'
-          ? c.isActive
-          : status === 'EXPIRED'
-            ? c.isExpired
-            : c.status === status)) &&
-      String(c.role_title || '')
-        .toLowerCase()
-        .includes(search.toLowerCase()),
-  );
-  const paged = usePaged(rows, `${search}|${status}`);
+  const rows = state.data?.challenges || [];
   const exportQuery = new URLSearchParams({
     ...(search ? { search } : {}),
     ...(status ? { status } : {}),
@@ -144,11 +139,11 @@ export default function Challenges() {
       <Toast error={!closing && action.error} message={action.message} />
       <Card>
         <div className="ap-filters">
-          <Field label="Search title" value={search} onChange={(e) => setSearch(e.target.value)} />
+          <Field label="Search title" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
           <Select
             label="Status"
             value={status}
-            onChange={(e) => setStatus(e.target.value)}
+            onChange={(e) => { setStatus(e.target.value); setPage(1); }}
             options={[
               ['', 'All statuses'],
               ...FILTERS.map((v) => [v, v === 'ACTIVE' ? 'Active' : stateOf('challenge', v).text]),
@@ -162,7 +157,7 @@ export default function Challenges() {
             <>
               {view === 'board' ? (
                 <div className="ap-board">
-                  {paged.rows.map((c) => (
+                  {rows.map((c) => (
                     <article className="ap-card" key={c._id}>
                       <StatusPill kind="challenge" value={shown(c)} />
                       <h2>{c.role_title}</h2>
@@ -188,7 +183,7 @@ export default function Challenges() {
                   <DataTable
                     label="Platform challenges"
                     rowKey="_id"
-                    rows={paged.rows}
+                    rows={rows}
                     columns={[
                       {
                         title: 'Title',
@@ -226,7 +221,13 @@ export default function Challenges() {
                   />
                 </Card>
               )}
-              {paged.pager}
+              <div className="ap-pager">
+                <span>Page {page} of {totalPages} ({total} total)</span>
+                <div className="ap-actions">
+                  <button type="button" className="ap-btn" disabled={state.loading || page <= 1} onClick={() => setPage(p => p - 1)}>Previous</button>
+                  <button type="button" className="ap-btn" disabled={state.loading || page >= totalPages} onClick={() => setPage(p => p + 1)}>Next</button>
+                </div>
+              </div>
             </>
           ) : (
             <Card>
