@@ -17,7 +17,7 @@ export function attachErrorMetadata(error, result) {
 }
 
 async function request(path, options = {}) {
-  const response = await fetch(`/api${path}`, {
+  const response = await osfFetch(`/api${path}`, {
     credentials: 'include',
     ...options,
     headers: { 'Content-Type': 'application/json', ...options.headers },

@@ -1,13 +1,33 @@
 // One fetch layer for every portal: hard timeout, offline guard, network monitor and session events.
 const listeners = new Set();
-let online = typeof navigator === 'undefined' ? true : navigator.onLine;
+let online = typeof navigator === 'undefined' || navigator.onLine !== false;
 let failures = 0;
 let lastOk = Date.now();
+let recoveryTimer = null;
+let recoveryDelay = 1000;
+let probe = null;
+let probeController = null;
+
+function stopRecovery() {
+  clearTimeout(recoveryTimer);
+  recoveryTimer = null;
+}
+function scheduleRecovery() {
+  if (online || !listeners.size || recoveryTimer || probe || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+  recoveryTimer = setTimeout(() => {
+    recoveryTimer = null;
+    void retryConnection();
+  }, recoveryDelay);
+}
 
 export const netState = () => ({ online, lastOk });
 export function onNet(fn) {
   listeners.add(fn);
-  return () => listeners.delete(fn);
+  scheduleRecovery();
+  return () => {
+    listeners.delete(fn);
+    if (!listeners.size) { stopRecovery(); probeController?.abort(); }
+  };
 }
 const emit = () => listeners.forEach((fn) => fn({ online, lastOk }));
 function set(next) {
@@ -15,11 +35,12 @@ function set(next) {
   online = next;
   emit();
   window.dispatchEvent(new Event(next ? 'osf:online' : 'osf:offline'));
+  if (next) stopRecovery();
+  else scheduleRecovery();
 }
 if (typeof window !== 'undefined') {
   window.addEventListener('online', () => {
-    failures = 0;
-    set(true);
+    void retryConnection();
   });
   window.addEventListener('offline', () => set(false));
 }
@@ -31,10 +52,40 @@ const networkFailed = () => {
 };
 const networkOk = () => {
   failures = 0;
+  recoveryDelay = 1000;
   lastOk = Date.now();
   if (!online) set(true);
   else emit();
 };
+
+// Reachability only: this safe GET never retries an application mutation. HTTP errors
+// prove the server is reachable; authorization and application errors keep their own handling.
+export async function retryConnection() {
+  if (probe) return probe;
+  stopRecovery();
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+  const controller = new AbortController();
+  probeController = controller;
+  const timeout = setTimeout(() => controller.abort(), 5000);
+  probe = (async () => {
+    try {
+      await fetch('/api/health', { method: 'GET', credentials: 'include', cache: 'no-store', signal: controller.signal });
+      networkOk();
+      return true;
+    } catch {
+      return false;
+    } finally {
+      clearTimeout(timeout);
+      probeController = null;
+    }
+  })();
+  try { return await probe; }
+  finally {
+    probe = null;
+    if (!online) recoveryDelay = Math.min(recoveryDelay * 2, 30000);
+    scheduleRecovery();
+  }
+}
 
 export const REQUEST_TIMEOUT_MS = 30000;
 const fail = (message, code) => Object.assign(new Error(message), { code, status: 0 });
@@ -54,7 +105,8 @@ export async function osfFetch(url, options = {}) {
   const controller = new AbortController();
   const outer = options.signal;
   const forward = () => controller.abort();
-  outer?.addEventListener('abort', forward);
+  if (outer?.aborted) controller.abort();
+  else outer?.addEventListener('abort', forward);
   let timedOut = false;
   const timer = setTimeout(() => {
     timedOut = true;

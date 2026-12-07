@@ -1,5 +1,6 @@
 // Forced-state checks for the admin and company portals on a throwaway database.
-process.on('unhandledRejection', (e) => console.log('IGNORED', String(e?.message).split(String.fromCharCode(10))[0]));
+const unhandled = [];
+process.on('unhandledRejection', (e) => { unhandled.push(e); console.error('UNHANDLED', String(e?.message).split(String.fromCharCode(10))[0]); });
 // Usage: node --env-file=<repo .env> docs/handoff/ui-states/run.mjs
 import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +13,7 @@ import { bootstrapAdmin } from '../../../server/scripts/bootstrap-admin.js';
 import { hashPassword } from '../../../server/security.js';
 
 const repo = fileURLToPath(new URL('../../..', import.meta.url));
-const out = resolve(repo, 'docs/handoff/ui-states');
+const out = resolve(repo, process.env.OSF_UI_STATE_OUTPUT || 'docs/handoff/ui-states');
 const password = 'BrowserOnly!2026', adminEmail = 'browser-admin@example.test';
 process.env.NODE_ENV = 'test';
 process.env.APP_ORIGIN = 'http://127.0.0.1:3010';
@@ -120,17 +121,17 @@ try {
     await page.getByRole('table').waitFor();
   });
   await check('admin 7 Permission denied and not found look identical', async () => {
-    await page.route('**/api/admin/challenges', (r) => r.fulfill(json(403, { error: 'Forbidden.', code: 'PERMISSION_DENIED' })));
+    await page.route('**/api/admin/challenges?*', (r) => r.fulfill(json(403, { error: 'Forbidden.', code: 'PERMISSION_DENIED' })));
     await go('/admin/challenges');
     await page.getByRole('heading', { name: 'We could not open this' }).waitFor();
     const a = await page.locator('.osf-state').innerText();
     await shot(page, 'admin', 'permission-denied');
-    await page.unroute('**/api/admin/challenges');
-    await page.route('**/api/admin/challenges', (r) => r.fulfill(json(404, { error: 'Not found.', code: 'NOT_FOUND' })));
+    await page.unroute('**/api/admin/challenges?*');
+    await page.route('**/api/admin/challenges?*', (r) => r.fulfill(json(404, { error: 'Not found.', code: 'NOT_FOUND' })));
     await go('/admin/challenges');
     await page.getByRole('heading', { name: 'We could not open this' }).waitFor();
     must(a === (await page.locator('.osf-state').innerText()), '403 and 404 differ');
-    await page.unroute('**/api/admin/challenges');
+    await page.unroute('**/api/admin/challenges?*');
   });
   await check('admin 5 Slow: still loading at 3s, stalled with Retry and Cancel at 9s', async () => {
     await page.route('**/api/admin/audit-logs', async (r) => { await new Promise((d) => setTimeout(d, 10500)); await r.continue().catch(() => {}); });
@@ -231,12 +232,12 @@ try {
     await page.keyboard.press('Escape');
   });
   await check('admin 3b Render crash is caught, shell stays', async () => {
-    await page.route('**/api/admin/challenges', (r) => r.fulfill(json(200, { challenges: 'not-a-list' })));
+    await page.route('**/api/admin/challenges?*', (r) => r.fulfill(json(200, { challenges: 'not-a-list' })));
     await go('/admin/challenges');
     await page.getByRole('heading', { name: 'This page hit a problem' }).waitFor();
     must(await page.getByRole('navigation', { name: 'admin navigation' }).isVisible(), 'sidebar gone');
     await shot(page, 'admin', 'render-crash');
-    await page.unroute('**/api/admin/challenges');
+    await page.unroute('**/api/admin/challenges?*');
   });
   await check('admin reduced motion: skeleton and toast animation off', async () => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
@@ -338,4 +339,4 @@ try {
   await backend.closeDatabase();
   await mongo.drop();
 }
-process.exit(0);
+process.exit(fails.length || unhandled.length ? 1 : 0);

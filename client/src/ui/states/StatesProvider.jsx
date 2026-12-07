@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { netState, onNet } from './http.js';
+import { netState, onNet, retryConnection } from './http.js';
 import { useDialog } from '../useDialog.js';
 
 const Ctx = createContext({ toast: () => {}, online: true });
@@ -69,6 +69,8 @@ export function StatesProvider({ children }) {
 
 // Renders the shared overlays. Portal shells put it inside their root, so the theme variables apply.
 export function StatesHost({ className = '', shell = false }) {
+  const [retrying, setRetrying] = useState(false);
+  const [retryFailed, setRetryFailed] = useState(false);
   const { toasts, dismiss, online, lastOk, session, closeSession, registerShell, shells } =
     useContext(Ctx);
   useEffect(() => (shell && registerShell ? registerShell() : undefined), [shell]);
@@ -84,6 +86,12 @@ export function StatesHost({ className = '', shell = false }) {
             {new Date(lastOk).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' })}.
             Changes are paused until the connection returns.
           </span>
+          <button type="button" className="osf-btn" disabled={retrying} onClick={async () => {
+            setRetrying(true);
+            try { setRetryFailed(!await retryConnection()); }
+            finally { setRetrying(false); }
+          }}>{retrying ? 'Checking connection…' : 'Retry connection'}</button>
+          {retryFailed && <span>Connection is still unavailable. Try again shortly.</span>}
         </div>
       )}
       <div className="osf-toasts" aria-live="polite">
