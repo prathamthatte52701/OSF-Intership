@@ -25,22 +25,25 @@ import AssessmentFormPage from '../company/AssessmentFormPage.jsx';
 import { AttemptsList, AttemptDetail } from '../company/AssessmentAttemptsPage.jsx';
 import { ChallengeEditor } from './CompanyChallenges.jsx';
 import '../company/company.css';
+import { hasEstablishedSession } from '../ui/states/http.js';
 export default function CompanyWorkspace({ path, go, account, logout, onProfileUpdated }) {
   const approval = useResource('/company/approval');
   const [logoutError, setLogoutError] = useState('');
   useEffect(() => {
     const refresh = () => approval.refresh();
     window.addEventListener('focus', refresh);
+    window.addEventListener('osf:session-restored', refresh);
     const timer = setInterval(refresh, 30000);
     return () => {
       window.removeEventListener('focus', refresh);
+      window.removeEventListener('osf:session-restored', refresh);
       clearInterval(timer);
     };
   }, []);
   useEffect(() => approval.refresh(), [path]);
   useEffect(() => {
     // A session that ended while signed in is handled by the sign-in dialog; only a never-signed-in visit redirects.
-    if (approval.error?.status === 401 && sessionStorage.getItem('osf-authed-company') !== '1')
+    if (approval.error?.status === 401 && !hasEstablishedSession('company'))
       go('/login');
   }, [approval.error]);
   const approved = approval.data?.approvalStatus === 'APPROVED';
@@ -141,7 +144,7 @@ export default function CompanyWorkspace({ path, go, account, logout, onProfileU
       <Feedback error={logoutError} />
       {approval.loading && !approval.data ? (
         <Resource state={approval}>{() => null}</Resource>
-      ) : approval.error ? (
+      ) : approval.error && !(approval.error.status === 401 && approval.data && hasEstablishedSession('company')) ? (
         <Resource state={approval}>{() => null}</Resource>
       ) : (
         page

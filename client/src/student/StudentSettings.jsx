@@ -104,6 +104,11 @@ function ConfirmDialog({ open, title, confirmLabel, busy, onConfirm, onCancel, c
 
 export function StudentSettingsPage({ session, profile, onLogout, onProfileSaved, notify }) {
   const [form, setForm] = useState({ currentPassword: '', newPassword: '', confirmation: '' });
+  useEffect(() => {
+    const clear = e => { if (e.detail.role === 'student') setForm({ currentPassword: '', newPassword: '', confirmation: '' }); };
+    window.addEventListener('osf:session-expired', clear);
+    return () => window.removeEventListener('osf:session-expired', clear);
+  }, []);
   const [passwordError, setPasswordError] = useState('');
   const [passwordBusy, setPasswordBusy] = useState(false);
   const [confirmAll, setConfirmAll] = useState(false);

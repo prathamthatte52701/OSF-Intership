@@ -21,7 +21,7 @@ async function request(path, options = {}) {
     error.status = response.status;
     error.retryAfter = retryAfter;
     attachErrorMetadata(error, result);
-    if (response.status === 401) handleUnauthorized('student', path, result.code, options.method);
+    if (response.status === 401) handleUnauthorized('student', path, result.code, options.method, response.sessionHandled);
     throw error;
   }
   return result;
@@ -85,13 +85,14 @@ export const studentApi = {
   startApplication: (id, acceptShortenedWindow = false) => post(`/student/applications/${encodeURIComponent(id)}/start`, { acceptShortenedWindow }),
   submission: (id) => request(`/student/applications/${encodeURIComponent(id)}/submission`),
   downloadFile: async (id) => {
-    const response = await fetch(`/api/student/applications/${encodeURIComponent(id)}/file`, {
+    const response = await osfFetch(`/api/student/applications/${encodeURIComponent(id)}/file`, {
       credentials: 'include',
     });
     if (!response.ok) {
       const payload = await response.json().catch(() => ({}));
       const error = new Error(payload.error || 'The file could not be downloaded.');
       error.status = response.status;
+      attachErrorMetadata(error, payload);
       throw error;
     }
     const disposition = response.headers.get('Content-Disposition') || '';

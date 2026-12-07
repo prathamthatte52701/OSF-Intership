@@ -1,6 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useResource, mutate, formatDate } from '../../workspace/api.js';
 import { Field, useAction } from '../../workspace/UI.jsx';
+import { clearLocalSession } from '../../ui/states/http.js';
 import {
   Card,
   ConfirmDialog,
@@ -20,6 +21,13 @@ export default function Settings({ go, name, email }) {
     [password, setPassword] = useState(''),
     [confirmation, setConfirmation] = useState(''),
     [confirm, setConfirm] = useState(null);
+  useEffect(() => {
+    const clear = e => { if (e.detail.role === 'admin') { setCurrent(''); setPassword(''); setConfirmation(''); } };
+    const restored = () => sessions.refresh();
+    window.addEventListener('osf:session-expired', clear);
+    window.addEventListener('osf:session-restored', restored);
+    return () => { window.removeEventListener('osf:session-expired', clear); window.removeEventListener('osf:session-restored', restored); };
+  }, []);
   const sessionBadge = (s) =>
     s.current ? (
       <SeverityBadge level="success" text="This device" />
@@ -36,7 +44,7 @@ export default function Settings({ go, name, email }) {
       }
       await mutate(`/admin/auth/sessions/${confirm.id}`, undefined, 'DELETE');
       setConfirm(null);
-      if (confirm.current) go('/admin/login');
+      if (confirm.current) clearLocalSession('admin');
       else sessions.refresh();
     }, 'Session revoked.');
   return (

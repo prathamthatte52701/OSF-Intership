@@ -15,6 +15,7 @@ export function useDialog({ onCancel, busy = false, initialFocus = '.btn-primary
     const root = ref.current;
     (root?.querySelector(initialFocus) || root?.querySelector(FOCUSABLE))?.focus();
     const onKey = event => {
+      if (!root || !root.getClientRects().length || getComputedStyle(root).visibility === 'hidden') return;
       if (event.key === 'Escape') {
         event.preventDefault();
         if (!busyRef.current) cancelRef.current?.();

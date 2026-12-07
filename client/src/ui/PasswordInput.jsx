@@ -1,10 +1,15 @@
-import React, { forwardRef, useId, useState } from 'react';
+import React, { forwardRef, useEffect, useId, useState } from 'react';
 import './password-input.css';
 
 const PasswordInput = forwardRef(function PasswordInput({ id, visibilityLabel = 'password', disabled, ...props }, ref) {
   const generatedId = useId();
   const inputId = id || generatedId;
   const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    const hide = () => setVisible(false);
+    window.addEventListener('osf:session-expired', hide);
+    return () => window.removeEventListener('osf:session-expired', hide);
+  }, []);
   const hideOnEscape = event => {
     if (event.key === 'Escape' && visible) {
       event.preventDefault();

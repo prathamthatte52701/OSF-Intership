@@ -129,6 +129,25 @@ function StudentPortalContent({ path, go }) {
     };
   }, [session?.email]);
 
+  useEffect(() => {
+    const restored = async () => {
+      try {
+        const next = await studentApi.session();
+        setSession(next);
+        if (!profile) {
+          const result = await studentApi.profile();
+          setProfile(result.profile);
+          setProfileError('');
+        }
+      } catch (error) {
+        // Keep existing unsaved fields mounted if a refresh fails again.
+        setNotice({ tone: 'error', message: errorMessage(error) });
+      }
+    };
+    window.addEventListener('osf:session-restored', restored);
+    return () => window.removeEventListener('osf:session-restored', restored);
+  }, [profile]);
+
   const notify = (tone, message) => {
     setNotice({ tone, message });
 

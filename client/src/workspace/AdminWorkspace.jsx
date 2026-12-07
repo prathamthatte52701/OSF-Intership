@@ -14,14 +14,20 @@ import Settings from '../admin/pages/Settings.jsx';
 import { EmptyState, Toast } from '../admin/ui/kit.jsx';
 import { useResource, mutate } from './api.js';
 import { Resource, useAction } from './UI.jsx';
+import { hasEstablishedSession } from '../ui/states/http.js';
 export default function AdminWorkspace({ path, go }) {
   const session = useResource('/admin/auth/session'),
     action = useAction(),
     clean = path.split('?')[0];
   useEffect(() => {
-    if (session.error?.status === 401 && clean !== '/admin/login') go('/admin/login');
+    if (session.error?.status === 401 && !hasEstablishedSession('admin') && clean !== '/admin/login') go('/admin/login');
     if (session.data?.authenticated && clean === '/admin/login') go('/admin');
   }, [session.data, session.error, clean]);
+  useEffect(() => {
+    const refresh = () => session.refresh();
+    window.addEventListener('osf:session-restored', refresh);
+    return () => window.removeEventListener('osf:session-restored', refresh);
+  }, []);
   if (clean === '/admin/login')
     return (
       <>

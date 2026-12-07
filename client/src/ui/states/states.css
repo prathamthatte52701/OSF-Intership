@@ -218,6 +218,11 @@
 }
 
 /* offline strip, toasts, dialog */
+html.osf-session-locked #root { visibility: hidden; }
+html.osf-session-locked .osf-st-host { visibility: visible; }
+.osf-remember { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.osf-remember input { width: 18px; height: 18px; margin: 0; }
+
 .osf-offline-strip {
   position: sticky;
   top: 0;

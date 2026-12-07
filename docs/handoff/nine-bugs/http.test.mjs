@@ -81,3 +81,75 @@ test('HTTP authorization/server failures are reachable; timeout and cancellation
   await assert.rejects(http.osfFetch('/api/admin/challenges', { signal: ctl.signal }), { name: 'AbortError' });
   assert.equal(http.netState().online, true);
 });
+
+test('public reads and stale storage markers do not establish a session', async t => {
+  const http = await fresh(t);
+  window.__osfSessionHost = true;
+  sessionStorage.setItem('osf-authed-admin', '1');
+  let events = 0;
+  window.addEventListener('osf:session-expired', () => events++);
+  globalThis.fetch = async () => new Response('{}', { status: 200 });
+  await http.osfFetch('/api/health');
+  assert.equal(http.hasEstablishedSession('company'), false);
+  assert.equal(http.sessionEnded({ url: '/api/admin/challenges', code: 'SESSION_EXPIRED' }), false);
+  assert.equal(events, 0);
+});
+
+test('verified session identity binds expiry and login recovery for every role', async t => {
+  const http = await fresh(t);
+  window.__osfSessionHost = true;
+  const events = [];
+  window.addEventListener('osf:session-expired', e => events.push(e.detail));
+  for (const role of ['student', 'company', 'admin']) {
+    const prefix = role === 'company' ? '/api/auth' : `/api/${role}/auth`;
+    const payload = id => ({ authenticated: true, ...(role === 'company' ? { userId: id } : { email: `${id}@example.test` }) });
+    globalThis.fetch = async () => new Response(JSON.stringify(payload('owner-one')), { status: 200 });
+    await http.osfFetch(`${prefix}/session`);
+    const identity = http.sessionIdentity(role);
+    assert.ok(identity);
+    globalThis.fetch = async () => new Response('{"code":"SESSION_EXPIRED"}', { status: 401 });
+    await http.osfFetch(`${prefix}/session`);
+    http.sessionEnded({ url: role === 'company' ? '/api/company/profile' : `/api/${role}/notifications` });
+    assert.equal(events.filter(e => e.role === role).length, 1, 'one modal event including auth-session401');
+    assert.equal(events.at(-1).identity, identity);
+    const calls = [];
+    globalThis.fetch = async url => {
+      calls.push(url);
+      return new Response(JSON.stringify(url.endsWith('/session') ? payload('owner-two') : { authenticated: true }), { status: 200 });
+    };
+    await http.osfFetch(`${prefix}/login`, { method: 'POST', body: '{}' });
+    assert.deepEqual(calls, [`${prefix}/login`, `${prefix}/session`]);
+    assert.notEqual(http.sessionIdentity(role), identity);
+  }
+});
+
+test('intentional logout clears verified identity and old markers without storing credentials', async t => {
+  const http = await fresh(t);
+  const cleared = [];
+  window.addEventListener('osf:session-cleared', e => cleared.push(e.detail));
+  globalThis.fetch = async () => new Response('{"authenticated":true,"email":"owner@example.test"}', { status: 200 });
+  await http.osfFetch('/api/student/auth/session');
+  sessionStorage.setItem('osf-authed-student', '1');
+  await http.osfFetch('/api/student/auth/logout-all', { method: 'POST' });
+  assert.equal(http.sessionIdentity('student'), null);
+  assert.equal(sessionStorage.getItem('osf-authed-student'), null);
+  assert.deepEqual(cleared, [{ role: 'student' }]);
+});
+
+test('late401 from the previous cookie cannot expire a newly verified session', async t => {
+  const http = await fresh(t);
+  window.__osfSessionHost = true;
+  const session = () => new Response('{"authenticated":true,"email":"owner@example.test"}', { status: 200 });
+  globalThis.fetch = async () => session();
+  await http.osfFetch('/api/student/auth/session');
+  let resolveOld, events = 0;
+  window.addEventListener('osf:session-expired', () => events++);
+  globalThis.fetch = () => new Promise(resolve => { resolveOld = resolve; });
+  const old = http.osfFetch('/api/student/profile');
+  globalThis.fetch = async () => session();
+  await http.osfFetch('/api/student/auth/login', { method: 'POST', body: '{}' });
+  resolveOld(new Response('{"code":"SESSION_EXPIRED"}', { status: 401 }));
+  const response = await old;
+  assert.equal(events, 0);
+  assert.equal(response.sessionHandled, true, 'callers must ignore the stale authentication result');
+});

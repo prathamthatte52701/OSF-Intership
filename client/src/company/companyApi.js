@@ -13,7 +13,7 @@ async function request(path, options = {}) {
   if (!response.ok) {
     const error = new Error(result.error || 'The request could not be completed.');
     error.status = response.status;
-    if (response.status === 401) handleUnauthorized('company', path, result.code, options.method);
+    if (response.status === 401) handleUnauthorized('company', path, result.code, options.method, response.sessionHandled);
     error.retryAfter = Number(response.headers.get('Retry-After')) || 0;
     throw error;
   }

@@ -1,6 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { netState, onNet, retryConnection } from './http.js';
+import { netState, onNet, retryConnection, sessionIdentity } from './http.js';
 import { useDialog } from '../useDialog.js';
+import PasswordInput from '../PasswordInput.jsx';
+import { request } from '../../workspace/api.js';
+import { useAction } from '../../workspace/UI.jsx';
 
 const Ctx = createContext({ toast: () => {}, online: true });
 export const useStates = () => useContext(Ctx);
@@ -22,6 +25,10 @@ export function StatesProvider({ children }) {
   useEffect(() => {
     document.documentElement.classList.toggle('osf-offline', !net.online);
   }, [net.online]);
+  useEffect(() => {
+    document.documentElement.classList.toggle('osf-session-locked', Boolean(session));
+    return () => document.documentElement.classList.remove('osf-session-locked');
+  }, [session]);
   const registerShell = useCallback(() => {
     setShells((n) => n + 1);
     return () => setShells((n) => n - 1);
@@ -29,10 +36,16 @@ export function StatesProvider({ children }) {
   useEffect(() => {
     window.__osfSessionHost = true;
     const open = (e) => setSession((s) => s || e.detail);
+    const cleared = (e) => {
+      const current = location.pathname.startsWith('/admin') ? 'admin' : location.pathname.startsWith('/student') ? 'student' : 'company';
+      if (current === e.detail.role) location.replace(current === 'company' ? '/login' : `/${current}/login`);
+    };
     window.addEventListener('osf:session-expired', open);
+    window.addEventListener('osf:session-cleared', cleared);
     return () => {
       window.__osfSessionHost = false;
       window.removeEventListener('osf:session-expired', open);
+      window.removeEventListener('osf:session-cleared', cleared);
     };
   }, []);
   useEffect(() => {
@@ -126,41 +139,30 @@ function Toast({ t, dismiss }) {
   );
 }
 
-// A modal over the current page, so context and typed text are never lost. A mutation is never retried automatically.
+// Same-account recovery retains the mounted page. A mutation is never retried automatically.
 function SessionExpiredDialog({ info, close }) {
   const ref = useDialog({ onCancel: () => {}, initialFocus: 'input' });
   const cfg = LOGIN[info.role] || LOGIN.company;
   const [id, setId] = useState(''),
     [pw, setPw] = useState(''),
-    [err, setErr] = useState(''),
-    [busy, setBusy] = useState(false);
+    [rememberMe, setRememberMe] = useState(false);
+  const action = useAction();
   async function submit(e) {
     e.preventDefault();
-    if (busy) return;
-    setBusy(true);
-    setErr('');
-    try {
-      const res = await fetch(`/api${cfg.path}`, {
+    await action.run(async () => {
+      await request(cfg.path, {
         method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ [cfg.key]: id.trim(), password: pw }),
+        body: { [cfg.key]: id.trim(), password: pw, ...(info.role === 'admin' ? {} : { rememberMe }) },
       });
-      if (!res.ok)
-        throw new Error(
-          (await res.json().catch(() => ({}))).error ||
-            'Sign-in did not work. Check your details and try again.',
-        );
-      sessionStorage.setItem(`osf-authed-${info.role}`, '1');
+      setPw('');
+      if (!info.identity || info.identity !== sessionIdentity(info.role)) {
+        // Keep the old page masked until a fresh document clears all previous-account state.
+        location.replace(info.role === 'company' ? '/dashboard' : info.role === 'student' ? '/student/dashboard' : '/admin');
+        return;
+      }
       close();
       window.dispatchEvent(new Event('osf:session-restored'));
-    } catch (x) {
-      setErr(
-        x.message === 'Failed to fetch' ? 'We could not reach the server. Try again.' : x.message,
-      );
-    } finally {
-      setBusy(false);
-    }
+    }, '');
   }
   return (
     <div className="osf-backdrop">
@@ -171,9 +173,10 @@ function SessionExpiredDialog({ info, close }) {
         aria-labelledby="osf-sess-title"
         ref={ref}
         onSubmit={submit}
+        onKeyDown={e => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); } }}
       >
         <h2 id="osf-sess-title">Your session ended</h2>
-        <p>Sign in again to continue. Everything you typed on this page is kept.</p>
+        <p>Sign in with the same account to keep your unsaved work. Signing in with another account opens a fresh workspace.</p>
         {info.method !== 'GET' && (
           <p className="osf-note" role="status">
             Your last change may not have been saved. After signing in, check the page and submit
@@ -192,21 +195,23 @@ function SessionExpiredDialog({ info, close }) {
         </label>
         <label className="osf-field">
           <span>Password</span>
-          <input
-            type="password"
+          <PasswordInput
             required
             autoComplete="current-password"
             value={pw}
             onChange={(e) => setPw(e.target.value)}
           />
         </label>
-        {err && (
+        {info.role !== 'admin' && <label className="osf-remember">
+          <input type="checkbox" checked={rememberMe} onChange={e => setRememberMe(e.target.checked)} /> Remember me
+        </label>}
+        {action.error && (
           <p role="alert" className="osf-inline-error">
-            {err}
+            {action.error.message}
           </p>
         )}
-        <button type="submit" className="osf-btn osf-btn-primary" disabled={busy}>
-          {busy ? 'Signing in…' : 'Sign in'}
+        <button type="submit" className="osf-btn osf-btn-primary" disabled={action.busy}>
+          {action.busy ? 'Signing in…' : 'Sign in'}
         </button>
       </form>
     </div>

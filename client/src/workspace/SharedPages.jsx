@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useResource, mutate, request, formatDate, label } from './api.js';
+import { clearLocalSession } from '../ui/states/http.js';
 import {
   PageTitle,
   Panel,
@@ -666,6 +667,13 @@ export function AccountSettings({ role, go, email }) {
     [password, setPassword] = useState(''),
     [confirmation, setConfirmation] = useState(''),
     [confirm, setConfirm] = useState(false);
+  useEffect(() => {
+    const clear = e => { if (e.detail.role === role) { setCurrent(''); setPassword(''); setConfirmation(''); } };
+    const restored = () => sessions.refresh();
+    window.addEventListener('osf:session-expired', clear);
+    window.addEventListener('osf:session-restored', restored);
+    return () => { window.removeEventListener('osf:session-expired', clear); window.removeEventListener('osf:session-restored', restored); };
+  }, [role]);
   const base = role === 'company' ? '/auth' : `/${role}/auth`;
   const sessions = useResource(
     role === 'admin' ? '/admin/auth/sessions' : `/${role}/notifications/unread-count`,
@@ -755,7 +763,7 @@ export function AccountSettings({ role, go, email }) {
                         onClick={() =>
                           action.run(async () => {
                             await mutate(`/admin/auth/sessions/${s.id}`, undefined, 'DELETE');
-                            if (s.current) go(login);
+                            if (s.current) clearLocalSession('admin');
                             else sessions.refresh();
                           }, 'Session revoked.')
                         }

@@ -245,7 +245,9 @@ export function Region({
   children,
   onBack,
 }) {
-  const { online } = useStates();
+  const { online, session } = useStates();
+  // The global recovery dialog masks this data; retain the mounted form underneath it.
+  if (state.data && session && state.error?.status === 401) return children(state.data);
   if (state.error && state.error.code !== 'CANCELLED') {
     return <StateError error={state.error} retry={state.retry || state.refresh} />;
   }

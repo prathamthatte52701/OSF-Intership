@@ -23,10 +23,11 @@ export function useRequest(path, fetcher, { enabled = true } = {}) {
     setRevision((v) => v + 1);
   }, []);
   const retry = useCallback(() => {
-    silent.current = false;
+    // Existing data may contain mounted, unsaved forms. Recover without replacing them with a skeleton.
+    silent.current = data != null;
     setError(null);
     setRevision((v) => v + 1);
-  }, []);
+  }, [data]);
   const cancel = useCallback(() => controller.current?.abort('cancel'), []);
   useEffect(() => {
     if (!enabled) return;

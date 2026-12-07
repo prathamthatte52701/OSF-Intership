@@ -223,7 +223,7 @@ try {
     await shot(page, 'admin', 'session-expired');
     const modal = page.locator('.osf-dialog');
     await modal.getByLabel('Admin email').fill(adminEmail);
-    await modal.getByLabel('Password').fill(password);
+    await modal.getByLabel('Password', { exact: true }).fill(password);
     await modal.getByRole('button', { name: 'Sign in' }).click();
     await page.getByRole('heading', { name: 'Your session ended' }).waitFor({ state: 'detached' });
     must(page.url().endsWith('/admin/students'), 'URL changed');
@@ -310,7 +310,7 @@ try {
     await shot(cp, 'company', 'session-expired');
     const modal = cp.locator('.osf-dialog');
     await modal.getByLabel('OSF User ID').fill('OSF-APPROVED');
-    await modal.getByLabel('Password').fill(password);
+    await modal.getByLabel('Password', { exact: true }).fill(password);
     await modal.getByRole('button', { name: 'Sign in' }).click();
     await cp.getByRole('heading', { name: 'Your session ended' }).waitFor({ state: 'detached' });
     await cp.getByRole('heading', { name: 'Make room for great talent.' }).waitFor({ timeout: 10000 });

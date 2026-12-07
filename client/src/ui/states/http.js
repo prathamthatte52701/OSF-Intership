@@ -97,8 +97,23 @@ const roleOf = (url) =>
       : 'company';
 const isAuthCall = (url) =>
   /\/api\/(admin\/|student\/)?auth\//.test(String(url)) || /\/api\/registrations/.test(String(url));
+const isSessionRead = url => /\/api\/(admin\/|student\/)?auth\/session(?:\?|$)/.test(String(url));
+const identities = new Map();
+const revisions = new Map();
+const expiredRoles = new Set();
+export const sessionIdentity = role => identities.get(role) || null;
+export const hasEstablishedSession = role => identities.has(role);
+export const sessionRevision = role => revisions.get(role) || 0;
+export function clearLocalSession(role) {
+  revisions.set(role, sessionRevision(role) + 1);
+  identities.delete(role);
+  expiredRoles.delete(role);
+  try { sessionStorage.removeItem(`osf-authed-${role}`); } catch {}
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent('osf:session-cleared', { detail: { role } }));
+}
 
 export async function osfFetch(url, options = {}) {
+  const role = roleOf(url), revision = sessionRevision(role);
   const method = (options.method || 'GET').toUpperCase();
   if (method !== 'GET' && !online)
     throw fail('You are offline. Changes are paused until the connection returns.', 'OFFLINE');
@@ -112,11 +127,9 @@ export async function osfFetch(url, options = {}) {
     timedOut = true;
     controller.abort();
   }, REQUEST_TIMEOUT_MS);
+  let response;
   try {
-    const response = await fetch(url, { ...options, signal: controller.signal });
-    networkOk();
-    if (response.ok && !isAuthCall(url)) sessionStorage.setItem(`osf-authed-${roleOf(url)}`, '1');
-    return response;
+    response = await fetch(url, { ...options, signal: controller.signal });
   } catch (error) {
     if (outer?.aborted) throw error; // the caller cancelled on purpose
     if (timedOut) throw fail('The server took too long to answer.', 'TIMEOUT');
@@ -126,17 +139,45 @@ export async function osfFetch(url, options = {}) {
     clearTimeout(timer);
     outer?.removeEventListener('abort', forward);
   }
+  networkOk();
+  if (response.ok && method === 'GET' && isSessionRead(url) && revision === sessionRevision(role)) {
+    const data = await response.clone().json().catch(() => ({}));
+    const id = role === 'company' ? data.userId : data.email;
+    if (!data.authenticated || typeof id !== 'string' || !id.trim()) throw fail('We could not verify the signed-in account. Sign in again.', 'SESSION_CHECK_FAILED');
+    const identity = `${role}:${role === 'company' ? id : id.toLowerCase()}`;
+    if (identity !== sessionIdentity(role)) revisions.set(role, sessionRevision(role) + 1);
+    identities.set(role, identity);
+    expiredRoles.delete(role);
+  }
+  // Verify the issued cookie through the same role's session route before treating a login as established.
+  if (response.ok && /\/api\/(admin\/|student\/)?auth\/login$/.test(String(url))) {
+    const verified = await osfFetch(String(url).replace(/login$/, 'session'), { credentials: 'include' });
+    if (!verified.ok) return verified;
+    revisions.set(role, sessionRevision(role) + 1);
+  }
+  if (response.ok && /\/api\/(admin\/|student\/)?auth\/logout(?:-all)?$/.test(String(url))) clearLocalSession(role);
+  if (response.ok && role === 'admin' && /\/admin\/auth\/change-password$/.test(String(url))) clearLocalSession(role);
+  if (response.status === 401) {
+    const handled = sessionEnded({ url, method, revision });
+    response.sessionHandled = true;
+    if (!handled && !isAuthCall(url) && typeof location !== 'undefined') {
+      const login = role === 'company' ? '/login' : `/${role}/login`;
+      if (location.pathname !== login) location.assign(`${login}?next=${encodeURIComponent(location.pathname + location.search)}`);
+    }
+  }
+  return response;
 }
 
 // 401 on an authenticated call: if the user was signed in, ask the page for a sign-in dialog instead of leaving it.
-export function sessionEnded({ url, method = 'GET', code }) {
-  if (isAuthCall(url)) return false;
+export function sessionEnded({ url, method = 'GET', revision }) {
+  if (isAuthCall(url) && !isSessionRead(url)) return false;
   const role = roleOf(url);
-  const wasSignedIn =
-    code === 'SESSION_EXPIRED' || sessionStorage.getItem(`osf-authed-${role}`) === '1';
-  if (!wasSignedIn || !window.__osfSessionHost) return false;
+  if (revision !== undefined && revision !== sessionRevision(role)) return true;
+  if (!hasEstablishedSession(role) || typeof window === 'undefined' || !window.__osfSessionHost) return false;
+  if (expiredRoles.has(role)) return true;
+  expiredRoles.add(role);
   window.dispatchEvent(
-    new CustomEvent('osf:session-expired', { detail: { role, method: method.toUpperCase(), url } }),
+    new CustomEvent('osf:session-expired', { detail: { role, method: method.toUpperCase(), url, identity: sessionIdentity(role) } }),
   );
   return true;
 }

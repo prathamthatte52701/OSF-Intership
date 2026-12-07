@@ -34,7 +34,7 @@ async function request(path, options = {}) {
     error.status = response.status;
     error.retryAfter = retryAfter;
     attachErrorMetadata(error, result);
-    if (response.status === 401) handleUnauthorized('company', path, result.code, options.method);
+    if (response.status === 401) handleUnauthorized('company', path, result.code, options.method, response.sessionHandled);
     throw error;
   }
   return result;
@@ -42,7 +42,8 @@ async function request(path, options = {}) {
 
 /* Global 401 hook: a stale session anywhere in a portal sends the user to that portal's login with a return path.
    Auth endpoints are skipped (a wrong password is also a 401). A full navigation also drops all in-memory session state. */
-export function handleUnauthorized(kind, apiPath, code, method) {
+export function handleUnauthorized(kind, apiPath, code, method, handled = false) {
+  if (handled) return;
   if (/^\/(student\/)?auth\//.test(apiPath) || apiPath.startsWith('/registrations')) return;
   if (sessionEnded({ url: `/api${apiPath}`, method, code })) return;
   const loginPath = kind === 'student' ? '/student/login' : '/login';
