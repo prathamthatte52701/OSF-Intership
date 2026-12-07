@@ -32,3 +32,8 @@ test('all severity foreground/background pairs meet4.5:1',()=>{
 test('all mapped statuses provide a defined severity, icon and nonempty presentation label',()=>{
   for(const key of Object.keys(statusMap)){const state=stateOf(key);assert.ok(severity[state.level]);assert.ok(state.icon);assert.ok(state.label);assert.ok(!/\b(demo|draft|test|sample|lorem)\b/i.test(state.label));}
 });
+
+test('application statuses retain their exact label rather than a generic severity name',()=>{
+  for(const [key, [, label]] of Object.entries(statusMap)) assert.equal(stateOf(key).label,label);
+  assert.equal(stateOf('EXPIRED').label,'Expired');
+});

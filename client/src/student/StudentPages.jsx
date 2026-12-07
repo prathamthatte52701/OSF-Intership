@@ -918,8 +918,8 @@ export function ExploreChallengesPage({ go }) {
   const [sort, setSort] = useState('closing');
 
   const req = useRequest(
+    `/challenges?${new URLSearchParams({ skills: appliedSkill.trim() })}`,
     () => studentApi.challenges({ skills: appliedSkill.trim() }),
-    [appliedSkill],
   );
   const challenges = req.data?.challenges || [];
   const visible = useMemo(
@@ -1053,7 +1053,7 @@ export function ExploreChallengesPage({ go }) {
 }
 
 export function MyApplicationsPage({ go }) {
-  const req = useRequest(async () => {
+  const req = useRequest('/student/applications', async () => {
     const [applicationResult, challengeResult] = await Promise.all([
       studentApi.applications(),
       studentApi.challenges(),
@@ -1067,7 +1067,7 @@ export function MyApplicationsPage({ go }) {
         ]),
       ),
     };
-  }, []);
+  });
 
   return (
     <>
@@ -1733,7 +1733,7 @@ function SubmissionPanel({ application, submission, canEdit, isSubmitted, onSave
 }
 
 export function SkillVerificationPage({ go }) {
-  const req = useRequest(async () => {
+  const req = useRequest('/student/assessments', async () => {
     const [assessmentResult, attemptResult] = await Promise.all([
       studentApi.assessments(),
       studentApi.attempts(),
@@ -1742,7 +1742,7 @@ export function SkillVerificationPage({ go }) {
       assessments: assessmentResult.assessments || [],
       attempts: attemptResult.attempts || [],
     };
-  }, []);
+  });
 
   return (
     <>

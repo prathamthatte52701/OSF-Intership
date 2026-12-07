@@ -104,6 +104,8 @@ GET `/company/dashboard`, `/student/dashboard`, `/admin/dashboard` return real s
 
 ## Integrity and runtime
 
+Dashboard task counts use the canonical effective deadline (the earlier valid personal/overall deadline), evaluated against one time per request. Ongoing and upcoming submission lists include only actually started, unsubmitted IN_PROGRESS work that is still editable; expired, submitted, suspended and unavailable work is excluded. Historical applied/submitted counts remain intact. Pending evaluations require an actual submitted record, a passed effective deadline and a challenge eligible for evaluation. Dashboard reads do not expire records or extend task time.
+
 Critical V2 multi-document operations require replica set/sharded MongoDB; unsupported standalone returns 503 rather than partial approval/capacity/consent state. Company and challenge revision writes serialize suspension, acceptance, start and submission operations. Unique email/application/attempt/evaluation/saved/pending-consent indexes plus session/temporary-logo TTL indexes are in ensureIndexes.js. Authentication-only admin creation requires local CLI access. Never log passwords, session tokens, connection strings or released private values.
 
 

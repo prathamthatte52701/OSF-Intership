@@ -69,7 +69,7 @@ export const readable = (value) =>
     .replace(/\b\w/g, (c) => c.toUpperCase());
 export function stateOf(value) {
   const [level, label] = statusMap[value] || ['info', readable(value)];
-  return { level, label, ...severity[level] };
+  return { ...severity[level], level, label };
 }
 const present = (value) => (typeof value === 'string' ? Boolean(value.trim()) : Boolean(value));
 
