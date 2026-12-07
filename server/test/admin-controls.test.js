@@ -149,3 +149,19 @@ test('admin challenge pagination reaches all 151 rows and applies global search/
     assert.equal((await api(`/admin/challenges?${query}`, { cookie: f.adminCookie })).status, 400);
   }
 });
+
+test('application CSV caps more than5000 matches, audits the active filters and excludes private fields', { skip }, async () => {
+  const f = await workflowFixture(db), stamp = new Date().toISOString(), secret = 'CSV_PRIVATE_SENTINEL';
+  const students = Array.from({ length: 5001 }, (_, i) => ({ _id: newId(), account_id: newId(), full_name: `@Export person ${i}`, email: secret, phone: secret, resume_reference: secret }));
+  await db.collection('students').insertMany(students);
+  await db.collection('applications').insertMany(students.map(s => ({ _id: newId(), student_id: s._id, challenge_id: f.challenge, status: 'PENDING', applied_at: stamp, candidate_notes: secret })));
+  const query = `companyId=${f.company}&status=PENDING&search=Export%20person`;
+  const result = await api(`/admin/export/applications.csv?${query}`, { cookie: f.adminCookie });
+  assert.equal(result.status, 200); assert.equal(result.headers.get('x-export-truncated'), 'true');
+  assert.equal(result.headers.get('x-export-row-limit'), '5000');
+  assert.equal(result.text.split('\r\n').length, 5001);
+  assert.equal(result.text.includes(secret), false); assert.ok(result.text.includes('"\'@Export person'));
+  const audit = await db.collection('audit_logs').findOne({ action: 'export.admin', kind: 'applications', 'filters.companyId': f.company });
+  assert.equal(audit.truncated, true); assert.equal(audit.row_count, 5000); assert.equal(audit.filters.status, 'PENDING');
+  assert.equal(audit.filters.search, 'Export person');
+});

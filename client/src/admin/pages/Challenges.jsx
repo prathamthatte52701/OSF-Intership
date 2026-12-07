@@ -14,6 +14,7 @@ import {
   StateNoResults,
 } from '../ui/kit.jsx';
 import { stateOf } from '../ui/severity.js';
+import ExportCsv from '../ui/ExportCsv.jsx';
 
 const FILTERS = [
   'ACTIVE',
@@ -119,13 +120,7 @@ export default function Challenges() {
         accent="#c99a2e"
         action={
           <div className="ap-actions">
-            <a
-              className="ap-btn ap-btn-primary"
-              href={`/api/admin/export/challenges.csv${exportQuery ? `?${exportQuery}` : ''}`}
-              download
-            >
-              Export CSV
-            </a>
+            <ExportCsv path={`/admin/export/challenges.csv${exportQuery ? `?${exportQuery}` : ''}`} filename="admin-challenges.csv" />
             <div className="ap-tabs" role="group" aria-label="Layout">
               {['table', 'board'].map((v) => (
                 <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>

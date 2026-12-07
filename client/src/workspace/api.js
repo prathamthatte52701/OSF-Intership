@@ -1,6 +1,6 @@
 import { osfFetch, sessionEnded, useRequest } from '../ui/states/index.js';
 import { attachErrorMetadata } from '../api.js';
-export async function request(path, { body, ...options } = {}) {
+export async function request(path, { body, raw = false, ...options } = {}) {
   const response = await osfFetch(`/api${path}`, {
     credentials: 'include',
     ...options,
@@ -10,6 +10,7 @@ export async function request(path, { body, ...options } = {}) {
     },
     ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
   });
+  if (raw && response.ok) return response;
   const data = await response.json().catch(() => ({}));
   if (!response.ok) {
     const error = new Error(data.error || 'The request could not be completed.');

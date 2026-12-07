@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useResource, formatDate } from '../../workspace/api.js';
 import { Field, Select } from '../../workspace/UI.jsx';
+import ExportCsv from '../ui/ExportCsv.jsx';
 import {
   Card,
   DataTable,
@@ -11,7 +12,7 @@ import {
   StatusPill,
 } from '../ui/kit.jsx';
 
-const STATUSES = ['APPLIED', 'ACCEPTED', 'IN_PROGRESS', 'SUBMITTED', 'WITHDRAWN', 'REJECTED'];
+const STATUSES = ['PENDING', 'APPLIED', 'ACCEPTED', 'IN_PROGRESS', 'SUBMITTED', 'WITHDRAWN', 'REJECTED'];
 const OUTCOMES = ['SHORTLISTED', 'SELECTED', 'NOT_SELECTED'];
 
 function buildQuery(params) {
@@ -59,11 +60,11 @@ export function AdminApplicationDetail({ id, go }) {
                   </div>
                   <div>
                     <dt>Challenge</dt>
-                    <dd>{a.challenge?.title || '—'}</dd>
+                    <dd>{a.challenge?.title || '—'} <small className="ap-muted">({a.challenge?.id})</small></dd>
                   </div>
                   <div>
                     <dt>Company</dt>
-                    <dd>{a.company?.name || '—'}</dd>
+                    <dd>{a.company?.name || '—'} <small className="ap-muted">({a.company?.id})</small></dd>
                   </div>
                   <div>
                     <dt>Status</dt>
@@ -186,13 +187,7 @@ export default function Applications({ go }) {
         description="Read-only platform-wide application records. Private company notes and raw submission links remain restricted."
         icon="list"
         action={
-          <a
-            className="ap-btn ap-btn-primary"
-            href={`/api/admin/export/applications.csv${exportQuery}`}
-            download
-          >
-            Export CSV
-          </a>
+          <ExportCsv path={`/admin/export/applications.csv${exportQuery}`} filename="admin-applications.csv" />
         }
       />
       <Card>
