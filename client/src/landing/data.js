@@ -7,10 +7,10 @@ export const nav = [
 ];
 
 export const heroStickers = [
-  ['people', 'Pan-India', 'Student opportunities'],
-  ['building', 'Skills', 'Learning & discovery'],
-  ['globe', 'Work', 'Projects & internships'],
-  ['star', 'Events', 'Hackathons & more'],
+  ['people', 'Pan-India (70%)', 'Indore, Pune, Bengaluru & Tier-2 campuses'],
+  ['building', 'Verified Startups', 'Reviewed companies publishing real tasks'],
+  ['globe', 'Global Teams (30%)', 'Remote work with Singapore, EU & US startups'],
+  ['star', 'Transparent Scoring', 'Rubric-based evaluation & clear feedback'],
 ];
 
 export const ticker = [
@@ -200,10 +200,10 @@ export const business = [
 ];
 
 export const india = [
-  ['payment', 'India-Ready Payments', 'Payment options designed for work across India.'],
-  ['graduation', 'Campus-to-Career', 'Launch your career with paid student internships.'],
-  ['people', 'Indore City Clubs', 'Network offline in Madhya Pradesh and beyond.'],
-  ['compass', 'Your Profile', 'Bring your skills and experience together in one place.'],
+  ['payment', 'India-Ready Payments', 'INR stipends and milestone payouts designed for Indian students and startups.'],
+  ['graduation', 'Campus-to-Career', 'From Tier-1 and Tier-2 Indian colleges to paid internships and remote contracts.'],
+  ['people', 'Indore & Regional Hubs', 'Built in Indore with student communities across Madhya Pradesh and pan-India.'],
+  ['compass', 'Global Remote Readiness', '70% Indian startup demand paired with 30% international remote teams hiring on verified work.'],
 ];
 
 export const TAGLINE = 'सीखो · बनाओ · आगे बढ़ो';

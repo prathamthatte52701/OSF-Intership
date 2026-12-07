@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
-import { useResource, formatDate } from '../../workspace/api.js';
-import { Field, Select } from '../../workspace/UI.jsx';
+import { useResource, mutate, formatDate } from '../../workspace/api.js';
+import { Field, Select, useAction } from '../../workspace/UI.jsx';
+import { FormField, fieldErrors } from '../../ui/states/index.js';
 import {
   Card,
+  ConfirmDialog,
   DataTable,
   EmptyState,
   PageHeader,
   Region,
   StatusPill,
+  Toast,
   usePaged,
   StateNoResults,
 } from '../ui/kit.jsx';
@@ -59,15 +62,16 @@ const Requirements = ({ challenge }) => (
 const shown = (c) => (c.status === 'PUBLISHED' && c.isExpired ? 'EXPIRED' : c.status);
 
 export default function Challenges() {
-  const state = useResource('/admin/challenges'),
-    companies = useResource('/admin/companies');
-  const [search, setSearch] = useState(''),
-    [status, setStatus] = useState(''),
-    [view, setView] = useState('board');
-  // The challenge response has no company name, so it is looked up in the company list.
-  const companyName = (id) =>
-    companies.data?.companies.find((c) => c._id === id)?.company_name ||
-    `Company …${String(id).slice(-6)}`;
+  const state = useResource('/admin/challenges');
+  const action = useAction();
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [view, setView] = useState('table');
+  const [closing, setClosing] = useState(null);
+  const [reason, setReason] = useState('');
+  const [tried, setTried] = useState(false);
+
+  const companyName = (c) => c.companyName || `Company …${String(c.company_id).slice(-6)}`;
   const rows = (state.data?.challenges || []).filter(
     (c) =>
       (!status ||
@@ -81,6 +85,36 @@ export default function Challenges() {
         .includes(search.toLowerCase()),
   );
   const paged = usePaged(rows, `${search}|${status}`);
+  const exportQuery = new URLSearchParams({
+    ...(search ? { search } : {}),
+    ...(status ? { status } : {}),
+  }).toString();
+
+  const canClose = (c) => ['PUBLISHED', 'PAUSED'].includes(c.status);
+  const { mine } = fieldErrors(action.error, ['reason']);
+  const reasonError =
+    mine.reason ||
+    (tried && (reason.trim().length < 2 || reason.trim().length > 2000)
+      ? 'Enter a reason of 2–2000 characters.'
+      : '');
+
+  const askClose = (c) => {
+    setReason('');
+    setTried(false);
+    action.clear();
+    setClosing(c);
+  };
+
+  const confirmClose = async () => {
+    setTried(true);
+    if (reason.trim().length < 2 || reason.trim().length > 2000) return;
+    await action.run(async () => {
+      await mutate(`/admin/challenges/${closing._id}/close`, { reason: reason.trim() });
+      setClosing(null);
+      state.refresh();
+    }, 'Challenge closed. Company and applicants have been notified.');
+  };
+
   return (
     <>
       <PageHeader
@@ -89,15 +123,25 @@ export default function Challenges() {
         icon="flag"
         accent="#c99a2e"
         action={
-          <div className="ap-tabs" role="group" aria-label="Layout">
-            {['board', 'table'].map((v) => (
-              <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>
-                {v === 'board' ? 'Cards' : 'Table'}
-              </button>
-            ))}
+          <div className="ap-actions">
+            <a
+              className="ap-btn ap-btn-primary"
+              href={`/api/admin/export/challenges.csv${exportQuery ? `?${exportQuery}` : ''}`}
+              download
+            >
+              Export CSV
+            </a>
+            <div className="ap-tabs" role="group" aria-label="Layout">
+              {['table', 'board'].map((v) => (
+                <button type="button" key={v} aria-pressed={view === v} onClick={() => setView(v)}>
+                  {v === 'board' ? 'Cards' : 'Table'}
+                </button>
+              ))}
+            </div>
           </div>
         }
       />
+      <Toast error={!closing && action.error} message={action.message} />
       <Card>
         <div className="ap-filters">
           <Field label="Search title" value={search} onChange={(e) => setSearch(e.target.value)} />
@@ -123,10 +167,19 @@ export default function Challenges() {
                       <StatusPill kind="challenge" value={shown(c)} />
                       <h2>{c.role_title}</h2>
                       <small>
-                        {companyName(c.company_id)} · {c.domain}
+                        {companyName(c)} · {c.domain}
                       </small>
                       <Deadline challenge={c} />
                       <Requirements challenge={c} />
+                      {canClose(c) && (
+                        <button
+                          type="button"
+                          className="ap-btn ap-btn-outline"
+                          onClick={() => askClose(c)}
+                        >
+                          Close challenge
+                        </button>
+                      )}
                     </article>
                   ))}
                 </div>
@@ -151,9 +204,24 @@ export default function Challenges() {
                         title: 'Status',
                         cell: (c) => <StatusPill kind="challenge" value={shown(c)} />,
                       },
-                      { title: 'Company', cell: (c) => companyName(c.company_id) },
+                      { title: 'Company', cell: (c) => companyName(c) },
                       { title: 'Final deadline', cell: (c) => <Deadline challenge={c} /> },
                       { title: 'Inspect', cell: (c) => <Requirements challenge={c} /> },
+                      {
+                        title: 'Actions',
+                        cell: (c) =>
+                          canClose(c) ? (
+                            <button
+                              type="button"
+                              className="ap-btn ap-btn-outline"
+                              onClick={() => askClose(c)}
+                            >
+                              Close challenge
+                            </button>
+                          ) : (
+                            <small className="ap-muted">—</small>
+                          ),
+                      },
                     ]}
                   />
                 </Card>
@@ -162,26 +230,56 @@ export default function Challenges() {
             </>
           ) : (
             <Card>
-              search || status ? (
-              <StateNoResults
-                what="challenges"
-                search={search}
-                filters={[{ label: 'Status', value: status }]}
-                onClearSearch={() => setSearch('')}
-                onClearFilters={() => {
-                  setSearch('');
-                  setStatus('');
-                }}
-              />
+              {search || status ? (
+                <StateNoResults
+                  what="challenges"
+                  search={search}
+                  filters={[{ label: 'Status', value: status }]}
+                  onClearSearch={() => setSearch('')}
+                  onClearFilters={() => {
+                    setSearch('');
+                    setStatus('');
+                  }}
+                />
               ) : (
-              <EmptyState title="No challenges have been created yet">
-                Challenges appear here once companies publish them.
-              </EmptyState>
-              )
+                <EmptyState title="No challenges have been created yet">
+                  Challenges appear here once companies publish them.
+                </EmptyState>
+              )}
             </Card>
           )
         }
       </Region>
+
+      {closing && (
+        <ConfirmDialog
+          title={`Close "${closing.role_title}"?`}
+          tone="danger"
+          confirmLabel="Close challenge"
+          busy={action.busy}
+          error={action.error?.message}
+          onCancel={() => setClosing(null)}
+          onConfirm={confirmClose}
+        >
+          <p>
+            Closing this challenge prevents new starts and notifies the company and all applicants
+            immediately. Started participants keep their effective submission window.
+          </p>
+          <FormField
+            label="Closure reason"
+            name="reason"
+            as="textarea"
+            rows={3}
+            required
+            min={2}
+            max={2000}
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            error={reasonError}
+            hint="Visible to the company and applicants (2–2000 characters)."
+          />
+        </ConfirmDialog>
+      )}
     </>
   );
 }

@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { request, mutate, useResource } from './api.js';
 import { Field, Select, Feedback, Resource, useAction } from './UI.jsx';
+import PasswordInput from '../ui/PasswordInput.jsx';
+import { ErrorSummary, FormField, SuccessPanel, fieldErrors } from '../ui/states/index.js';
 import './policy.css';
 import {
   INDIAN_STATES,
@@ -467,6 +469,8 @@ export function Login({ go, onLogin }) {
     [password, setPassword] = useState(''),
     [remember, setRemember] = useState(false);
   const action = useAction();
+  const { mine, rest } = fieldErrors(action.error, ['userId', 'password']);
+
   async function submit(e) {
     e.preventDefault();
     await action.run(async () => {
@@ -478,78 +482,127 @@ export function Login({ go, onLogin }) {
       await onLogin(result);
     }, '');
   }
+
   return (
-    <div className="auth-v2">
-      <Brand go={go} />
-      <main className="auth-v2-card narrow">
-        <span className="ws-eyebrow">COMPANY WORKSPACE</span>
-        <h1>Welcome back.</h1>
-        <p>Connect with people who can build what’s next.</p>
-        <form onSubmit={submit}>
-          <Field
-            label="OSF User ID"
-            required
-            type="text"
-            autoComplete="username"
-            value={identifier}
-            onChange={(e) => setIdentifier(e.target.value)}
+    <div className="osf-auth-page company-portal">
+      <aside className="osf-auth-aside">
+        <a
+          className="osf-auth-brand"
+          href="/"
+          onClick={(e) => {
+            e.preventDefault();
+            go('/');
+          }}
+        >
+          <img src="/landing/osf-brand.png" alt="Our Startup Freelancer" />
+          <span>Company Console</span>
+        </a>
+        <div className="osf-auth-copy">
+          <span className="osf-auth-eyebrow">OSF Company Workspace</span>
+          <h1>Connect with people who can build what’s next.</h1>
+          <p>
+            Publish practical challenges, review real student submissions against transparent
+            criteria, and shortlist candidates with verified skills.
+          </p>
+          <ul className="osf-auth-points">
+            <li>Atomic slot reservations and deadline-capped challenge windows.</li>
+            <li>Split-view evaluation with clear separation of private notes and public feedback.</li>
+            <li>Two-step student consent before any private contact details are shared.</li>
+          </ul>
+        </div>
+        <p className="osf-auth-foot">
+          Need an account? <a href="/register" onClick={(e) => { e.preventDefault(); go('/register'); }}>Register your company</a>.
+        </p>
+      </aside>
+      <main className="osf-auth-main">
+        <div className="osf-auth-card">
+          <div className="osf-auth-head">
+            <h2>Company sign in</h2>
+            <p>Sign in with your OSF User ID and password.</p>
+          </div>
+          <ErrorSummary
+            errors={{
+              ...(action.error && !Object.keys(mine).length ? { _form: action.error.message } : {}),
+              ...rest,
+            }}
           />
-          <Field
-            label="Password"
-            required
-            type="password"
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-          <label className="ws-check">
-            <input
-              type="checkbox"
-              checked={remember}
-              onChange={(e) => setRemember(e.target.checked)}
+          <form className="osf-auth-form" onSubmit={submit}>
+            <FormField
+              label="OSF User ID"
+              name="userId"
+              required
+              type="text"
+              autoComplete="username"
+              value={identifier}
+              onChange={(e) => setIdentifier(e.target.value)}
+              error={mine.userId}
             />
-            Remember me for up to 30 days
-          </label>
-          <Feedback error={action.error} />
-          <button className="ws-button" style={{ width: '100%' }} disabled={action.busy}>
-            {action.busy ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
-        <p>
-          <a
-            href="/forgot-password"
-            onClick={(e) => {
-              e.preventDefault();
-              go('/forgot-password');
-            }}
-          >
-            Forgot password?
-          </a>
-        </p>
-        <p>
-          New to OSF?{' '}
-          <a
-            href="/register"
-            onClick={(e) => {
-              e.preventDefault();
-              go('/register');
-            }}
-          >
-            Register your company
-          </a>
-        </p>
-        <p>
-          Need your first password?{' '}
-          <a
-            href="/set-password"
-            onClick={(e) => {
-              e.preventDefault();
-              go('/set-password');
-            }}
-          >
-            Recover password setup
-          </a>
-        </p>
+            <FormField
+              label="Password"
+              name="password"
+              required
+              error={mine.password}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            >
+              <PasswordInput
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </FormField>
+            <label className="ws-check">
+              <input
+                type="checkbox"
+                checked={remember}
+                onChange={(e) => setRemember(e.target.checked)}
+              />
+              Remember me for up to 30 days
+            </label>
+            <button
+              className="ws-button"
+              style={{ width: '100%' }}
+              disabled={action.busy || action.rateLimited}
+            >
+              {action.rateLimited
+                ? `Try again in ${action.retryIn}s`
+                : action.busy
+                  ? 'Signing in…'
+                  : 'Sign in'}
+            </button>
+          </form>
+          <div className="osf-auth-links">
+            <a
+              href="/forgot-password"
+              onClick={(e) => {
+                e.preventDefault();
+                go('/forgot-password');
+              }}
+            >
+              Forgot password?
+            </a>
+            <a
+              href="/register"
+              onClick={(e) => {
+                e.preventDefault();
+                go('/register');
+              }}
+            >
+              Register your company
+            </a>
+          </div>
+          <div className="osf-auth-links" style={{ borderTop: 0, paddingTop: 0 }}>
+            <a
+              href="/set-password"
+              onClick={(e) => {
+                e.preventDefault();
+                go('/set-password');
+              }}
+            >
+              Need your first password? Recover password setup
+            </a>
+          </div>
+        </div>
       </main>
     </div>
   );
@@ -560,6 +613,8 @@ export function CompanyRecovery({ go }) {
     [password, setPassword] = useState(''),
     [sent, setSent] = useState(false);
   const action = useAction();
+  const { mine, rest } = fieldErrors(action.error, ['email', 'otp', 'newPassword']);
+
   async function submit(e) {
     e.preventDefault();
     await action.run(
@@ -578,58 +633,115 @@ export function CompanyRecovery({ go }) {
     );
   }
   return (
-    <div className="auth-v2">
-      <Brand go={go} />
-      <main className="auth-v2-card narrow">
-        <h1>Reset your password</h1>
-        <p>Use the email registered with your company account.</p>
-        <form onSubmit={submit}>
-          <Field
-            label="Company email"
-            type="email"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          {sent && (
-            <>
-              <Field
-                label="Six-digit reset code"
-                inputMode="numeric"
-                pattern="[0-9]{6}"
-                required
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
-                maxLength={6}
-              />
-              <Field
-                label="New password"
-                type="password"
-                required
-                minLength={12}
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                hint="12+ characters, uppercase, lowercase, number and symbol."
-              />
-            </>
-          )}
-          <Feedback error={action.error} message={action.message} />
-          <div className="ws-actions">
-            <button className="ws-button" disabled={action.busy}>
-              {action.busy ? 'Working…' : sent ? 'Reset password' : 'Send reset code'}
-            </button>
-            {sent && (
-              <button
-                type="button"
-                className="ws-button ws-button-secondary"
-                onClick={() => setSent(false)}
-              >
-                Request another code
-              </button>
-            )}
+    <div className="osf-auth-page company-portal">
+      <aside className="osf-auth-aside">
+        <a
+          className="osf-auth-brand"
+          href="/login"
+          onClick={(e) => {
+            e.preventDefault();
+            go('/login');
+          }}
+        >
+          <img src="/landing/osf-brand.png" alt="Our Startup Freelancer" />
+          <span>Company Console</span>
+        </a>
+        <div className="osf-auth-copy">
+          <span className="osf-auth-eyebrow">Account Recovery</span>
+          <h1>Reset your company password.</h1>
+          <p>Use the email address registered with your company account to receive a reset code.</p>
+        </div>
+        <p className="osf-auth-foot">
+          Remembered your password? <a href="/login" onClick={(e) => { e.preventDefault(); go('/login'); }}>Back to sign in</a>.
+        </p>
+      </aside>
+      <main className="osf-auth-main">
+        <div className="osf-auth-card">
+          <div className="osf-auth-head">
+            <h2>Reset your password</h2>
+            <p>Use the email registered with your company account.</p>
           </div>
-        </form>
+          <ErrorSummary
+            errors={{
+              ...(action.error && !Object.keys(mine).length ? { _form: action.error.message } : {}),
+              ...rest,
+            }}
+          />
+          {action.message && <SuccessPanel title={action.message} />}
+          <form className="osf-auth-form" onSubmit={submit}>
+            <FormField
+              label="Company email"
+              name="email"
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              error={mine.email}
+            />
+            {sent && (
+              <>
+                <FormField
+                  label="Six-digit reset code"
+                  name="otp"
+                  inputMode="numeric"
+                  pattern="[0-9]{6}"
+                  required
+                  value={otp}
+                  onChange={(e) => setOtp(e.target.value)}
+                  max={6}
+                  error={mine.otp}
+                />
+                <FormField
+                  label="New password"
+                  name="newPassword"
+                  required
+                  hint="12+ characters, uppercase, lowercase, number and symbol."
+                  error={mine.newPassword}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                >
+                  <PasswordInput
+                    minLength={12}
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </FormField>
+              </>
+            )}
+            <div className="ws-actions">
+              <button className="ws-button" disabled={action.busy || action.rateLimited}>
+                {action.rateLimited
+                  ? `Try again in ${action.retryIn}s`
+                  : action.busy
+                    ? 'Working…'
+                    : sent
+                      ? 'Reset password'
+                      : 'Send reset code'}
+              </button>
+              {sent && (
+                <button
+                  type="button"
+                  className="ws-button ws-button-secondary"
+                  onClick={() => setSent(false)}
+                >
+                  Request another code
+                </button>
+              )}
+            </div>
+          </form>
+          <div className="osf-auth-links">
+            <a
+              href="/login"
+              onClick={(e) => {
+                e.preventDefault();
+                go('/login');
+              }}
+            >
+              ← Back to sign in
+            </a>
+          </div>
+        </div>
       </main>
     </div>
   );

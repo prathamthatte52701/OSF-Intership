@@ -15,6 +15,8 @@ import {
 import StudentChallengeDetail from './StudentChallengeDetail.jsx';
 import { StudentSettingsPage } from './StudentSettings.jsx';
 import StudentForgotPasswordPage from './StudentForgotPassword.jsx';
+import { ErrorSummary, FormField, SuccessPanel, fieldErrors } from '../ui/states/index.js';
+import { useAction } from '../workspace/UI.jsx';
 import './student.css';
 import './student-auth.css';
 import Shell from './ui/StudentShell.jsx';
@@ -307,10 +309,10 @@ function AuthPage({ path, go, onLogin, notify, pendingEmail, setPendingEmail }) 
   const [rememberMe, setRememberMe] = useState(false);
   const [confirmation, setConfirmation] = useState('');
   const [otp, setOtp] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
+  const [localError, setLocalError] = useState('');
   const [message, setMessage] = useState('');
   const [cooldown, setCooldown] = useState(0);
+  const action = useAction();
 
   useEffect(() => {
     if (!cooldown) return undefined;
@@ -318,12 +320,18 @@ function AuthPage({ path, go, onLogin, notify, pendingEmail, setPendingEmail }) 
     return () => window.clearInterval(timer);
   }, [cooldown]);
 
+  useEffect(() => {
+    setLocalError('');
+    setMessage('');
+    action.clear();
+  }, [path]);
+
   async function submit(event) {
     event.preventDefault();
-    setError('');
+    setLocalError('');
     setMessage('');
     if (isVerify && (!/^\S+@\S+\.\S+$/.test(email.trim()) || !/^\d{6}$/.test(otp)))
-      return setError('Enter your account email and six-digit code.');
+      return setLocalError('Enter your account email and six-digit code.');
     if (isRegister) {
       if (
         password.length < 12 ||
@@ -332,13 +340,12 @@ function AuthPage({ path, go, onLogin, notify, pendingEmail, setPendingEmail }) 
         !/\d/.test(password) ||
         !/[^A-Za-z0-9]/.test(password)
       )
-        return setError(
+        return setLocalError(
           'Use 12 or more characters with uppercase, lowercase, a number, and a special character.',
         );
-      if (password !== confirmation) return setError('The passwords do not match.');
+      if (password !== confirmation) return setLocalError('The passwords do not match.');
     }
-    setBusy(true);
-    try {
+    await action.run(async () => {
       if (isRegister) {
         const result = await studentApi.register({ email: email.trim(), password });
         setEmail(result.email);
@@ -359,152 +366,143 @@ function AuthPage({ path, go, onLogin, notify, pendingEmail, setPendingEmail }) 
         onLogin(result);
         go('/student/dashboard');
       }
-    } catch (submitError) {
-      setError(submitError.message || 'The request could not be completed.');
-    } finally {
-      setBusy(false);
-    }
+    }, '');
   }
 
   async function resend() {
-    setError('');
+    setLocalError('');
     setMessage('');
-    setBusy(true);
-    try {
+    await action.run(async () => {
       await studentApi.resendOtp(email.trim());
       setCooldown(60);
       setMessage('If the account is eligible, a new verification code will be sent.');
-    } catch (resendError) {
-      setError(resendError.message);
-    } finally {
-      setBusy(false);
-    }
+    }, '');
   }
 
+  const { mine, rest } = fieldErrors(action.error, ['email', 'password', 'otp']);
+  const formErrors = {
+    ...(localError ? { _local: localError } : {}),
+    ...(action.error && !Object.keys(mine).length ? { _form: action.error.message } : {}),
+    ...rest,
+  };
+
   return (
-    <div className="student-auth-wrap student-auth-split">
-      <aside className="sa-brand">
-        <img className="sa-brand-logo" src="/landing/osf-brand.png" alt="Our Startup Freelancer" />
-        <div className="sa-brand-body">
-          <h2>Turn your skills into real startup experience</h2>
-          <ul className="sa-benefits">
-            <li>Build your profile</li>
-            <li>Apply to real company challenges</li>
-            <li>Get rated and shortlisted</li>
-          </ul>
-        </div>
-        <div className="sa-preview" aria-hidden="true">
-          <div className="sa-preview-head">
-            <span className="sa-preview-dot" />
-            <span className="sa-preview-line sa-w60" />
-          </div>
-          <div className="sa-preview-line sa-w90" />
-          <div className="sa-preview-line sa-w40" />
-          <div className="sa-preview-row">
-            <span className="sa-preview-chip" />
-            <span className="sa-preview-chip" />
-            <span className="sa-preview-badge" />
-          </div>
-        </div>
-      </aside>
-      <main className="sa-main">
+    <div className="osf-auth-page student-portal">
+      <aside className="osf-auth-aside">
         <a
-          className="student-auth-home"
+          className="osf-auth-brand"
           href="/"
           onClick={(event) => {
             event.preventDefault();
             go('/');
           }}
         >
-          ← OSF home
+          <img src="/landing/osf-brand.png" alt="Our Startup Freelancer" />
+          <span>Student Portal</span>
         </a>
-        <div className="student-auth-card">
-          <img
-            className="student-auth-logo"
-            src="/landing/osf-brand.png"
-            alt="Our Startup Freelancer"
-          />
-          <span className="sp-eyebrow">STUDENT PORTAL</span>
-          <h1>
-            {isRegister ? 'Create your account' : isVerify ? 'Verify your email' : 'Welcome back'}
-          </h1>
-          <p className="student-auth-subtitle">
-            {isRegister
-              ? 'Build your profile and find opportunities that match your skills.'
-              : isVerify
-                ? 'Enter the six-digit code sent to your email address.'
-                : 'Sign in to continue to your OSF student workspace.'}
+        <div className="osf-auth-copy">
+          <span className="osf-auth-eyebrow">OSF Momentum</span>
+          <h1>Turn your skills into verified startup work.</h1>
+          <p>
+            Build a public portfolio, take on real company challenges, submit within transparent
+            deadlines, and stay in control of your private contact details.
           </p>
-          <form onSubmit={submit} className="student-auth-form">
-            <label className="sp-field">
-              <span>Email address</span>
-              <input
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                required
-                maxLength={254}
-                disabled={isVerify && Boolean(new URLSearchParams(location.search).get('email'))}
-              />
-            </label>
+          <ul className="osf-auth-points">
+            <li>Public profile shows only your name, skills, and project work.</li>
+            <li>Contact details are never shared without your explicit consent and admin approval.</li>
+            <li>Evaluated against published rubric criteria with real feedback.</li>
+          </ul>
+        </div>
+        <p className="osf-auth-foot">
+          Secured with an HttpOnly OSF session cookie. We never store session tokens in browser
+          storage.
+        </p>
+      </aside>
+      <main className="osf-auth-main">
+        <div className="osf-auth-card">
+          <div className="osf-auth-head">
+            <h2>
+              {isRegister ? 'Create your account' : isVerify ? 'Verify your email' : 'Welcome back'}
+            </h2>
+            <p>
+              {isRegister
+                ? 'Build your profile and find opportunities that match your skills.'
+                : isVerify
+                  ? 'Enter the six-digit code sent to your email address.'
+                  : 'Sign in to continue to your OSF student workspace.'}
+            </p>
+          </div>
+          <ErrorSummary errors={formErrors} />
+          {message && <SuccessPanel title={message} />}
+          <form onSubmit={submit} className="osf-auth-form">
+            <FormField
+              label="Email address"
+              name="email"
+              type="email"
+              autoComplete="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              required
+              max={254}
+              disabled={isVerify && Boolean(new URLSearchParams(location.search).get('email'))}
+              error={mine.email}
+            />
             {isVerify ? (
-              <label className="sp-field">
-                <span>Verification code</span>
-                <input
-                  inputMode="numeric"
-                  autoComplete="one-time-code"
-                  pattern="[0-9]{6}"
-                  maxLength={6}
-                  value={otp}
-                  onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))}
-                  required
-                  aria-describedby="student-otp-help"
-                />
-                <small id="student-otp-help">The code expires after five minutes.</small>
-              </label>
+              <FormField
+                label="Verification code"
+                name="otp"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6}"
+                max={6}
+                value={otp}
+                onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))}
+                required
+                hint="The code expires after five minutes."
+                error={mine.otp}
+              />
             ) : (
-              <label className="sp-field">
-                <span>Password</span>
-                <PasswordInput
-                  autoComplete={isRegister ? 'new-password' : 'current-password'}
+              <>
+                <FormField
+                  label="Password"
+                  name="password"
+                  required
+                  error={mine.password}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
-                  required
-                  minLength={isRegister ? 12 : undefined}
-                  maxLength={128}
-                />
-                {isRegister && (
-                  <small>
-                    At least 12 characters, including uppercase, lowercase, number and special
-                    character.
-                  </small>
-                )}
+                  hint={
+                    isRegister
+                      ? 'At least 12 characters, including uppercase, lowercase, number and special character.'
+                      : undefined
+                  }
+                >
+                  <PasswordInput
+                    autoComplete={isRegister ? 'new-password' : 'current-password'}
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    minLength={isRegister ? 12 : undefined}
+                    maxLength={128}
+                  />
+                </FormField>
                 {isRegister && <StrengthMeter password={password} />}
-              </label>
+              </>
             )}
             {isRegister && (
-              <label className="sp-field">
-                <span>Confirm password</span>
+              <FormField
+                label="Confirm password"
+                name="confirmation"
+                required
+                value={confirmation}
+                onChange={(event) => setConfirmation(event.target.value)}
+              >
                 <PasswordInput
                   autoComplete="new-password"
                   value={confirmation}
                   onChange={(event) => setConfirmation(event.target.value)}
-                  required
                   minLength={12}
                   maxLength={128}
                 />
-              </label>
-            )}
-            {error && (
-              <div className="student-alert student-alert-error" role="alert">
-                {error}
-              </div>
-            )}
-            {message && (
-              <div className="student-alert student-alert-success" role="status">
-                {message}
-              </div>
+              </FormField>
             )}
             {!isRegister && !isVerify && (
               <label className="ws-check">
@@ -519,75 +517,77 @@ function AuthPage({ path, go, onLogin, notify, pendingEmail, setPendingEmail }) 
             <button
               className="sp-button sp-button-primary sp-button-wide"
               type="submit"
-              disabled={busy}
+              disabled={action.busy || action.rateLimited}
             >
-              {busy ? (
-                <>
-                  <span className="sa-spinner" aria-hidden="true" />
-                  Please wait…
-                </>
-              ) : isRegister ? (
-                'Create student account'
-              ) : isVerify ? (
-                'Verify email'
-              ) : (
-                'Sign in'
-              )}
+              {action.rateLimited
+                ? `Try again in ${action.retryIn}s`
+                : action.busy
+                  ? 'Please wait…'
+                  : isRegister
+                    ? 'Create student account'
+                    : isVerify
+                      ? 'Verify email'
+                      : 'Sign in'}
             </button>
           </form>
-          {!isRegister && !isVerify && (
+          <div className="osf-auth-links">
+            {!isRegister && !isVerify && (
+              <a
+                href="/student/forgot-password"
+                onClick={(event) => {
+                  event.preventDefault();
+                  go('/student/forgot-password');
+                }}
+              >
+                Forgot password?
+              </a>
+            )}
+            {isVerify && (
+              <button
+                type="button"
+                onClick={resend}
+                disabled={action.busy || action.rateLimited || cooldown > 0}
+              >
+                {cooldown ? `Resend code in ${cooldown}s` : 'Resend verification code'}
+              </button>
+            )}
+            <span>
+              {isRegister ? (
+                <>
+                  Already have an account?{' '}
+                  <button type="button" onClick={() => go('/student/login')}>
+                    Sign in
+                  </button>
+                </>
+              ) : isVerify ? (
+                <>
+                  Wrong email?{' '}
+                  <button type="button" onClick={() => go('/student/register')}>
+                    Start again
+                  </button>
+                </>
+              ) : (
+                <>
+                  New to OSF?{' '}
+                  <button type="button" onClick={() => go('/student/register')}>
+                    Create a student account
+                  </button>
+                </>
+              )}
+            </span>
+          </div>
+          <div className="osf-auth-links" style={{ borderTop: 0, paddingTop: 0 }}>
             <a
-              className="sa-forgot"
-              href="/student/forgot-password"
+              href="/login"
               onClick={(event) => {
                 event.preventDefault();
-                go('/student/forgot-password');
+                go('/login');
               }}
             >
-              Forgot password?
+              Looking for the company portal? Sign in here
             </a>
-          )}
-          {isVerify && (
-            <button
-              className="student-text-button student-resend"
-              onClick={resend}
-              disabled={busy || cooldown > 0}
-            >
-              {cooldown ? `Resend code in ${cooldown}s` : 'Resend verification code'}
-            </button>
-          )}
-          <div className="student-auth-switch">
-            {isRegister ? (
-              <>
-                Already have an account?{' '}
-                <button onClick={() => go('/student/login')}>Sign in</button>
-              </>
-            ) : isVerify ? (
-              <>
-                Wrong email? <button onClick={() => go('/student/register')}>Start again</button>
-              </>
-            ) : (
-              <>
-                New to OSF?{' '}
-                <button onClick={() => go('/student/register')}>Create a student account</button>
-              </>
-            )}
           </div>
-          <a
-            className="student-company-link"
-            href="/login"
-            onClick={(event) => {
-              event.preventDefault();
-              go('/login');
-            }}
-          >
-            Looking for the company portal? Sign in here
-          </a>
         </div>
-        <p className="student-auth-legal">
-          Your account is secured with an OSF session cookie. We never store your session token in
-          browser storage.
-        </p>
       </main>
     </div>
   );

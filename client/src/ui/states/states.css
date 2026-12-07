@@ -7,6 +7,9 @@
   --sev-info: #1f6fb2;
   --sev-info-bg: #e4f0fa;
   --sev-info-ink: #17507f;
+  --sev-partial: #e8b923;
+  --sev-partial-bg: #fff8db;
+  --sev-partial-ink: #7a5f00;
   --sev-warning: #e58a1f;
   --sev-warning-bg: #ffefd9;
   --sev-warning-ink: #8a4b00;
@@ -26,7 +29,7 @@
 .osf-sk-cards,
 .osf-sk-form,
 .osf-sk-chart {
-  --st-accent: var(--brand-700, var(--indigo-600, var(--violet-600, #3d3a8f)));
+  --st-accent: var(--accent, var(--brand-700, var(--indigo-600, var(--violet-600, #3d3a8f))));
   --st-accent-ink: var(--on-accent, #fff);
   --st-surface: var(--surface, #fff);
   --st-text: var(--text, #141a2e);
@@ -46,6 +49,11 @@
   --fg: var(--sev-info);
   --bg: var(--sev-info-bg);
   --ink: var(--sev-info-ink);
+}
+.osf-partial {
+  --fg: var(--sev-partial);
+  --bg: var(--sev-partial-bg);
+  --ink: var(--sev-partial-ink);
 }
 .osf-warning {
   --fg: var(--sev-warning);

@@ -12,8 +12,18 @@ import {
   StatusPill,
   StudentIcon,
 } from './StudentUI.jsx';
-import { Confirm } from '../workspace/UI.jsx';
+import { Confirm, useAction } from '../workspace/UI.jsx';
 import { mutate } from '../workspace/api.js';
+import {
+  ErrorSummary,
+  FormField,
+  Region,
+  StateEmpty,
+  StateNoResults,
+  SuccessPanel,
+  fieldErrors,
+  useRequest,
+} from '../ui/states/index.js';
 
 const statusTone = (status) =>
   ({
@@ -901,29 +911,17 @@ const emptyProfile = {
 };
 
 export function ExploreChallengesPage({ go }) {
-  const [challenges, setChallenges] = useState([]);
   const [search, setSearch] = useState('');
   const [skill, setSkill] = useState('');
+  const [appliedSkill, setAppliedSkill] = useState('');
   const [paid, setPaid] = useState('all');
   const [sort, setSort] = useState('closing');
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
 
-  async function load(skillFilter = skill) {
-    setLoading(true);
-    setError('');
-    try {
-      const result = await studentApi.challenges({ skills: skillFilter.trim() });
-      setChallenges(result.challenges || []);
-    } catch (loadError) {
-      setError(errorMessage(loadError));
-    } finally {
-      setLoading(false);
-    }
-  }
-  useEffect(() => {
-    load();
-  }, []);
+  const req = useRequest(
+    () => studentApi.challenges({ skills: appliedSkill.trim() }),
+    [appliedSkill],
+  );
+  const challenges = req.data?.challenges || [];
   const visible = useMemo(
     () =>
       challenges
@@ -952,6 +950,14 @@ export function ExploreChallengesPage({ go }) {
     [challenges, search, paid, sort],
   );
 
+  const clearAll = () => {
+    setSearch('');
+    setSkill('');
+    setAppliedSkill('');
+    setPaid('all');
+    setSort('closing');
+  };
+
   return (
     <>
       <PageTitle
@@ -963,7 +969,8 @@ export function ExploreChallengesPage({ go }) {
         className="sp-filter-bar"
         onSubmit={(event) => {
           event.preventDefault();
-          load(skill);
+          if (skill.trim() === appliedSkill.trim()) req.refresh();
+          else setAppliedSkill(skill.trim());
         }}
       >
         <label className="sp-filter-search">
@@ -1002,101 +1009,66 @@ export function ExploreChallengesPage({ go }) {
           <option value="newest">Recently published</option>
           <option value="title">Role title</option>
         </Field>
-        <button className="sp-button sp-button-primary" type="submit" disabled={loading}>
-          {loading ? 'Loading…' : 'Apply filters'}
+        <button className="sp-button sp-button-primary" type="submit" disabled={req.loading}>
+          {req.loading ? 'Loading…' : 'Apply filters'}
         </button>
       </form>
-      {loading ? (
-        <LoadingState label="Loading published challenges…" />
-      ) : error ? (
-        <StateBlock
-          title="Challenges couldn’t be loaded"
-          tone="error"
-          action={
-            <button className="sp-button sp-button-secondary" onClick={() => load(skill)}>
-              Retry
-            </button>
-          }
-        >
-          {error}
-        </StateBlock>
-      ) : visible.length ? (
-        <>
-          <div className="sp-results-count">
-            {visible.length} published {visible.length === 1 ? 'challenge' : 'challenges'}
-          </div>
-          <div className="sp-challenge-grid">
-            {visible.map((challenge) => (
-              <ChallengeCard
-                key={challenge.id}
-                challenge={challenge}
-                onOpen={() => go(`/student/challenges/${encodeURIComponent(challenge.id)}`)}
-              />
-            ))}
-          </div>
-        </>
-      ) : (
-        <StateBlock
-          title={
-            challenges.length ? 'No challenges match these filters' : 'No published challenges yet'
-          }
-          action={
-            challenges.length ? (
-              <button
-                className="sp-button sp-button-secondary"
-                onClick={() => {
-                  setSearch('');
-                  setSkill('');
-                  setPaid('all');
-                  setSort('closing');
-                  load('');
-                }}
-              >
-                Clear filters
-              </button>
-            ) : null
-          }
-        >
-          {challenges.length
-            ? 'Try a different title, skill or compensation filter.'
-            : 'Published opportunities will appear here when companies open them.'}
-        </StateBlock>
-      )}
+      <Region state={req} shape="cards" count={6}>
+        {() =>
+          visible.length ? (
+            <>
+              <div className="sp-results-count">
+                {visible.length} published {visible.length === 1 ? 'challenge' : 'challenges'}
+              </div>
+              <div className="sp-challenge-grid">
+                {visible.map((challenge) => (
+                  <ChallengeCard
+                    key={challenge.id}
+                    challenge={challenge}
+                    onOpen={() => go(`/student/challenges/${encodeURIComponent(challenge.id)}`)}
+                  />
+                ))}
+              </div>
+            </>
+          ) : challenges.length || appliedSkill || search || paid !== 'all' ? (
+            <StateNoResults
+              what="challenges"
+              search={search}
+              filters={[
+                { label: 'Skill', value: appliedSkill },
+                { label: 'Compensation', value: paid === 'all' ? '' : paid },
+              ]}
+              onClearSearch={() => setSearch('')}
+              onClearFilters={clearAll}
+            />
+          ) : (
+            <StateEmpty title="No published challenges yet">
+              Published opportunities will appear here when companies open them.
+            </StateEmpty>
+          )
+        }
+      </Region>
     </>
   );
 }
 
 export function MyApplicationsPage({ go }) {
-  const [applications, setApplications] = useState([]);
-  const [companyByChallenge, setCompanyByChallenge] = useState({});
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  async function load() {
-    setLoading(true);
-    setError('');
-    try {
-      const [applicationResult, challengeResult] = await Promise.all([
-        studentApi.applications(),
-        studentApi.challenges(),
-      ]);
-      setApplications(applicationResult.applications || []);
-      setCompanyByChallenge(
-        Object.fromEntries(
-          (challengeResult.challenges || []).map((challenge) => [
-            challenge.id,
-            challenge.companyName,
-          ]),
-        ),
-      );
-    } catch (loadError) {
-      setError(errorMessage(loadError));
-    } finally {
-      setLoading(false);
-    }
-  }
-  useEffect(() => {
-    load();
+  const req = useRequest(async () => {
+    const [applicationResult, challengeResult] = await Promise.all([
+      studentApi.applications(),
+      studentApi.challenges(),
+    ]);
+    return {
+      applications: applicationResult.applications || [],
+      companyByChallenge: Object.fromEntries(
+        (challengeResult.challenges || []).map((challenge) => [
+          challenge.id,
+          challenge.companyName,
+        ]),
+      ),
+    };
   }, []);
+
   return (
     <>
       <PageTitle
@@ -1112,46 +1084,40 @@ export function MyApplicationsPage({ go }) {
           </button>
         }
       />
-      {loading ? (
-        <LoadingState label="Loading your applications…" />
-      ) : error ? (
-        <StateBlock
-          title="Applications couldn’t be loaded"
-          tone="error"
-          action={
-            <button className="sp-button sp-button-secondary" onClick={load}>
-              Retry
-            </button>
-          }
-        >
-          {error}
-        </StateBlock>
-      ) : applications.length ? (
-        <div className="sp-application-list">
-          {applications.map((application) => (
-            <ApplicationCard
-              key={application.id}
-              application={application}
-              companyName={application.companyName || companyByChallenge[application.challengeId]}
-              onOpen={() => go(`/student/applications/${encodeURIComponent(application.id)}`)}
-            />
-          ))}
-        </div>
-      ) : (
-        <StateBlock
-          title="You haven’t applied to a challenge yet"
-          action={
-            <button
-              className="sp-button sp-button-primary"
-              onClick={() => go('/student/challenges')}
+      <Region state={req} shape="cards" count={3}>
+        {({ applications, companyByChallenge }) =>
+          applications.length ? (
+            <div className="sp-application-list">
+              {applications.map((application) => (
+                <ApplicationCard
+                  key={application.id}
+                  application={application}
+                  companyName={
+                    application.companyName || companyByChallenge[application.challengeId]
+                  }
+                  onOpen={() =>
+                    go(`/student/applications/${encodeURIComponent(application.id)}`)
+                  }
+                />
+              ))}
+            </div>
+          ) : (
+            <StateEmpty
+              title="You haven’t applied to a challenge yet"
+              action={
+                <button
+                  className="sp-button sp-button-primary"
+                  onClick={() => go('/student/challenges')}
+                >
+                  Explore challenges <StudentIcon name="arrow" size={15} />
+                </button>
+              }
             >
-              Explore challenges <StudentIcon name="arrow" size={15} />
-            </button>
-          }
-        >
-          When you apply, the challenge and your task deadline will appear here.
-        </StateBlock>
-      )}
+              When you apply, the challenge and your task deadline will appear here.
+            </StateEmpty>
+          )
+        }
+      </Region>
     </>
   );
 }
@@ -1767,43 +1733,17 @@ function SubmissionPanel({ application, submission, canEdit, isSubmitted, onSave
 }
 
 export function SkillVerificationPage({ go }) {
-  const [assessments, setAssessments] = useState([]);
-  const [attempts, setAttempts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  async function load() {
-    setLoading(true);
-    setError('');
-    try {
-      const [assessmentResult, attemptResult] = await Promise.all([
-        studentApi.assessments(),
-        studentApi.attempts(),
-      ]);
-      setAssessments(assessmentResult.assessments || []);
-      setAttempts(attemptResult.attempts || []);
-    } catch (loadError) {
-      setError(errorMessage(loadError));
-    } finally {
-      setLoading(false);
-    }
-  }
-  useEffect(() => {
-    load();
+  const req = useRequest(async () => {
+    const [assessmentResult, attemptResult] = await Promise.all([
+      studentApi.assessments(),
+      studentApi.attempts(),
+    ]);
+    return {
+      assessments: assessmentResult.assessments || [],
+      attempts: attemptResult.attempts || [],
+    };
   }, []);
-  const attemptsByAssessment = Object.fromEntries(
-    attempts.map((attempt) => [attempt.assessmentId, attempt]),
-  );
-  const available = [...assessments];
-  for (const attempt of attempts) {
-    if (!available.some((assessment) => assessment.id === attempt.assessmentId))
-      available.push({
-        id: attempt.assessmentId,
-        title: attempt.assessmentTitle,
-        relatedSkill: 'Previous assessment',
-        durationMinutes: attempt.durationMinutes,
-        status: attempt.assessmentStatus,
-      });
-  }
+
   return (
     <>
       <PageTitle
@@ -1811,73 +1751,82 @@ export function SkillVerificationPage({ go }) {
         title="Skill verification"
         description="Attempt company-created assessments and follow the manual review from your workspace."
       />
-      {loading ? (
-        <LoadingState label="Loading available assessments…" />
-      ) : error ? (
-        <StateBlock
-          title="Assessments couldn’t be loaded"
-          tone="error"
-          action={
-            <button className="sp-button sp-button-secondary" onClick={load}>
-              Retry
-            </button>
+      <Region state={req} shape="cards" count={3}>
+        {({ assessments, attempts }) => {
+          const attemptsByAssessment = Object.fromEntries(
+            attempts.map((attempt) => [attempt.assessmentId, attempt]),
+          );
+          const available = [...assessments];
+          for (const attempt of attempts) {
+            if (!available.some((assessment) => assessment.id === attempt.assessmentId))
+              available.push({
+                id: attempt.assessmentId,
+                title: attempt.assessmentTitle,
+                relatedSkill: 'Previous assessment',
+                durationMinutes: attempt.durationMinutes,
+                status: attempt.assessmentStatus,
+              });
           }
-        >
-          {error}
-        </StateBlock>
-      ) : available.length ? (
-        <div className="sp-assessment-grid">
-          {available.map((assessment) => {
-            const attempt = attemptsByAssessment[assessment.id];
+          if (!available.length) {
             return (
-              <article className="sp-assessment-card" key={assessment.id}>
-                <div className="sp-assessment-icon">
-                  <StudentIcon name="medal" size={20} />
-                </div>
-                <div className="sp-assessment-head">
-                  <span className="sp-chip">{assessment.relatedSkill}</span>
-                  {attempt && (
-                    <StatusPill tone={statusTone(attempt.status)}>
-                      {prettyStatus(attempt.status)}
-                    </StatusPill>
-                  )}
-                  {assessment.status === 'CLOSED' && <StatusPill>Closed</StatusPill>}
-                </div>
-                <h2>{assessment.title}</h2>
-                <p>
-                  {assessment.description ||
-                    (assessment.status === 'CLOSED'
-                      ? 'This assessment is closed to new attempts. Your history and review remain available.'
-                      : 'A company-created assessment to demonstrate your skills.')}
-                </p>
-                <div className="sp-assessment-meta">
-                  <span>
-                    {assessment.durationMinutes
-                      ? `${assessment.durationMinutes} min`
-                      : 'No time limit'}
-                  </span>
-                  <span>Manual company review</span>
-                </div>
-                <button
-                  className="sp-button sp-button-secondary sp-card-action"
-                  onClick={() => go(`/student/assessments/${encodeURIComponent(assessment.id)}`)}
-                >
-                  {attempt?.status === 'IN_PROGRESS'
-                    ? 'Continue attempt'
-                    : attempt
-                      ? 'View attempt'
-                      : 'View assessment'}{' '}
-                  <StudentIcon name="arrow" size={15} />
-                </button>
-              </article>
+              <StateEmpty title="No assessments are available yet">
+                Published company assessments will appear here.
+              </StateEmpty>
             );
-          })}
-        </div>
-      ) : (
-        <StateBlock title="No assessments are available yet">
-          Published company assessments will appear here.
-        </StateBlock>
-      )}
+          }
+          return (
+            <div className="sp-assessment-grid">
+              {available.map((assessment) => {
+                const attempt = attemptsByAssessment[assessment.id];
+                return (
+                  <article className="sp-assessment-card" key={assessment.id}>
+                    <div className="sp-assessment-icon">
+                      <StudentIcon name="medal" size={20} />
+                    </div>
+                    <div className="sp-assessment-head">
+                      <span className="sp-chip">{assessment.relatedSkill}</span>
+                      {attempt && (
+                        <StatusPill tone={statusTone(attempt.status)}>
+                          {prettyStatus(attempt.status)}
+                        </StatusPill>
+                      )}
+                      {assessment.status === 'CLOSED' && <StatusPill>Closed</StatusPill>}
+                    </div>
+                    <h2>{assessment.title}</h2>
+                    <p>
+                      {assessment.description ||
+                        (assessment.status === 'CLOSED'
+                          ? 'This assessment is closed to new attempts. Your history and review remain available.'
+                          : 'A company-created assessment to demonstrate your skills.')}
+                    </p>
+                    <div className="sp-assessment-meta">
+                      <span>
+                        {assessment.durationMinutes
+                          ? `${assessment.durationMinutes} min`
+                          : 'No time limit'}
+                      </span>
+                      <span>Manual company review</span>
+                    </div>
+                    <button
+                      className="sp-button sp-button-secondary sp-card-action"
+                      onClick={() =>
+                        go(`/student/assessments/${encodeURIComponent(assessment.id)}`)
+                      }
+                    >
+                      {attempt?.status === 'IN_PROGRESS'
+                        ? 'Continue attempt'
+                        : attempt
+                          ? 'View attempt'
+                          : 'View assessment'}{' '}
+                      <StudentIcon name="arrow" size={15} />
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          );
+        }}
+      </Region>
     </>
   );
 }

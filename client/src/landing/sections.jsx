@@ -53,25 +53,20 @@ const TrustRow = ({ items }) => (
 export function Hero() {
   return (
     <section className="lv-hero" aria-labelledby="lv-title">
-      <div className="lv-aurora" aria-hidden="true">
-        <i />
-        <i />
-        <i />
-      </div>
       <ShaderBackground />
       <div className="lv-wrap lv-hero-grid">
         <div className="lv-hero-copy">
-          <p className="lv-kicker">Our Startup Freelancer · Built in India · Going global</p>
+          <p className="lv-kicker">Our Startup Freelancer · Built in India · Open Globally</p>
           <h1 id="lv-title">
             <span className="lv-line">
               <SplitText text="India’s Platform." />
             </span>
             <span className="lv-line lv-accent-line">
-              <span className="lv-gradient">The World’s Talent.</span>
+              <em className="lv-serif">The World’s Talent.</em>
             </span>
           </h1>
           <p className="lv-typedline">
-            Made for{' '}
+            Built for{' '}
             <Typed
               words={[
                 'B.Tech and BCA students.',
@@ -81,14 +76,28 @@ export function Hero() {
               className="lv-typed-strong"
             />
           </p>
-          <Reveal as="p" className="lv-lead" delay={0.2}>
-            Students and freelancers from Indian colleges take on company challenges, prove their
-            skills in assessments and get shortlisted, for work in India and with teams abroad.
+          <Reveal as="p" className="lv-lead" delay={0.15}>
+            Students and freelancers across Indian campuses take on real startup challenges, prove
+            their skills in verified assessments, and get shortlisted for work in India (70%) and
+            with global remote teams (30%).
           </Reveal>
-          <Reveal className="lv-actions" delay={0.25}>
-            <SplitButton href="#opportunities">Browse open challenges</SplitButton>
+          <Reveal className="lv-actions" delay={0.2}>
+            <SplitButton href="#opportunities" className="lv-cta-primary">
+              Explore Opportunities
+            </SplitButton>
             <TextLink href="#business">For companies</TextLink>
           </Reveal>
+          <ul className="lv-hero-metrics" aria-label="Platform highlights">
+            {data.heroStickers.map(([icon, title, text]) => (
+              <li key={title} className="lv-sticker-card">
+                <Icon name={icon} size={20} />
+                <span>
+                  <strong>{title}</strong>
+                  <small>{text}</small>
+                </span>
+              </li>
+            ))}
+          </ul>
         </div>
 
         <div className="lv-hero-art">
@@ -102,30 +111,15 @@ export function Hero() {
               eager
             />
           </Reveal>
-          {data.heroStickers.map(([icon, title, text], i) => (
-            <div key={title} className={`lv-float lv-float-${i + 1}`}>
-              <div className="lv-sticker-card">
-                <Icon name={icon} size={20} />
-                <span>
-                  <strong>{title}</strong>
-                  <small>{text}</small>
-                </span>
-              </div>
-            </div>
-          ))}
           <span className="lv-stamp">Hackathon 2026</span>
         </div>
       </div>
-      <Marquee className="lv-ticker" label="OSF platform areas" speed={32}>
+      <Marquee className="lv-ticker" label="OSF platform areas">
         {data.ticker.map((word) => (
-          <span key={word}>
-            {word}
-            <i aria-hidden="true">✦</i>
-          </span>
+          <span key={word}>{word}</span>
         ))}
         <span lang="hi" className="lv-hi">
           {data.TAGLINE}
-          <i aria-hidden="true">✦</i>
         </span>
       </Marquee>
     </section>
@@ -356,9 +350,7 @@ export function EventStrip() {
   return (
     <section id="event-announcement" className="lv-section lv-strip" aria-labelledby="event-title">
       <div className="lv-wrap lv-editorial">
-        <p className="lv-pill">
-          <i className="lv-pulse" aria-hidden="true" /> Upcoming OSF event
-        </p>
+        <p className="lv-pill">Upcoming OSF event</p>
         <h2 id="event-title">Event details coming soon</h2>
         <Reveal as="p" className="lv-lead">
           OSF is preparing an event for students and teams. The name, date and venue have not been
@@ -703,7 +695,7 @@ export function Language() {
             <p lang="hi">“मैंने प्रोजेक्ट का डिजाइन पूरा कर लिया है, आप एक बार चेक कर लीजिये।”</p>
           </div>
           <span className="lv-chat-arrow" aria-hidden="true">
-            ↓
+            →
           </span>
           <div className="lv-bubble lv-bubble-reply">
             <small>English example</small>
@@ -790,27 +782,33 @@ export function IndiaFirst() {
 export function FinalCta() {
   return (
     <section className="lv-section lv-band lv-navy lv-jaali lv-final" aria-labelledby="final-title">
-      <div className="lv-wrap lv-center">
-        <p className="lv-pill">India’s youth innovation championship 2026</p>
-        <h2 id="final-title" className="lv-huge">
-          Ready to build the <em>future?</em>
-        </h2>
-        <Reveal as="p" className="lv-hi lv-tagline" lang="hi">
-          {data.TAGLINE}
-        </Reveal>
-        <Reveal as="p" className="lv-lead">
-          Join the OSF community to explore events, build projects and connect with other
-          innovators.
-        </Reveal>
-        <SplitButton
-          href={HACK_URL}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="lv-on-dark"
-        >
-          Register for the OSF Hackathon
-        </SplitButton>
-        <small className="lv-note">Opens osfhackathon.in</small>
+      <div className="lv-wrap lv-split">
+        <div>
+          <p className="lv-pill">India’s youth innovation championship 2026</p>
+          <h2 id="final-title" className="lv-huge">
+            Ready to build the <em>future?</em>
+          </h2>
+          <Reveal as="p" className="lv-hi lv-tagline" lang="hi">
+            {data.TAGLINE}
+          </Reveal>
+        </div>
+        <div className="lv-final-action">
+          <Reveal as="p" className="lv-lead">
+            Join the OSF community to explore live company challenges, compete in national
+            hackathons, and connect with verified startups across India and abroad.
+          </Reveal>
+          <div className="lv-actions">
+            <SplitButton
+              href={HACK_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="lv-on-dark"
+            >
+              Register for the OSF Hackathon
+            </SplitButton>
+          </div>
+          <small className="lv-note">Opens osfhackathon.in</small>
+        </div>
       </div>
     </section>
   );

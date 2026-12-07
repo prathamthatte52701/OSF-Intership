@@ -27,6 +27,14 @@ const STATES = {
     SUSPENDED: ['critical', 'Suspended'],
   },
   student: { ACTIVE: ['success', 'Active'], SUSPENDED: ['critical', 'Suspended'] },
+  application: {
+    APPLIED: ['info', 'Applied'],
+    ACCEPTED: ['partial', 'Accepted'],
+    IN_PROGRESS: ['info', 'In progress'],
+    SUBMITTED: ['success', 'Submitted'],
+    WITHDRAWN: ['warning', 'Withdrawn'],
+    REJECTED: ['high', 'Rejected'],
+  },
   request: {
     PENDING_ADMIN: ['warning', 'Pending admin'],
     AWAITING_STUDENT: ['partial', 'Awaiting student'],
@@ -72,6 +80,7 @@ export function auditLevel(entry) {
       'privacy.approved': 'success',
       'privacy.consented': 'success',
       'challenge.resume': 'success',
+      'challenge.admin_close': 'warning',
       'admin.password.reset': 'high',
     }[action] || 'info'
   );

@@ -6,6 +6,7 @@ import Overview from '../admin/pages/Overview.jsx';
 import { CompanyQueue, CompanyReview } from '../admin/pages/Companies.jsx';
 import Students from '../admin/pages/Students.jsx';
 import Challenges from '../admin/pages/Challenges.jsx';
+import Applications, { AdminApplicationDetail } from '../admin/pages/Applications.jsx';
 import Privacy from '../admin/pages/Privacy.jsx';
 import Audit from '../admin/pages/Audit.jsx';
 import Notifications from '../admin/pages/Notifications.jsx';
@@ -50,6 +51,9 @@ export default function AdminWorkspace({ path, go }) {
     page = <CompanyReview id={clean.split('/')[3]} go={go} />;
   else if (clean === '/admin/students') page = <Students />;
   else if (clean === '/admin/challenges') page = <Challenges />;
+  else if (clean === '/admin/applications') page = <Applications go={go} />;
+  else if (/^\/admin\/applications\/[^/]+$/.test(clean))
+    page = <AdminApplicationDetail id={clean.split('/')[3]} go={go} />;
   else if (clean.startsWith('/admin/privacy')) page = <Privacy />;
   else if (clean === '/admin/audit') page = <Audit />;
   else if (clean === '/admin/notifications') page = <Notifications go={go} />;

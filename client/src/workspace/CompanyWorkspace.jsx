@@ -52,6 +52,7 @@ export default function CompanyWorkspace({ path, go, account, logout, onProfileU
         { title: 'Talent discovery', path: '/dashboard/talent', icon: 'users' },
         { title: 'Private requests', path: '/dashboard/privacy', icon: 'lock' },
         { title: 'Company profile', path: '/dashboard/company', icon: 'building' },
+        { title: 'Notifications', path: '/dashboard/notifications', icon: 'bell' },
         { title: 'Settings', path: '/dashboard/settings', icon: 'gear' },
       ]
     : [

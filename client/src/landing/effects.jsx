@@ -1,18 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import {
-  animate,
-  m,
-  useInView,
-  useMotionValue,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-  useTransform,
-} from 'framer-motion';
+import { animate, m, useInView, useReducedMotion } from 'framer-motion';
 
 export const ease = [0.22, 1, 0.36, 1];
-const once = { once: true, margin: '0px 0px -80px 0px' };
-const FROM = { y: 12 }; // one short, light fade-up everywhere
+const once = { once: true, margin: '0px 0px -60px 0px' };
+const FROM = { y: 10 };
 
 export function Reveal({ as = 'div', delay = 0, children, ...rest }) {
   const reduce = useReducedMotion();
@@ -26,7 +17,7 @@ export function Reveal({ as = 'div', delay = 0, children, ...rest }) {
       initial={{ opacity: 0, ...FROM }}
       whileInView={{ opacity: 1, y: 0 }}
       viewport={once}
-      transition={{ duration: 0.6, ease, delay }}
+      transition={{ duration: 0.45, ease, delay }}
       {...rest}
     >
       {children}
@@ -34,7 +25,7 @@ export function Reveal({ as = 'div', delay = 0, children, ...rest }) {
   );
 }
 
-export function Stagger({ as = 'div', gap = 0.09, children, ...rest }) {
+export function Stagger({ as = 'div', gap = 0.06, children, ...rest }) {
   const reduce = useReducedMotion();
   if (reduce) {
     const Tag = as;
@@ -65,7 +56,7 @@ export function Item({ as = 'div', children, ...rest }) {
     <Tag
       variants={{
         hidden: { opacity: 0, ...FROM },
-        show: { opacity: 1, y: 0, transition: { duration: 0.55, ease } },
+        show: { opacity: 1, y: 0, transition: { duration: 0.42, ease } },
       }}
       {...rest}
     >
@@ -74,22 +65,21 @@ export function Item({ as = 'div', children, ...rest }) {
   );
 }
 
-// Word or letter reveal. The wrapper carries the real text for screen readers.
 export function SplitText({ text, by = 'word', delay = 0, className = '' }) {
   const reduce = useReducedMotion();
   if (reduce) return <span className={className}>{text}</span>;
   const words = text.split(' ');
   let i = 0;
   const piece = (content, key) => {
-    const d = delay + i++ * (by === 'letter' ? 0.028 : 0.08);
+    const d = delay + i++ * (by === 'letter' ? 0.02 : 0.05);
     return (
       <m.span
         key={key}
         className="lv-piece"
-        initial={{ opacity: 0, y: '0.6em' }}
+        initial={{ opacity: 0, y: '0.45em' }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
-        transition={{ duration: 0.55, ease, delay: d }}
+        transition={{ duration: 0.4, ease, delay: d }}
       >
         {content}
       </m.span>
@@ -111,87 +101,48 @@ export function SplitText({ text, by = 'word', delay = 0, className = '' }) {
   );
 }
 
-// Typing effect. `words` cycle; with a single word and loop=false it types once.
-export function Typed({
-  words,
-  loop = true,
-  speed = 70,
-  hold = 1400,
-  startDelay = 0,
-  className = '',
-}) {
+// Plays once and settles on the final phrase (no infinite loop or blinking caret).
+export function Typed({ words, speed = 45, hold = 1100, startDelay = 120, className = '' }) {
   const reduce = useReducedMotion();
   const ref = useRef(null);
-  const visible = useInView(ref, { margin: '0px 0px -40px 0px' });
-  const [state, setState] = useState({ word: 0, len: 0, deleting: false, started: false });
+  const visible = useInView(ref, { once: true, margin: '0px 0px -40px 0px' });
+  const [state, setState] = useState({ word: 0, len: 0, deleting: false, started: false, done: false });
 
   useEffect(() => {
-    if (reduce || !visible) return undefined;
+    if (reduce || !visible || state.done) return undefined;
     const current = [...words[state.word]];
     const full = !state.deleting && state.len >= current.length;
-    if (full && !loop && state.word === words.length - 1) return undefined;
+    if (full && state.word === words.length - 1) {
+      setState((s) => ({ ...s, done: true }));
+      return undefined;
+    }
     const wait = !state.started ? startDelay : full ? hold : state.deleting ? speed / 2 : speed;
     const id = setTimeout(
       () =>
         setState((s) => {
           if (full) return { ...s, deleting: true, started: true };
           if (s.deleting && s.len === 0)
-            return { word: (s.word + 1) % words.length, len: 0, deleting: false, started: true };
+            return { word: s.word + 1, len: 0, deleting: false, started: true, done: false };
           return { ...s, len: s.len + (s.deleting ? -1 : 1), started: true };
         }),
       wait,
     );
     return () => clearTimeout(id);
-  }, [reduce, visible, state, words, loop, speed, hold, startDelay]);
+  }, [reduce, visible, state, words, speed, hold, startDelay]);
 
-  const shown = reduce ? words[0] : [...words[state.word]].slice(0, state.len).join('');
+  const shown = reduce ? words[words.length - 1] : [...words[state.word]].slice(0, state.len).join('');
   return (
     <span ref={ref} className={`lv-typed ${className}`}>
       <span className="lv-sr">{words.join(', ')}</span>
-      <span aria-hidden="true">{shown}</span>
-      {!reduce && <i className="lv-caret" aria-hidden="true" />}
+      <span aria-hidden="true">{shown || words[0]}</span>
     </span>
   );
 }
 
-// 3D tilt (max 6deg) plus a spotlight that follows the mouse through --mx / --my.
-export function TiltCard({ as = 'article', max = 6, className = '', children, ...rest }) {
-  const reduce = useReducedMotion();
-  const nx = useMotionValue(0.5);
-  const ny = useMotionValue(0.5);
-  const rotateX = useSpring(useTransform(ny, [0, 1], [max, -max]), { stiffness: 220, damping: 20 });
-  const rotateY = useSpring(useTransform(nx, [0, 1], [-max, max]), { stiffness: 220, damping: 20 });
-  if (reduce) {
-    const Tag = as;
-    return (
-      <Tag className={`lv-tilt ${className}`} {...rest}>
-        {children}
-      </Tag>
-    );
-  }
-  const Tag = m[as];
-  const move = (e) => {
-    if (e.pointerType !== 'mouse') return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const y = e.clientY - r.top;
-    e.currentTarget.style.setProperty('--mx', `${x}px`);
-    e.currentTarget.style.setProperty('--my', `${y}px`);
-    nx.set(x / r.width);
-    ny.set(y / r.height);
-  };
-  const leave = () => {
-    nx.set(0.5);
-    ny.set(0.5);
-  };
+export function TiltCard({ as = 'article', className = '', children, ...rest }) {
+  const Tag = as;
   return (
-    <Tag
-      className={`lv-tilt ${className}`}
-      style={{ rotateX, rotateY, transformPerspective: 900 }}
-      onPointerMove={move}
-      onPointerLeave={leave}
-      {...rest}
-    >
+    <Tag className={`lv-card-lift ${className}`} {...rest}>
       {children}
     </Tag>
   );
@@ -205,7 +156,7 @@ export function Counter({ value }) {
   useEffect(() => {
     if (reduce || !visible) return undefined;
     const controls = animate(0, value, {
-      duration: 1.2,
+      duration: 1.0,
       ease,
       onUpdate: (v) => setN(Math.round(v)),
     });
@@ -219,37 +170,14 @@ export function Counter({ value }) {
   );
 }
 
-// Infinite row; pauses on hover and offscreen. The second copy is hidden from assistive tech.
-export function Marquee({ children, reverse = false, speed = 36, label, className = '' }) {
-  const ref = useRef(null);
-  const live = useInView(ref, { margin: '120px' });
+export function Marquee({ children, label, className = '' }) {
   return (
-    <div
-      ref={ref}
-      className={`lv-marquee ${reverse ? 'is-reverse' : ''} ${className}`}
-      data-live={live}
-      role="group"
-      aria-label={label}
-    >
-      <div className="lv-marquee-track" style={{ animationDuration: `${speed}s` }}>
-        <div className="lv-marquee-group">{children}</div>
-        <div className="lv-marquee-group" aria-hidden="true">
-          {children}
-        </div>
-      </div>
+    <div className={`lv-ticker-bar ${className}`} role="group" aria-label={label}>
+      <div className="lv-wrap lv-ticker-grid">{children}</div>
     </div>
   );
 }
 
-// Gentle scroll parallax, used only on the hackathon photo.
-export function Parallax({ children, distance = 24, className = '' }) {
-  const ref = useRef(null);
-  const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] });
-  const y = useTransform(scrollYProgress, [0, 1], [distance, -distance]);
-  return (
-    <div ref={ref} className={className}>
-      {reduce ? children : <m.div style={{ y }}>{children}</m.div>}
-    </div>
-  );
+export function Parallax({ children, className = '' }) {
+  return <div className={className}>{children}</div>;
 }

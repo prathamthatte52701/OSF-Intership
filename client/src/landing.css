@@ -656,9 +656,100 @@
 /* =================================================================
    Phase 1: one container, one section gap, calmer shapes
    ================================================================= */
-.landing-page { --lv-gutter: clamp(24px, 4.5vw, 64px); --lv-gap: clamp(40px, 6vw, 80px); --ui-text: var(--lv-navy); }
-.landing-page .lv-nav-inner { max-width: 1440px; padding-inline: var(--lv-gutter); }
-.landing-page .lv-lead { max-width: 62ch; }
+.landing-page {
+  --lv-gutter: clamp(20px, 3.5vw, 56px);
+  --lv-gap: clamp(44px, 5vw, 72px);
+  --ui-text: var(--lv-navy);
+}
+.landing-page .lv-nav-inner {
+  max-width: 1440px;
+  min-height: 76px;
+  padding-inline: var(--lv-gutter);
+}
+.landing-page .lv-lead {
+  max-width: 64ch;
+}
+.landing-page .lv-center {
+  text-align: left;
+}
+.landing-page .lv-center .lv-lead {
+  margin-inline: 0 !important;
+}
+
+/* Hero metrics grid & static editorial ticker */
+.landing-page .lv-hero-grid {
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+  gap: clamp(28px, 4vw, 60px);
+  align-items: center;
+  padding-bottom: var(--lv-gap);
+}
+.landing-page .lv-hero-art {
+  max-width: 440px;
+  padding-block: 12px;
+}
+.landing-page .lv-hero-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 28px !important;
+}
+.landing-page .lv-sticker-card {
+  padding: 12px 14px;
+  background: var(--lv-white);
+  border: 1px solid color-mix(in srgb, var(--lv-navy) 18%, transparent);
+  border-radius: 10px;
+  box-shadow: 0 1px 3px rgb(23 27 56 / 0.05);
+}
+.landing-page .lv-cta-primary {
+  --ui-fill: var(--lv-navy);
+  --ui-fill-hover: #2f3564;
+  --ui-on-fill: var(--lv-white);
+  min-height: 52px;
+  font-size: 16px;
+  box-shadow: 0 6px 18px color-mix(in srgb, var(--lv-navy) 22%, transparent);
+}
+.landing-page .lv-ticker-bar {
+  background: var(--lv-navy);
+  color: var(--lv-lavender);
+  padding-block: 14px;
+  border-top: 1px solid color-mix(in srgb, var(--lv-lavender) 22%, transparent);
+}
+.landing-page .lv-ticker-grid {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  font: 700 15px/1.3 var(--font-heading);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.landing-page .lv-ticker-grid span {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.landing-page .lv-card-lift {
+  transition: transform 0.2s var(--lv-ease), border-color 0.2s var(--lv-ease), box-shadow 0.2s var(--lv-ease);
+}
+.landing-page .lv-card-lift:hover {
+  transform: translateY(-2px);
+  border-color: var(--lv-violet);
+  box-shadow: 0 8px 20px color-mix(in srgb, var(--lv-navy) 8%, transparent);
+}
+.landing-page .lv-chat-arrow {
+  animation: none;
+  font-size: 24px;
+  font-weight: 700;
+}
+.landing-page .lv-final::after {
+  display: none;
+}
+@media (max-width: 640px) {
+  .landing-page .lv-hero-metrics {
+    grid-template-columns: 1fr;
+  }
+}
 
 /* gap rule: top padding only. Full-width bands, and anything sitting above a band, close with the same value. */
 .landing-page .lv-section { padding: var(--lv-gap) 0 0; }

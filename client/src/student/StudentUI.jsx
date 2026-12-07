@@ -3,11 +3,9 @@ import React, { useState } from 'react';
 
 import {
   PageHeading,
-  EmptyState,
-  ErrorState,
-  SkeletonRegion,
   SeverityBadge,
 } from './ui/Primitives.jsx';
+import { SkeletonCards, StateEmpty, StateError } from '../ui/states/index.js';
 import { stateOf, statusMap } from './ui/data.mjs';
 export { Icon as StudentIcon } from './ui/Icon.jsx';
 
@@ -21,19 +19,28 @@ export function PageTitle(props) {
   };
   return <PageHeading {...props} icon={icons[props.title] || 'dashboard'} />;
 }
-export function StateBlock({ title, children, tone, action }) {
-  return tone === 'error' ? (
-    <ErrorState title={title} action={action}>
+export function StateBlock({ title, children, tone, action, error }) {
+  if (tone === 'error') {
+    return (
+      <StateError
+        error={error || { message: typeof children === 'string' ? children : title }}
+        title={title}
+        action={action}
+      />
+    );
+  }
+  return (
+    <StateEmpty title={title} action={action}>
       {children}
-    </ErrorState>
-  ) : (
-    <EmptyState title={title} action={action}>
-      {children}
-    </EmptyState>
+    </StateEmpty>
   );
 }
 export function LoadingState({ label }) {
-  return <SkeletonRegion label={label} />;
+  return (
+    <div aria-label={label || 'Loading'} aria-busy="true">
+      <SkeletonCards count={3} />
+    </div>
+  );
 }
 export function StatusPill({ children, tone = 'neutral' }) {
   const key = typeof children === 'string' ? children.toUpperCase().replaceAll(' ', '_') : '';
