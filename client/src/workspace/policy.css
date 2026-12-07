@@ -16,7 +16,7 @@
 .osf-policy h2 { line-height: 1.4; scroll-margin-top: 1.5rem; }
 .osf-policy p { margin-block: 1rem; }
 @media print {
-  .osf-policy { display: block; padding: 0; background: white; color: black; }
+  .auth-v2.osf-policy { display: block; padding: 0; background: white; color: black; }
   .osf-policy > header, .osf-policy > .auth-v2-brand { display: none; }
   .osf-policy .auth-v2-card { width: auto; max-width: none; padding: 0; border: 0; box-shadow: none; }
   .osf-policy .ws-policy-content { font-size: 11pt; line-height: 1.5; }

@@ -51,7 +51,7 @@ Admin has its own HTML/React entry, login component and build. The public app ha
 
 Registration has four steps: company information, representative, headquarters, review and policy acceptance. Industry, size, description, representative designation and phone are required; Gmail/public email providers are accepted. Optional logo uploads support PNG/JPEG/WebP up to 2 MB with a single-use temporary upload reference. India is currently supported, with centralized country/location validation. PAN and MSME remain optional.
 
-Terms and Privacy are versioned **drafts for OSF legal review**. Both must be actively accepted, and the server records the versions and timestamp. These drafts are not legally verified.
+Terms and Privacy use the dated release **2026-12-06**. Both must be actively accepted, and the server records the versions and timestamp. Owner/legal review remains separate; publication does not certify legal compliance.
 
 Email OTP verification and a single-use password setup link lead to company sign-in. Email verification does not imply company approval. Pending, under review, more-information-required, rejected and suspended companies can manage permitted account/profile functions, but operational APIs are locked. Admin decisions, corrections, controlled reapplication, identity reapproval, suspension and history are implemented on the server.
 
