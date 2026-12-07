@@ -120,13 +120,14 @@ export function Card({ title, action, children, className = '' }) {
   );
 }
 
-export function ConfirmDialog({ title, children, busy, danger, onCancel, onConfirm }) {
+export function ConfirmDialog({ title, children, busy, danger, error, onCancel, onConfirm }) {
   const ref = useDialog({ onCancel, busy, initialFocus: '[data-cancel]' });
   return (
     <div className="ap-backdrop">
       <section className="ap-dialog" role="dialog" aria-modal="true" aria-label={title} ref={ref}>
         <h2>{title}</h2>
         <div>{children}</div>
+        {error && <p role="alert" className="ap-inline-error">{error}</p>}
         <div className="ap-actions ap-end">
           <button
             type="button"
