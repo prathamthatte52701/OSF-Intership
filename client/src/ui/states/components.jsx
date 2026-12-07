@@ -183,6 +183,22 @@ export function StateSlow({ stage, onRetry, onCancel, size = 'region' }) {
   );
 }
 
+// One in-flight upload: native progress, a slow notice after 8s and a Cancel that returns the control to a clean state.
+export function UploadStatus({ upload, label = 'Upload' }) {
+  const id = useId();
+  if (!upload.busy) return null;
+  return (
+    <div className="osf-upload" role="status" aria-live="polite">
+      <label htmlFor={id}>
+        {label}: {upload.progress ?? 0}%
+      </label>
+      <progress id={id} max={100} value={upload.progress ?? 0} />
+      {upload.slow && <span className="osf-still">Still uploading… large files can take a while.</span>}
+      <Btn onClick={upload.cancel}>Cancel upload</Btn>
+    </div>
+  );
+}
+
 export const Skeleton = ({ w = '100%', h = 14, round, className = '' }) => (
   <span
     className={`osf-sk ${className}`}

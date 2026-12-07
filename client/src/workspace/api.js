@@ -1,4 +1,4 @@
-import { osfFetch, sessionEnded, useRequest } from '../ui/states/index.js';
+import { osfFetch, sessionEnded, uploadRequest, useRequest } from '../ui/states/index.js';
 import { attachErrorMetadata } from '../api.js';
 export async function request(path, { body, raw = false, ...options } = {}) {
   const response = await osfFetch(`/api${path}`, {
@@ -32,29 +32,9 @@ export async function request(path, { body, raw = false, ...options } = {}) {
 }
 export const mutate = (path, body, method = 'POST') =>
   request(path, { method, ...(body !== undefined ? { body } : {}) });
-export function uploadBinary(path, file, onProgress) {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
-    xhr.open(path === '/company/logo' ? 'PUT' : 'POST', `/api${path}`);
-    xhr.withCredentials = true;
-    xhr.responseType = 'json';
-    xhr.setRequestHeader('Content-Type', file.type);
-    xhr.upload.onprogress = (e) => {
-      if (e.lengthComputable) onProgress?.(Math.round((e.loaded / e.total) * 100));
-    };
-    xhr.onerror = () => reject(new Error('Upload failed. Check your connection.'));
-    xhr.onload = () => {
-      if (xhr.status >= 200 && xhr.status < 300) resolve(xhr.response || {});
-      else {
-        const error = new Error(xhr.response?.error || 'The upload could not be completed.');
-        error.status = xhr.status;
-        attachErrorMetadata(error, xhr.response || {});
-        reject(error);
-      }
-    };
-    xhr.send(file);
-  });
-}
+// Shared XHR upload transport: offline refusal, timeout, cancellation and 401 recovery live in ui/states/upload.js.
+export const uploadBinary = (path, file, options = {}) =>
+  uploadRequest(`/api${path}`, file, { method: path === '/company/logo' ? 'PUT' : 'POST', ...options });
 // Loading, slow, error, offline retry and session restore live in the shared useRequest hook.
 export const useResource = (path) => useRequest(path, request);
 export const formatDate = (value) =>

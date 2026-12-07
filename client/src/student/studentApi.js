@@ -1,4 +1,5 @@
 import { osfFetch } from '../ui/states/http.js';
+import { uploadRequest } from '../ui/states/upload.js';
 import { handleUnauthorized, attachErrorMetadata } from '../api.js';
 
 const jsonHeaders = { 'Content-Type': 'application/json' };
@@ -106,7 +107,7 @@ export const studentApi = {
     }
     return { blob: await response.blob(), filename };
   },
-  uploadFile: async (applicationId, file) => {
+  uploadFile: async (applicationId, file, options = {}) => {
     const types = {
       '.pdf': 'application/pdf',
       '.txt': 'text/plain',
@@ -118,14 +119,11 @@ export const studentApi = {
     const extension = `.${file.name.split('.').pop()?.toLowerCase() || ''}`;
     const mimeType = file.type || types[extension] || '';
     const safeName = file.name.replace(/[^\x20-\x7e]/g, '_').slice(0, 180);
-    return request(`/student/applications/${encodeURIComponent(applicationId)}/file`, {
+    const body = mimeType && file.type !== mimeType ? new Blob([file], { type: mimeType }) : file;
+    return uploadRequest(`/api/student/applications/${encodeURIComponent(applicationId)}/file`, body, {
       method: 'PUT',
-      body: file,
-      headers: {
-        'Content-Type': mimeType || 'application/octet-stream',
-        'X-File-Name': safeName,
-        'X-File-Mime': mimeType,
-      },
+      headers: { 'X-File-Name': safeName, 'X-File-Mime': mimeType },
+      ...options,
     });
   },
   saveDraft: (id, draft) =>

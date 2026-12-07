@@ -26,6 +26,7 @@ import { AttemptsList, AttemptDetail } from '../company/AssessmentAttemptsPage.j
 import { ChallengeEditor } from './CompanyChallenges.jsx';
 import '../company/company.css';
 import { hasEstablishedSession } from '../ui/states/http.js';
+import { useUpload, UploadStatus } from '../ui/states/index.js';
 export default function CompanyWorkspace({ path, go, account, logout, onProfileUpdated }) {
   const approval = useResource('/company/approval');
   const [logoutError, setLogoutError] = useState('');
@@ -264,7 +265,7 @@ function CompanyProfileEditor({ onUpdated }) {
     [cities, setCities] = useState([]),
     [confirm, setConfirm] = useState(false),
     [logoFile, setLogoFile] = useState(null),
-    [logoProgress, setLogoProgress] = useState(null),
+    logoUpload = useUpload(),
     [logoRevision, setLogoRevision] = useState(0);
   useEffect(() => {
     if (profile.data && !form) setForm(profile.data.company);
@@ -326,9 +327,7 @@ function CompanyProfileEditor({ onUpdated }) {
                   onChange={(e) => setLogoFile(e.target.files?.[0] || null)}
                 />
               </Field>
-              {logoProgress !== null && action.busy && (
-                <p role="status">Logo upload: {logoProgress}%</p>
-              )}
+              <UploadStatus upload={logoUpload} label="Logo upload" />
               <button
                 type="button"
                 className="ws-button ws-button-secondary"
@@ -340,7 +339,7 @@ function CompanyProfileEditor({ onUpdated }) {
                       logoFile.size > 2 * 1024 * 1024
                     )
                       throw new Error('Choose PNG, JPEG or WebP up to 2 MB.');
-                    await uploadBinary('/company/logo', logoFile, setLogoProgress);
+                    await logoUpload.run((options) => uploadBinary('/company/logo', logoFile, options));
                     setLogoRevision((v) => v + 1);
                     profile.refresh();
                   }, 'Logo updated.')

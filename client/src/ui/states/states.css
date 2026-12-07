@@ -138,6 +138,26 @@
   color: var(--st-muted);
 }
 
+/* in-flight upload */
+.osf-upload {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 8px 0;
+  color: var(--st-text);
+}
+.osf-upload progress {
+  flex: 1 1 160px;
+  min-width: 0;
+  accent-color: var(--st-accent);
+}
+.osf-upload .osf-still {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: left;
+}
+
 /* buttons inside states */
 .osf-btn {
   min-height: 40px;

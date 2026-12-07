@@ -21,8 +21,10 @@ import {
   StateEmpty,
   StateNoResults,
   SuccessPanel,
+  UploadStatus,
   fieldErrors,
   useRequest,
+  useUpload,
 } from '../ui/states/index.js';
 
 const statusTone = (status) =>
@@ -1432,7 +1434,8 @@ function SubmissionPanel({ application, submission, canEdit, isSubmitted, onSave
   });
   const [fileName, setFileName] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
-  const [uploading, setUploading] = useState(false);
+  const fileUpload = useUpload();
+  const uploading = fileUpload.busy;
   const [downloading, setDownloading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -1521,19 +1524,19 @@ function SubmissionPanel({ application, submission, canEdit, isSubmitted, onSave
       (selectedFile.type && !allowed[extension].includes(selectedFile.type))
     )
       return setError('Choose a matching PDF, TXT, ZIP, PNG or JPG file.');
-    setUploading(true);
     setError('');
     setSaved('');
     try {
-      const result = await studentApi.uploadFile(application.id, selectedFile);
+      const result = await fileUpload.run((options) =>
+        studentApi.uploadFile(application.id, selectedFile, options),
+      );
+      if (!result) return;
       setForm((current) => ({ ...current, fileReference: result.file.id }));
       setFileName(result.file.name);
       setSelectedFile(null);
       setSaved('File uploaded and ready to include in your submission.');
     } catch (uploadError) {
       setError(errorMessage(uploadError));
-    } finally {
-      setUploading(false);
     }
   }
   async function submit(event) {
@@ -1691,6 +1694,7 @@ function SubmissionPanel({ application, submission, canEdit, isSubmitted, onSave
               {uploading ? 'Uploading…' : 'Upload file'}
             </button>
           </div>
+          <UploadStatus upload={fileUpload} label="Uploading file" />
           {form.fileReference && (
             <div className="sp-uploaded-file">
               <StudentIcon name="file" size={16} />

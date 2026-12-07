@@ -2,7 +2,15 @@ import React, { useEffect, useState } from 'react';
 import { request, mutate, useResource } from './api.js';
 import { Field, Select, Feedback, Resource, useAction } from './UI.jsx';
 import PasswordInput from '../ui/PasswordInput.jsx';
-import { ErrorSummary, FormField, SuccessPanel, fieldErrors } from '../ui/states/index.js';
+import {
+  ErrorSummary,
+  FormField,
+  SuccessPanel,
+  UploadStatus,
+  fieldErrors,
+  uploadRequest,
+  useUpload,
+} from '../ui/states/index.js';
 import './policy.css';
 import {
   INDIAN_STATES,
@@ -59,7 +67,8 @@ function Brand({ go }) {
 }
 export function Registration({ go, onRegistered }) {
   const options = useResource('/registration-options'),
-    action = useAction();
+    action = useAction(),
+    logoUpload = useUpload();
   const [form, setForm] = useState(empty),
     [step, setStep] = useState(1),
     [cities, setCities] = useState([]),
@@ -67,7 +76,6 @@ export function Registration({ go, onRegistered }) {
     [terms, setTerms] = useState(false),
     [privacy, setPrivacy] = useState(false),
     [logo, setLogo] = useState(null),
-    [progress, setProgress] = useState(null),
     [error, setError] = useState('');
   const update = (key, value) =>
     setForm((f) => ({ ...f, [key]: value, ...(key === 'state' ? { city: '' } : {}) }));
@@ -96,27 +104,10 @@ export function Registration({ go, onRegistered }) {
   );
   async function uploadLogo() {
     if (!logo) return null;
-    return new Promise((resolve, reject) => {
-      const xhr = new XMLHttpRequest();
-      xhr.open('POST', '/api/registration-logo');
-      xhr.withCredentials = true;
-      xhr.setRequestHeader('Content-Type', logo.type);
-      xhr.upload.onprogress = (e) => {
-        if (e.lengthComputable) setProgress(Math.round((e.loaded / e.total) * 100));
-      };
-      xhr.onerror = () => reject(new Error('Logo upload failed. Check your connection.'));
-      xhr.onload = () => {
-        let data;
-        try {
-          data = JSON.parse(xhr.responseText);
-        } catch {
-          data = {};
-        }
-        if (xhr.status >= 200 && xhr.status < 300) resolve(data.logoReference);
-        else reject(new Error(data.error || 'Logo upload failed.'));
-      };
-      xhr.send(logo);
-    });
+    const data = await logoUpload.run((options) =>
+      uploadRequest('/api/registration-logo', logo, { method: 'POST', ...options }),
+    );
+    return data?.logoReference;
   }
   async function submit(e) {
     e.preventDefault();
@@ -409,12 +400,7 @@ export function Registration({ go, onRegistered }) {
                   </>
                 )}
                 <Feedback error={error || action.error} />
-                {progress !== null && action.busy && (
-                  <div role="status">
-                    <label htmlFor="logo-progress">Uploading logo: {progress}%</label>
-                    <progress id="logo-progress" max={100} value={progress} />
-                  </div>
-                )}
+                <UploadStatus upload={logoUpload} label="Uploading logo" />
                 <div className="ws-register-footer">
                   <button
                     className="ws-button ws-button-secondary"

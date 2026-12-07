@@ -58,6 +58,10 @@ const networkOk = () => {
   else emit();
 };
 
+// Shared with the upload transport so XHR failures count toward the same offline detection.
+export const reportNetworkFailure = () => networkFailed();
+export const reportNetworkSuccess = () => networkOk();
+
 // Reachability only: this safe GET never retries an application mutation. HTTP errors
 // prove the server is reachable; authorization and application errors keep their own handling.
 export async function retryConnection() {
@@ -89,7 +93,7 @@ export async function retryConnection() {
 
 export const REQUEST_TIMEOUT_MS = 30000;
 const fail = (message, code) => Object.assign(new Error(message), { code, status: 0 });
-const roleOf = (url) =>
+export const roleOf = (url) =>
   String(url).includes('/api/admin/')
     ? 'admin'
     : String(url).includes('/api/student/')
