@@ -220,7 +220,17 @@ export function EvaluationDetail({ id, go }) {
   const action = useAction();
   const [form, setForm] = useState(null);
   const [moving, setMoving] = useState(null);
+  const [openError, setOpenError] = useState(null);
   const d = state.data;
+  useEffect(() => {
+    setOpenError(null);
+    if (d?.application?.id !== id) return;
+    let active = true;
+    mutate(`/admin/evaluations/${encodeURIComponent(id)}/open`, {}).then(result => {
+      if (active && (result.application.status !== d.application.status || result.application.statusRevision !== d.application.statusRevision)) state.refresh();
+    }).catch(error => { if (active) setOpenError(error); });
+    return () => { active = false; };
+  }, [id, d?.application?.id]);
   useEffect(() => {
     if (!d) return;
     const e = d.evaluation;
@@ -268,7 +278,7 @@ export function EvaluationDetail({ id, go }) {
           </button>
         }
       />
-      <Toast error={!moving && action.error && !Object.keys(mine).length && action.error} message={action.message} />
+      <Toast error={openError || (!moving && action.error && !Object.keys(mine).length && action.error)} message={action.message} />
       <Region state={state} shape="form" rows={8}>
         {() => (
           <div className="ap-grid-2">

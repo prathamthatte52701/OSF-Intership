@@ -2,7 +2,7 @@ import express from 'express';
 import { InputError } from './validation.js';
 import { sendSubmissionFile } from './platform.js';
 import { roundView } from './crossQuestions.js';
-import { ADMIN_SET_STATUSES, STATUS_TRANSITIONS } from './applicationStatus.js';
+import { ADMIN_SET_STATUSES, STATUS_TRANSITIONS, changeApplicationStatus } from './applicationStatus.js';
 import { osfOnly } from './sessions.js';
 import { ADMIN_ROLES, requireRole } from './governance.js';
 import { applicationVisibility, lockVisibleApplication } from './adminVisibility.js';
@@ -65,6 +65,17 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
   }
   r.post('/admin/evaluations/assign', guard, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (req, res) => res.json({ applications: await assign(req, req.body?.applicationIds) })));
   r.put('/admin/evaluations/:id/assignee', guard, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (req, res) => res.json({ applications: await assign(req, [req.params.id]) })));
+  r.post('/admin/evaluations/:id/open', guard, route(async (req, res) => {
+    const application = await g.transaction(async opts => {
+      const a = await C('applications').findOne({ _id: req.params.id, ...applicationVisibility(req.admin) }, opts);
+      if (!a) throw new InputError('Submission not found.', 404);
+      // Later opens are genuine no-ops: no timestamp, counter, audit or notification write.
+      if (a.status !== 'SUBMITTED') return a;
+      if (!await C('submissions').findOne({ application_id: a._id, submitted_at: { $ne: null } }, opts)) throw new InputError('Submission not found.', 404);
+      return changeApplicationStatus({ db: conn.db, g }, a._id, 'UNDER_REVIEW', { role: 'admin', id: req.admin.id }, opts);
+    });
+    res.json({ application: { id: application._id, status: application.status, statusRevision: application.status_revision ?? 0, statusChangedAt: application.status_changed_at ?? null } });
+  }));
 
   async function rows(stages, offset, limit) {
     // Keep joins and cardinality on MongoDB. Only the bounded page reaches Node; no global

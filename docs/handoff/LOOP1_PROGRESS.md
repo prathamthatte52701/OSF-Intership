@@ -16,7 +16,7 @@ Tests use the isolated local MongoMemoryReplSet, never a live database. No brows
 | 7 | Rubric scoring and legacy migration | DONE |
 | 8 | Immutable score revisions | DONE |
 | 9 | Audit old/new values | DONE |
-| 10 | Explicit idempotent review open | PENDING |
+| 10 | Explicit idempotent review open | DONE |
 
 Item 1 commit verified and pushed: `73229fb39a8ab580c66c9301aa2dfa9deebf6e42`.
 Item 2 commit verified and pushed: `3ec800d53dc01b698f18290f09105a2403ad829e`.
@@ -26,7 +26,12 @@ Item 5 commit verified and pushed: `f9ef97bf8333f2053ff8a32c223661cc233bdedc`.
 Item 6 commit verified and pushed: `95be15fad367a30241410c96977e07f08baeabaf`.
 Item 7 commit verified and pushed: `ee20a9162d58729f105385eccad348f68c8a08e7`.
 Item 8 commit verified and pushed: `f5fdeff28a930f7062a7e9d0cf5519534bf060c6`.
-Next: Item 10 after verifying the Item 9 commit.
+Item 9 commit verified and pushed: `692d628821252261f674cf02e9b411c7b589f383`.
+All ten items are implemented and verified. Final gate: 215 passed, zero failed/cancelled/skipped/todo; 103.561 seconds including local replica-set startup/cleanup. Both production builds passed. Item 10 and the final report are included in the final loop1(item-10) commit; its own hash is available in Git and the completion reply. No further Loop 1 implementation remains.
+
+Item 10 DONE: dedicated POST `/admin/evaluations/:id/open`, visibility-scoped transactional SUBMITTED → UNDER_REVIEW through changeApplicationStatus, and a functional detail-screen call after a successful GET. Files: osfEvaluation.js, client/src/admin/pages/Evaluations.jsx, test/open-review.test.js. Item gate: 215 passed, zero failed/skipped; both builds passed. Ten concurrent first opens produce exactly one status revision/history entry, audit and student notification; later opens and every other status leave the stored application unchanged. GET remains read-only; other evaluators' assignments return 404 and non-admins remain rejected.
+
+Item 10 INTERPRETATION: §4 “Evaluator opens it” does not name the endpoint; use POST `/admin/evaluations/:id/open`, called only after the detail read succeeds. No new UI components, layout or CSS. The final original-document role-matrix review, static score-maximum/bundle/append-only checks and final whole-suite/build gates passed. See LOOP1_FINAL_REPORT.md for the complete report, interpretations and operational limits. Final push/author/remote SHA/clean-tree verification follows the commit without adding an artificial state commit.
 
 Item 8 DONE: append-only osf_score_revisions, immutable rubric snapshots, latest-row snapshot, scoped detail scoreHistory and guarded idempotent backfill. Files: osfScoreHistory.js, osfScores.js, osfEvaluation.js, repositories/mongo/ensureIndexes.js, scripts/backfill-osf-score-history.js, test/osf-score-history.test.js. Full suite: 209 passed, zero failed/skipped; both builds passed. The score/edit-rubric/score test proves criterion ID reuse cannot change earlier labels, maximum marks, rationale, notes, total, outcome, actor or time. Concurrent saves retain each revision once; no revision mutation endpoint exists.
 
@@ -40,7 +45,7 @@ Item 7 DONE: weighted per-criterion marks/rationales, resolved rubric detail, to
 
 Item 7 INTERPRETATION: §5 “short rationale” has no length/optionality detail: require nonempty rationale per criterion, at most the existing description limit (1000). Historical missing rationales remain empty. Editable positional criteria require `rubricRevision` on saves; stale forms receive 409 and old marks are not prefilled under changed labels. Fractional marks follow the existing rubric engine and §5's number input. Latest Mongo fields use criterion_scores, weighted_total and score_revision; the old revision counter and every original column remain, plus the complete immutable original document in legacy_evaluation. Converted legacy state starts at score revision 1. Run only on a verified non-production target: `node server/scripts/migrate-osf-scores.js --database=osf_dev_<name> --execute`; tested twice in isolated MongoDB, never run live.
 
-Item 7 UI note for Loop 2: after a rubric edit, the current form deliberately clears old criterion inputs to avoid presenting old marks under new labels. History presentation belongs to Loop 2; no tabs, CSS or layout redesign were added. Item 8 still needs to retain each save and its rubric snapshot.
+Item 7 UI note for Loop 2: after a rubric edit, the current form deliberately clears old criterion inputs to avoid presenting old marks under new labels. History presentation belongs to Loop 2; no tabs, CSS or layout redesign were added. Item 8 subsequently completed immutable save retention and rubric snapshots.
 Progress records are included in each item commit; observed commit hashes are recorded with the next item so no history rewrite or artificial state commits are needed.
 
 Item 1 backfill choice: dedicated `server/scripts/backfill-admin-roles.js`, matching the existing guarded repair script pattern. This keeps startup index setup separate from transactional data changes, and keeps standalone startup diagnostics working. Missing roles remain SUPER_ADMIN at read time until an operator deliberately runs the backfill. Run only on an identified development/test database: `node server/scripts/backfill-admin-roles.js --database=osf_dev_<name> --execute`. Tested twice against an isolated replica-set database; never run against live data.
