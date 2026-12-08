@@ -4,11 +4,21 @@ import { effectiveDeadline } from '../../workflowRules.js';
 // Uniqueness: applications (challenge_id, student_id), submissions (application_id), evaluations (application_id) are unique indexes.
 import { NOCASE } from './ensureIndexes.js';
 import { createGovernanceRepo } from './governance.js';
+import { changeApplicationStatus } from '../../applicationStatus.js';
+import { randomBytes } from 'node:crypto';
+import { newId } from '../../security.js';
 
 const DUPLICATE = 11000;
 const withId = doc => { if (!doc) return undefined; const { _id, ...rest } = doc; return { ...rest, id: _id }; };
-const subView = d => d && ({ id: d._id, githubUrl: d.github_url ?? null, deployedUrl: d.deployed_url ?? null, fileReference: d.file_reference ?? null,
+const subView = d => d && ({ id: d._id, submissionCode: d.submission_code ?? null, projectTitle: d.project_title ?? null, solutionDescription: d.solution_description ?? null,
+  approach: d.approach ?? null, finalResults: d.final_results ?? null, githubUrl: d.github_url ?? null, deployedUrl: d.deployed_url ?? null, videoUrl: d.video_url ?? null,
+  individualContribution: d.individual_contribution ?? null, fileReference: d.file_reference ?? null,
   supportingInformation: d.supporting_information ?? null, submittedAt: d.submitted_at ?? null, updatedAt: d.updated_at });
+// The nine FRD section 5 fields as stored; a version is a snapshot of exactly these.
+const WORK = ['project_title', 'solution_description', 'approach', 'final_results', 'github_url', 'deployed_url', 'video_url', 'individual_contribution', 'file_reference', 'supporting_information'];
+const versionView = v => ({ version: v.version, submittedAt: v.submitted_at, ...subView(v), id: undefined, submissionCode: v.submission_code });
+// Human-readable, stable Submission ID; uniqueness is enforced by a partial unique index.
+const submissionCode = () => `OSF-${randomBytes(5).readUIntBE(0, 5).toString(36).toUpperCase().padStart(8, '0').slice(-8)}`;
 const evalView = d => d && d.publication_status === 'PUBLISHED' ? ({ scores: d.scores, weightedTotal: d.weighted_total, feedback: d.feedback ?? null, evaluatedAt: d.evaluated_at }) : null;
 
 export function createApplicationsRepo({ db, client, supportsTransactions }) {
@@ -21,7 +31,9 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
   const files = db.collection('submission_files');
   const evaluations = db.collection('evaluations');
 
-  const markExpired = (id, ts) => apps.updateOne({ _id: id, status: { $ne: 'SUBMITTED' } }, { $set: { status: 'EXPIRED', updated_at: ts } });
+  // Only work in progress can expire; OSF and company-stage statuses keep their deadline history untouched.
+  // Through the guarded helper, so expiry notifies the student once; a lost race (already moved) is ignored.
+  const markExpired = async id => { try { await changeApplicationStatus({ db, g: governance }, id, 'EXPIRED', { role: 'system', id: 'deadline' }); } catch (e) { if (e.status !== 409) throw e; } };
   // Runs `fn(opts)` in a transaction on a replica set (opts={session}); otherwise plain (opts={}) - each step is itself a conditional/idempotent write.
   async function atomic(fn) {
     if (!supportsTransactions) return fn({});
@@ -41,7 +53,7 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
     const hit = await apps.updateOne({ _id: applicationId, student_id: studentId, status: { $in: ['IN_PROGRESS', 'SUBMITTED'] }, individual_deadline: { $gt: iso } },
       { $set: { updated_at: ts } }, opts);
     if (hit.matchedCount) return true;
-    await apps.updateOne({ _id: applicationId, status: { $nin: ['SUBMITTED', 'EXPIRED'] }, individual_deadline: { $lte: iso } }, { $set: { status: 'EXPIRED', updated_at: ts } }, opts);
+    if (await apps.findOne({ _id: applicationId, status: 'IN_PROGRESS', individual_deadline: { $lte: iso } }, opts)) await changeApplicationStatus({ db, g: governance }, applicationId, 'EXPIRED', { role: 'system', id: 'deadline' }, opts);
     return false;
   }
   async function skillsByStudent(studentIds) {
@@ -94,7 +106,7 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
         if (!c) continue; // inner-join semantics
         a.individual_deadline=effectiveDeadline(a,c);
         const companySuspended=coById.get(c.company_id)?.approval_status==='SUSPENDED'||Boolean(coById.get(c.company_id)?.suspended_at);
-        const expired = c.status !== 'SUSPENDED' && !companySuspended && a.status !== 'SUBMITTED' && Date.parse(a.individual_deadline) <= now;
+        const expired = c.status !== 'SUSPENDED' && !companySuspended && a.status === 'IN_PROGRESS' && Date.parse(a.individual_deadline) <= now;
         if (expired && a.status !== 'EXPIRED') await markExpired(a._id, ts);
         const sub = subById.get(a._id), ev = evById.get(a._id);
         out.push({
@@ -104,7 +116,7 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
           taskSnippet: String(c.task_description ?? '').slice(0, 280), isPaid: Boolean(c.is_paid), compensationDetails: c.compensation_details ?? null,
           individualTaskDurationDays: c.individual_task_duration_days, companyName: coById.get(c.company_id)?.company_name ?? null,companySuspended,
           requiredSkills: c.required_skills || [],
-          taskDescription:c.task_description,expectedDeliverables:c.expected_deliverables,allowedSubmissionFormats:c.allowed_submission_formats||[],evaluationCriteria:c.evaluation_criteria||[],overallDeadline:c.overall_deadline,startedAt:a.started_at,rejectionReason:a.rejection_reason??null,
+          taskDescription:c.task_description,objective:c.objective??null,allowsTeam:Boolean(c.allows_team),expectedDeliverables:c.expected_deliverables,allowedSubmissionFormats:c.allowed_submission_formats||[],evaluationCriteria:c.evaluation_criteria||[],overallDeadline:c.overall_deadline,startedAt:a.started_at,rejectionReason:a.rejection_reason??null,
           submission: sub ? { submittedAt: sub.submitted_at ?? null } : null,
           evaluation: evalView(ev) || null, outcome: a.candidate_outcome ?? null,
         });
@@ -126,7 +138,7 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
         const s = studs.get(a.student_id);
         if (!s) continue;
         let status = a.status;
-        if (challenge?.status !== 'SUSPENDED' && !companySuspended && status !== 'SUBMITTED' && Date.parse(a.individual_deadline) <= now) { await markExpired(a._id, ts); status = 'EXPIRED'; }
+        if (challenge?.status !== 'SUSPENDED' && !companySuspended && status === 'IN_PROGRESS' && Date.parse(a.individual_deadline) <= now) { await markExpired(a._id, ts); status = 'EXPIRED'; }
         out.push({
           id: a._id, studentId: a.student_id, appliedAt: a.applied_at, individualDeadline: a.individual_deadline, status,
           fullName: s.full_name, outcome: a.candidate_outcome ?? null, internalNotes:a.candidate_notes??'',
@@ -151,14 +163,14 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
       return sub ? withId(await files.findOne({ _id: sub.file_reference, application_id: applicationId })) : undefined;
     },
 
-    async saveDraft({ id, applicationId, githubUrl, deployedUrl, supportingInformation, ts }) {
+    async saveDraft({ id, applicationId, work, ts }) {
       return atomic(async opts => {
       const app = await apps.findOne({_id:applicationId},opts);
       if(!app || !await editable(applicationId,app.student_id,Date.now(),ts,opts))return false;
       const existing = await submissions.findOne({application_id:applicationId},opts);
       if(existing?.submitted_at)return false;
       const update = {
-        $set: { github_url: githubUrl, deployed_url: deployedUrl, supporting_information: supportingInformation, updated_at: ts },
+        $set: { ...work, updated_at: ts },
         $setOnInsert: { _id: id, file_reference: null, created_at: ts },
       };
       // Matches only a not-yet-submitted submission (or none: upsert). An already-submitted one makes the upsert collide on the unique index.
@@ -171,19 +183,33 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
       }
       });
     },
-    async saveSubmission({ id, applicationId, studentId, githubUrl, deployedUrl, fileReference, supportingInformation, now, ts }) {
+    // FRD section 5. One submission document per application (latest), plus an immutable snapshot in
+    // submission_versions whenever the content changes, so earlier work is never overwritten.
+    async saveSubmission({ id, applicationId, studentId, work, now, ts }) {
       return atomic(async opts => {
         if (!await editable(applicationId, studentId, now, ts, opts)) return false;
-        const $set = { github_url: githubUrl, deployed_url: deployedUrl, supporting_information: supportingInformation, submitted_at: ts, updated_at: ts };
-        const $setOnInsert = { _id: id, created_at: ts };
-        if (fileReference) $set.file_reference = fileReference; else $setOnInsert.file_reference = null; // keep the existing file when none supplied
-        await submissions.updateOne({ application_id: applicationId }, { $set, $setOnInsert }, { upsert: true, ...opts });
-        await apps.updateOne({ _id: applicationId }, { $set: { status: 'SUBMITTED', updated_at: ts } }, opts);
-        const app = await apps.findOne({_id:applicationId},opts);
-        const challenge = await challenges.findOne({_id:app.challenge_id},opts);
-        await governance.notify('company',challenge.company_id,'SUBMISSION',`${applicationId}:${ts}`,'A participant submitted or updated challenge work.',`/dashboard/applications/${applicationId}`,opts);
+        const current = await submissions.findOne({ application_id: applicationId }, opts);
+        const $set = { ...work, submitted_at: ts, updated_at: ts };
+        if (!work.file_reference) $set.file_reference = current?.file_reference ?? null; // keep the existing file when none supplied
+        const code = current?.submission_code || submissionCode();
+        $set.submission_code = code;
+        await submissions.updateOne({ application_id: applicationId }, { $set, $setOnInsert: { _id: id, created_at: ts } }, { upsert: true, ...opts });
+        const last = await db.collection('submission_versions').find({ application_id: applicationId }, opts).sort({ version: -1 }).limit(1).next();
+        const snapshot = Object.fromEntries(WORK.map(k => [k, $set[k] ?? null]));
+        if (!last || WORK.some(k => (last[k] ?? null) !== snapshot[k])) {
+          await db.collection('submission_versions').insertOne({ _id: newId(), application_id: applicationId, submission_code: code, version: (last?.version || 0) + 1, ...snapshot, submitted_at: ts }, opts);
+        }
+        const app = await apps.findOne({ _id: applicationId }, opts);
+        if (app.status === 'IN_PROGRESS') await changeApplicationStatus({ db, g: governance }, applicationId, 'SUBMITTED', { role: 'student', id: studentId }, opts);
+        const challenge = await challenges.findOne({ _id: app.challenge_id }, opts);
+        await governance.notify('company', challenge.company_id, 'SUBMISSION', `${applicationId}:${ts}`, 'A participant submitted or updated challenge work.', `/dashboard/applications/${applicationId}`, opts);
+        await governance.admins('SUBMISSION_RECEIVED', applicationId, 'A new submission is ready for OSF evaluation.', opts, `/admin/evaluations/${applicationId}`);
         return true;
       });
+    },
+    async challengeOf(challengeId) { return challenges.findOne({ _id: challengeId }, { projection: { allows_team: 1 } }); },
+    async listVersions(applicationId) {
+      return (await db.collection('submission_versions').find({ application_id: applicationId }).sort({ version: 1 }).toArray()).map(versionView);
     },
     async saveFile({ fileId, submissionId, applicationId, studentId, storageKey, originalName, mimeType, sizeBytes, now, ts }) {
       return atomic(async opts => {

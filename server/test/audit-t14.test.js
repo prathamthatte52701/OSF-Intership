@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { fileURLToPath } from 'node:url';
 import { skip, useThrowawayDb } from '../testSupport/mongo.js';
 import { challengeFields } from '../testSupport/v2-fixtures.js';
+import { frdWork } from '../testSupport/frdWork.js';
 
 process.env.NODE_ENV = 'test';
 process.env.OTP_HMAC_SECRET = 'platform-test-only-otp-pepper-32-characters-long';
@@ -115,13 +116,13 @@ test('T14 audit fixes: edit lock, public window, assessment privacy, drafts, upl
   assert.equal(existsSync(filePath(firstKey)), false);
   assert.equal(await db.collection('submission_files').countDocuments({ application_id: applicationId }), 1);
   assert.equal((await db.collection('submissions').findOne({ application_id: applicationId })).file_reference, second.body.file.id);
-  assert.equal((await request(`/api/student/applications/${applicationId}/submission`, { method: 'PUT', cookie: student.cookie, body: { githubUrl: 'https://github.com/a/b' } })).status, 200);
+  assert.equal((await request(`/api/student/applications/${applicationId}/submission`, { method: 'PUT', cookie: student.cookie, body: { ...frdWork, githubUrl: 'https://github.com/a/b' } })).status, 200);
   assert.equal((await request(draftPath, { method: 'PUT', cookie: student.cookie, body: { supportingInformation: 'late' } })).status, 409);
 
   await db.collection('applications').updateOne({_id:applicationId},{$set:{individual_deadline:new Date(Date.now()-1000).toISOString()}});
   assert.equal((await request(`/api/company/applications/${applicationId}/evaluation/publish`, { method: 'POST', cookie: company.cookie, body: { scores:[{criterionId:'1',marks:8}] } })).status, 200);
   assert.equal((await upload('three')).status, 409);
-  assert.equal((await request(`/api/student/applications/${applicationId}/submission`, { method: 'PUT', cookie: student.cookie, body: { githubUrl: 'https://github.com/a/c' } })).status, 409);
+  assert.equal((await request(`/api/student/applications/${applicationId}/submission`, { method: 'PUT', cookie: student.cookie, body: { ...frdWork, githubUrl: 'https://github.com/a/c' } })).status, 409);
   assert.equal((await request(draftPath, { method: 'PUT', cookie: student.cookie, body: { supportingInformation: 'after eval' } })).status, 409);
   rmSync(filePath(secondKey), { force: true });
 });

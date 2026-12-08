@@ -4,6 +4,7 @@ import { rmSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { skip, useThrowawayDb } from '../testSupport/mongo.js';
 import { challengeFields } from '../testSupport/v2-fixtures.js';
+import { frdWork } from '../testSupport/frdWork.js';
 
 process.env.NODE_ENV = 'test';
 process.env.OTP_HMAC_SECRET = 'platform-test-only-otp-pepper-32-characters-long';
@@ -125,7 +126,7 @@ test('schema indexes and student/company flows preserve ownership and answer-key
   const application = applicationResponse.body.application;
   assert.equal(application.individualDeadline, null); // Timer starts only on explicit start, after the student accepts.
   assert.equal((await request(`/api/student/challenges/${challengeId}/accept`, { method: 'POST', cookie: studentCookie, body: {} })).status, 409);
-  assert.equal((await request(`/api/student/applications/${application.id}/submission`, { method: 'PUT', cookie: studentCookie, body: { githubUrl: 'https://github.com/aarav/project' } })).status, 409);
+  assert.equal((await request(`/api/student/applications/${application.id}/submission`, { method: 'PUT', cookie: studentCookie, body: { ...frdWork, githubUrl: 'https://github.com/aarav/project' } })).status, 409);
   assert.equal((await request(`/api/student/applications/${application.id}/file`, { method: 'PUT', cookie: studentCookie, raw: Buffer.from('test file'), headers: { 'content-type': 'text/plain', 'x-file-name': 'notes.txt' } })).status, 409);
   const history = (await request('/api/student/applications', { cookie: studentCookie })).body.applications;
   assert.equal(history.length, 1);
@@ -178,13 +179,13 @@ test('schema indexes and student/company flows preserve ownership and answer-key
     headers: { 'content-type': 'application/pdf', 'x-file-name': 'document.pdf' },
   });
   assert.equal(spoofedPdf.status, 400);
-  const submission = await request(`/api/student/applications/${application.id}/submission`, { method: 'PUT', cookie: studentCookie, body: {
+  const submission = await request(`/api/student/applications/${application.id}/submission`, { method: 'PUT', cookie: studentCookie, body: { ...frdWork,
     githubUrl: 'https://github.com/aarav/submission', deployedUrl: 'https://aarav.example.com', fileReference: upload.body.file.id, supportingInformation: 'README includes setup steps.',
   } });
   assert.equal(submission.status, 200);
   assert.equal((await request(`/api/company/applications/${application.id}/file`, { cookie: company.cookie })).status, 200);
   assert.equal((await request(`/api/student/applications/${application.id}/submission`, { cookie: studentCookie })).body.submission.file.name, 'notes.txt');
-  assert.equal((await request(`/api/student/applications/${application.id}/submission`, { method: 'PUT', cookie: studentCookie, body: { githubUrl: 'https://github.com/aarav/updated', fileReference: upload.body.file.id } })).status, 200);
+  assert.equal((await request(`/api/student/applications/${application.id}/submission`, { method: 'PUT', cookie: studentCookie, body: { ...frdWork, githubUrl: 'https://github.com/aarav/updated', fileReference: upload.body.file.id } })).status, 200);
   await db.collection('applications').updateOne({_id:application.id},{$set:{individual_deadline:new Date(Date.now()-1000).toISOString()}});
   assert.equal((await request(`/api/company/applications/${application.id}/evaluation/publish`, { method: 'POST', cookie: company.cookie, body: { scores:[{criterionId:'1',marks:10}], feedback: 'Clear work.' } })).status, 200);
   assert.equal((await request('/api/student/applications', { cookie: studentCookie })).body.applications[0].evaluation.weightedTotal,100);
@@ -289,7 +290,7 @@ test('schema indexes and student/company flows preserve ownership and answer-key
   // Already-started work keeps its window after closure; new closed starts are covered by Bug 01.
   assert.equal((await request(`/api/student/applications/${secondApplicationId}/draft`, { method: 'PUT', cookie: secondStudentCookie, body: { githubUrl: 'https://github.com/another/project' } })).status, 200);
   await db.collection('applications').updateOne({ _id: secondApplicationId }, { $set: { individual_deadline: new Date(Date.now() - 1000).toISOString() } });
-  assert.equal((await request(`/api/student/applications/${secondApplicationId}/submission`, { method: 'PUT', cookie: secondStudentCookie, body: { githubUrl: 'https://github.com/another/project' } })).status, 409);
+  assert.equal((await request(`/api/student/applications/${secondApplicationId}/submission`, { method: 'PUT', cookie: secondStudentCookie, body: { ...frdWork, githubUrl: 'https://github.com/another/project' } })).status, 409);
   assert.equal((await db.collection('applications').findOne({ _id: secondApplicationId })).status, 'EXPIRED');
   assert.equal((await request(`/api/student/applications/${secondApplicationId}/start`, { method: 'POST', cookie: secondStudentCookie, body: {} })).status, 409);
 

@@ -30,6 +30,7 @@ const initial = () => ({
   opportunityType: 'PROJECT',
   allowedSubmissionFormats: ['LINK', 'PDF', 'TXT', 'ZIP', 'PNG', 'JPG'],
   isPaid: false,
+  allowsTeam: false,
   compensationDetails: '',
   candidateCount: 10,
   applicationOpensAt: localDate(Date.now()),
@@ -331,6 +332,15 @@ export function ChallengeEditor({ id, go, preview = false }) {
                     ))}
                   </div>
                 </fieldset>
+                <label className="ws-check">
+                  <input
+                    type="checkbox"
+                    checked={Boolean(form.allowsTeam)}
+                    onChange={(e) => update('allowsTeam', e.target.checked)}
+                  />
+                  Team participation allowed (students must then describe their individual
+                  contribution)
+                </label>
                 <label className="ws-check">
                   <input
                     type="checkbox"

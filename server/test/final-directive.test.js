@@ -6,6 +6,7 @@ import {newId,newSecret,sha256} from '../security.js';
 import {challengeInput} from '../workflowRules.js';
 import {sweepReminders} from '../notifications.js';
 import {createGovernanceRepo} from '../repositories/mongo/governance.js';
+import { frdWork } from '../testSupport/frdWork.js';
 process.env.NODE_ENV='test';process.env.OTP_HMAC_SECRET='final-directive-only-secret-at-least-32-chars';
 const mongo=await useThrowawayDb(),db=mongo?.db;
 const {app,closeDatabase}=mongo?await import('../index.js'):{};
@@ -32,8 +33,8 @@ test('Bug 01: lifecycle start restrictions and existing work after manual closur
  for(const status of ['CLOSED','SUSPENDED','ARCHIVED','DRAFT']){await db.collection('challenges').updateOne({_id:f.challenge},{$set:{status}});assert.equal((await api(`/student/applications/${f.application}/start`,{method:'POST',cookie:f.studentCookie})).status,409,`${status} blocks direct start`);assert.equal((await db.collection('applications').findOne({_id:f.application})).status,'ACCEPTED');assert.equal((await api(`/student/challenges/${f.challenge}/accept`,{method:'POST',cookie:f.studentCookie})).status,409);}
  await db.collection('challenges').updateOne({_id:f.challenge},{$set:{status:'PUBLISHED',overall_deadline:new Date(Date.now()-1).toISOString()}});assert.equal((await api(`/student/applications/${f.application}/start`,{method:'POST',cookie:f.studentCookie})).status,409);
  await db.collection('challenges').updateOne({_id:f.challenge},{$set:{status:'CLOSED',overall_deadline:new Date(Date.now()+86400000).toISOString()}});await db.collection('applications').updateOne({_id:f.application},{$set:{status:'IN_PROGRESS',started_at:new Date().toISOString(),individual_deadline:new Date(Date.now()+3600000).toISOString()}});
- assert.equal((await api(`/student/applications/${f.application}/submission`,{method:'PUT',cookie:f.studentCookie,body:{githubUrl:'https://example.test/work'}})).status,200,'already-started work can submit after manual closure');
- await db.collection('challenges').updateOne({_id:f.challenge},{$set:{status:'SUSPENDED'}});assert.equal((await api(`/student/applications/${f.application}/submission`,{method:'PUT',cookie:f.studentCookie,body:{githubUrl:'https://example.test/revision'}})).status,409);
+ assert.equal((await api(`/student/applications/${f.application}/submission`,{method:'PUT',cookie:f.studentCookie,body:{ ...frdWork,githubUrl:'https://example.test/work'}})).status,200,'already-started work can submit after manual closure');
+ await db.collection('challenges').updateOne({_id:f.challenge},{$set:{status:'SUSPENDED'}});assert.equal((await api(`/student/applications/${f.application}/submission`,{method:'PUT',cookie:f.studentCookie,body:{ ...frdWork,githubUrl:'https://example.test/revision'}})).status,409);
 });
 
 test('Bug 02: late starts, effective deadlines and published-evaluation decision gate',{skip},async()=>{
@@ -41,7 +42,7 @@ test('Bug 02: late starts, effective deadlines and published-evaluation decision
  await db.collection('challenges').updateOne({_id:f.challenge},{$set:{overall_deadline:overall}});
  const offer=await api(`/student/applications/${f.application}/start`,{method:'POST',cookie:f.studentCookie});assert.equal(offer.status,409);assert.equal(offer.body.code,'LATE_START_CONFIRMATION_REQUIRED');
  const start=await api(`/student/applications/${f.application}/start`,{method:'POST',cookie:f.studentCookie,body:{acceptShortenedWindow:true}});assert.equal(start.status,200,'confirmed late start receives remaining time');assert.equal(start.body.application.individualDeadline,overall);
- const submit=()=>api(`/student/applications/${f.application}/submission`,{method:'PUT',cookie:f.studentCookie,body:{githubUrl:'https://example.test/work'}});
+ const submit=()=>api(`/student/applications/${f.application}/submission`,{method:'PUT',cookie:f.studentCookie,body:{ ...frdWork,githubUrl:'https://example.test/work'}});
  assert.equal((await submit()).status,200);assert.equal((await submit()).status,200,'early submission remains editable');
  const evaluation={scores:[{criterionId:'1',marks:8}],feedback:'Useful work.'};
  for(const suffix of ['', '/publish'])assert.equal((await api(`/company/applications/${f.application}/evaluation${suffix}`,{method:suffix?'POST':'PUT',cookie:f.companyCookie,body:evaluation})).status,409);
@@ -54,7 +55,7 @@ test('Bug 02: late starts, effective deadlines and published-evaluation decision
  for(const outcome of ['SHORTLISTED','SELECTED','NOT_SELECTED'])assert.equal((await api(`/company/applications/${f.application}/decision`,{method:'POST',cookie:f.companyCookie,body:{outcome}})).status,403,'decision D2: even after publication the company cannot set outcomes');
  assert.equal((await submit()).status,409);
  const other=await fixture();await db.collection('applications').updateOne({_id:other.application},{$set:{status:'IN_PROGRESS',started_at:new Date().toISOString(),individual_deadline:new Date(Date.now()+86400000).toISOString()}});await db.collection('challenges').updateOne({_id:other.challenge},{$set:{overall_deadline:new Date(Date.now()-1).toISOString()}});
- assert.equal((await api(`/student/applications/${other.application}/submission`,{method:'PUT',cookie:other.studentCookie,body:{githubUrl:'https://example.test/late'}})).status,409,'overall cap is independently enforced');
+ assert.equal((await api(`/student/applications/${other.application}/submission`,{method:'PUT',cookie:other.studentCookie,body:{ ...frdWork,githubUrl:'https://example.test/late'}})).status,409,'overall cap is independently enforced');
 });
 
 test('Bug 03: student decline and admin denial notify correct recipients without private release',{skip},async()=>{

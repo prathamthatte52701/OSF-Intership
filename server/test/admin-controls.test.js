@@ -5,6 +5,7 @@ import { skip, useThrowawayDb } from '../testSupport/mongo.js';
 import { workflowFixture } from '../testSupport/workflowFixture.js';
 import { newId } from '../security.js';
 import { Collection } from 'mongodb';
+import { frdWork } from '../testSupport/frdWork.js';
 process.env.NODE_ENV = 'test';
 process.env.OTP_HMAC_SECRET = 'admin-controls-test-only-secret-at-least-32';
 const mongo = await useThrowawayDb(), db = mongo?.db;
@@ -38,7 +39,7 @@ test('admin closes a published challenge atomically with reason, audit, all noti
   assert.equal(company.body.challenge.closedBy, 'ADMIN'); assert.equal(company.body.challenge.closedReason, reason);
   const rows = await api('/admin/challenges', { cookie: f.adminCookie });
   assert.equal(rows.body.challenges.find(c => c._id === f.challenge).closedReason, reason);
-  assert.equal((await api(`/student/applications/${f.application}/submission`, { method: 'PUT', cookie: f.studentCookie, body: { githubUrl: 'https://example.test/work' } })).status, 200);
+  assert.equal((await api(`/student/applications/${f.application}/submission`, { method: 'PUT', cookie: f.studentCookie, body: { ...frdWork, githubUrl: 'https://example.test/work' } })).status, 200);
 });
 test('admin close rejects missing, short, oversized and wrong-type reason', { skip }, async () => {
   const f = await workflowFixture(db);

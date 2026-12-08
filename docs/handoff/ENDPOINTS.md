@@ -89,6 +89,7 @@ Static declarations; dynamic routes are described in API_CONTRACT.md. Lifecycle 
 | PUT | `/api/student/applications/:id/draft` | `server/platform.js:446` |
 | PUT | `/api/student/applications/:id/submission` | `server/platform.js:458` |
 | GET | `/api/student/applications/:id/submission` | `server/platform.js:472` |
+| GET | `/api/student/applications/:id/submission/versions` | `server/platform.js` — retained submission history (FRD section 11) |
 | GET | `/api/company/applications/:id/submission` | `server/platform.js:478` |
 | POST | `/api/company/assessments` | `server/platform.js:497` |
 | GET | `/api/company/assessments` | `server/platform.js:507` |

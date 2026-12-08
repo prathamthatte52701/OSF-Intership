@@ -129,8 +129,14 @@ export const studentApi = {
   },
   saveDraft: (id, draft) =>
     put(`/student/applications/${encodeURIComponent(id)}/draft`, {
+      projectTitle: draft.projectTitle,
+      solutionDescription: draft.solutionDescription,
+      approach: draft.approach,
+      finalResults: draft.finalResults,
       githubUrl: draft.githubUrl,
       deployedUrl: draft.deployedUrl,
+      videoUrl: draft.videoUrl,
+      individualContribution: draft.individualContribution,
       supportingInformation: draft.supportingInformation,
     }),
   submitWork: (id, submission) =>

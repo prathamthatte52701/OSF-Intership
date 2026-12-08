@@ -912,7 +912,8 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
     !suspended;
   const isSubmitted = application.status === 'SUBMITTED' || Boolean(submission?.submittedAt);
   const remaining = Math.max(0, deadline - now),
-    hours = Math.floor(remaining / 3600000),
+    days = Math.floor(remaining / 86400000),
+    hours = Math.floor(remaining / 3600000) % 24,
     minutes = Math.floor(remaining / 60000) % 60,
     seconds = Math.floor(remaining / 1000) % 60;
   return (
@@ -962,7 +963,7 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
                   ? 'Timer on hold during suspension'
                   : deadlinePassed
                     ? 'Deadline passed'
-                    : `${hours}h ${minutes}m ${seconds}s remaining`}
+                    : `${days ? `${days}d ` : ''}${hours}h ${minutes}m ${seconds}s remaining`}
               </p>
             </>
           ) : (
@@ -1032,16 +1033,46 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
         </section>
       </div>
       <section className="sp-panel">
-        <h2>Challenge requirements</h2>
+        <span className="sp-eyebrow">CHALLENGE WORKSPACE</span>
+        <h2>Problem statement</h2>
         <p style={{ whiteSpace: 'pre-wrap' }}>
           {application.taskDescription || application.taskSnippet}
         </p>
-        <h3>Expected deliverables</h3>
+        {application.objective && (
+          <>
+            <h3>Objective</h3>
+            <p style={{ whiteSpace: 'pre-wrap' }}>{application.objective}</p>
+          </>
+        )}
+        <h3>Deliverables</h3>
         <p>{application.expectedDeliverables}</p>
-        <p>Allowed formats: {application.allowedSubmissionFormats?.join(', ')}</p>
+        <h3>Submission guidelines</h3>
+        <ul>
+          <li>
+            Project title, solution description, approach and final results are required.
+          </li>
+          <li>GitHub or project URL, live demo URL and video demonstration are optional.</li>
+          {application.allowsTeam && (
+            <li>This challenge allows teams: describe your individual contribution.</li>
+          )}
+          <li>
+            Supporting documents: {application.allowedSubmissionFormats?.join(', ')} · up to 10 MB.
+          </li>
+          <li>
+            You can resubmit until your deadline; earlier versions are kept. Your work locks when
+            OSF starts its review.
+          </li>
+          <li>
+            Do not include private contact details in shared work unless the task needs them.
+          </li>
+        </ul>
         <p>
-          Do not include private contact details in voluntarily shared work unless needed for the
-          task.
+          <strong>Submission status: </strong>
+          {submission?.submittedAt
+            ? `Submitted · ID ${submission.submissionCode || 'pending'}`
+            : started
+              ? 'Not submitted yet'
+              : 'Workspace opens when you start'}
         </p>
       </section>
       {started ? (
@@ -1097,13 +1128,50 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
   );
 }
 
+// FRD section 5: the nine fields. GitHub, live demo and video are optional; Individual
+// Contribution appears and is required only when the challenge allows team participation.
+const WORK_FIELDS = [
+  'projectTitle',
+  'solutionDescription',
+  'approach',
+  'finalResults',
+  'githubUrl',
+  'deployedUrl',
+  'videoUrl',
+  'individualContribution',
+  'supportingInformation',
+];
+const REQUIRED_WORK = ['projectTitle', 'solutionDescription', 'approach', 'finalResults'];
+const WORK_LABELS = {
+  projectTitle: 'Project title',
+  solutionDescription: 'Solution description',
+  approach: 'Approach or methodology',
+  finalResults: 'Final results',
+  githubUrl: 'GitHub or project URL',
+  deployedUrl: 'Live demo URL',
+  videoUrl: 'Video demonstration URL',
+  individualContribution: 'Individual contribution',
+  supportingInformation: 'Supporting information',
+};
+const emptyWork = () => ({
+  ...Object.fromEntries(WORK_FIELDS.map((key) => [key, ''])),
+  fileReference: '',
+});
+// Mirrors the server rules so the student sees each problem before sending; the server stays authoritative.
+function checkWork(form, allowsTeam) {
+  const errors = {};
+  for (const key of [...REQUIRED_WORK, ...(allowsTeam ? ['individualContribution'] : [])])
+    if (!String(form[key] || '').trim()) errors[key] = `Enter the ${WORK_LABELS[key].toLowerCase()}.`;
+  for (const key of ['githubUrl', 'deployedUrl', 'videoUrl'])
+    if (!validUrl(form[key])) errors[key] = `${WORK_LABELS[key]} must be an HTTP or HTTPS URL.`;
+  return errors;
+}
+
 function SubmissionPanel({ application, submission, canEdit, isSubmitted, onSaved }) {
-  const [form, setForm] = useState({
-    githubUrl: '',
-    deployedUrl: '',
-    supportingInformation: '',
-    fileReference: '',
-  });
+  const allowsTeam = Boolean(application.allowsTeam);
+  const workIds = Object.fromEntries(WORK_FIELDS.map((key) => [key, `work-${key}`]));
+  const [form, setForm] = useState(emptyWork);
+  const [fieldErrs, setFieldErrs] = useState({});
   const [fileName, setFileName] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
   const fileUpload = useUpload();
@@ -1115,20 +1183,14 @@ function SubmissionPanel({ application, submission, canEdit, isSubmitted, onSave
   const [draftNote, setDraftNote] = useState('');
   const draftTimer = useRef(null);
   const lastDraft = useRef('');
-  const draftKey = (form) =>
-    JSON.stringify([form.githubUrl, form.deployedUrl, form.supportingInformation]);
+  const draftKey = (form) => JSON.stringify(WORK_FIELDS.map((key) => form[key]));
   useEffect(() => {
-    lastDraft.current = draftKey({
-      githubUrl: submission?.githubUrl || '',
-      deployedUrl: submission?.deployedUrl || '',
-      supportingInformation: submission?.supportingInformation || '',
-    });
-    setForm({
-      githubUrl: submission?.githubUrl || '',
-      deployedUrl: submission?.deployedUrl || '',
-      supportingInformation: submission?.supportingInformation || '',
+    const loaded = {
+      ...Object.fromEntries(WORK_FIELDS.map((key) => [key, submission?.[key] || ''])),
       fileReference: submission?.fileReference || '',
-    });
+    };
+    lastDraft.current = draftKey(loaded);
+    setForm(loaded);
     setFileName(submission?.file?.name || '');
   }, [submission?.id, submission?.updatedAt, submission?.fileReference, submission?.file?.name]);
 
@@ -1137,7 +1199,12 @@ function SubmissionPanel({ application, submission, canEdit, isSubmitted, onSave
   useEffect(() => {
     if (!autosaveActive || saving) return undefined;
     const key = draftKey(form);
-    if (key === lastDraft.current || !validUrl(form.githubUrl) || !validUrl(form.deployedUrl))
+    if (
+      key === lastDraft.current ||
+      !validUrl(form.githubUrl) ||
+      !validUrl(form.deployedUrl) ||
+      !validUrl(form.videoUrl)
+    )
       return undefined;
     draftTimer.current = window.setTimeout(() => {
       draftTimer.current = null;
@@ -1156,7 +1223,7 @@ function SubmissionPanel({ application, submission, canEdit, isSubmitted, onSave
         draftTimer.current = null;
       }
     };
-  }, [form.githubUrl, form.deployedUrl, form.supportingInformation, autosaveActive, saving]);
+  }, [draftKey(form), autosaveActive, saving]);
 
   async function download() {
     setError('');
@@ -1215,15 +1282,9 @@ function SubmissionPanel({ application, submission, canEdit, isSubmitted, onSave
     event.preventDefault();
     setError('');
     setSaved('');
-    if (!validUrl(form.githubUrl) || !validUrl(form.deployedUrl))
-      return setError('Use a valid HTTP or HTTPS URL for each link.');
-    if (
-      !form.githubUrl &&
-      !form.deployedUrl &&
-      !form.supportingInformation.trim() &&
-      !form.fileReference
-    )
-      return setError('Add a repository, deployed link, file, or supporting information.');
+    const problems = checkWork(form, allowsTeam);
+    setFieldErrs(problems);
+    if (Object.keys(problems).length) return;
     if (draftTimer.current) {
       window.clearTimeout(draftTimer.current);
       draftTimer.current = null;
@@ -1233,7 +1294,9 @@ function SubmissionPanel({ application, submission, canEdit, isSubmitted, onSave
       const result = await studentApi.submitWork(application.id, form);
       await onSaved(result.submission);
     } catch (submitError) {
-      setError(errorMessage(submitError));
+      const { mine, rest } = fieldErrors(submitError, [...WORK_FIELDS, 'fileReference']);
+      setFieldErrs(mine);
+      if (!Object.keys(mine).length || Object.keys(rest).length) setError(errorMessage(submitError));
     } finally {
       setSaving(false);
     }
@@ -1257,7 +1320,23 @@ function SubmissionPanel({ application, submission, canEdit, isSubmitted, onSave
           <div>
             <strong>{isSubmitted ? 'Current submission' : 'Saved draft'}</strong>
             <span>Updated {formatDate(submission.updatedAt || submission.submittedAt, true)}</span>
+            {submission.submissionCode && (
+              <span>
+                Submission ID <strong className="tabular-nums">{submission.submissionCode}</strong>
+              </span>
+            )}
           </div>
+          {submission.projectTitle && <h3>{submission.projectTitle}</h3>}
+          <dl className="sp-submission-fields">
+            {['solutionDescription', 'approach', 'finalResults', 'individualContribution']
+              .filter((key) => submission[key])
+              .map((key) => (
+                <div key={key}>
+                  <dt>{WORK_LABELS[key]}</dt>
+                  <dd style={{ whiteSpace: 'pre-wrap' }}>{submission[key]}</dd>
+                </div>
+              ))}
+          </dl>
           <div className="sp-submission-links">
             {submission.githubUrl && (
               <a href={submission.githubUrl} target="_blank" rel="noreferrer">
@@ -1266,7 +1345,12 @@ function SubmissionPanel({ application, submission, canEdit, isSubmitted, onSave
             )}
             {submission.deployedUrl && (
               <a href={submission.deployedUrl} target="_blank" rel="noreferrer">
-                Deployed project <StudentIcon name="arrow" size={14} />
+                Live demo <StudentIcon name="arrow" size={14} />
+              </a>
+            )}
+            {submission.videoUrl && (
+              <a href={submission.videoUrl} target="_blank" rel="noreferrer">
+                Video demonstration <StudentIcon name="arrow" size={14} />
               </a>
             )}
             {submission.fileReference && (
@@ -1292,8 +1376,8 @@ function SubmissionPanel({ application, submission, canEdit, isSubmitted, onSave
         </div>
       ) : (
         <p className="sp-muted">
-          Share a repository, live project, file, or supporting notes. You can use more than one
-          method.
+          Describe your project, approach and results. Links, a video and supporting documents are
+          optional.
         </p>
       )}
       {!canEdit ? (
@@ -1306,43 +1390,63 @@ function SubmissionPanel({ application, submission, canEdit, isSubmitted, onSave
         </StateBlock>
       ) : (
         <form className="sp-submission-form" onSubmit={submit}>
+          <ErrorSummary errors={fieldErrs} ids={workIds} />
           <div className="sp-form-grid">
-            <Field
-              label="GitHub repository URL"
-              type="url"
-              value={form.githubUrl}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, githubUrl: event.target.value }))
-              }
-              maxLength={2048}
-              placeholder="https://github.com/…"
-            />
-            <Field
-              label="Deployed project URL"
-              type="url"
-              value={form.deployedUrl}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, deployedUrl: event.target.value }))
-              }
-              maxLength={2048}
-              placeholder="https://…"
-            />
-            <Field
-              className="sp-field-full"
-              label="Supporting information"
-              as="textarea"
-              rows={4}
-              maxLength={5000}
-              value={form.supportingInformation}
-              onChange={(event) =>
-                setForm((current) => ({ ...current, supportingInformation: event.target.value }))
-              }
-              placeholder="Anything the company should know about your work."
-            />
+            {[
+              ['projectTitle', { max: 200 }],
+              ['solutionDescription', { as: 'textarea', rows: 5, max: 10000 }],
+              ['approach', { as: 'textarea', rows: 4, max: 10000 }],
+              ['finalResults', { as: 'textarea', rows: 4, max: 10000 }],
+              ['githubUrl', { type: 'url', max: 2048, placeholder: 'https://github.com/…' }],
+              ['deployedUrl', { type: 'url', max: 2048, placeholder: 'https://…' }],
+              ['videoUrl', { type: 'url', max: 2048, placeholder: 'https://…' }],
+              ...(allowsTeam
+                ? [['individualContribution', { as: 'textarea', rows: 4, max: 5000 }]]
+                : []),
+              [
+                'supportingInformation',
+                {
+                  as: 'textarea',
+                  rows: 3,
+                  max: 5000,
+                  placeholder: 'Anything OSF should know about your work.',
+                },
+              ],
+            ].map(([key, props]) => (
+              <div
+                key={key}
+                className={props.as === 'textarea' ? 'sp-field-full' : undefined}
+              >
+                <FormField
+                  id={workIds[key]}
+                  name={key}
+                  label={WORK_LABELS[key]}
+                  required={
+                    REQUIRED_WORK.includes(key) || (allowsTeam && key === 'individualContribution')
+                  }
+                  hint={
+                    ['githubUrl', 'deployedUrl', 'videoUrl'].includes(key) ? 'Optional' : undefined
+                  }
+                  value={form[key]}
+                  error={fieldErrs[key]}
+                  validate={
+                    ['githubUrl', 'deployedUrl', 'videoUrl'].includes(key)
+                      ? (v) => (validUrl(v) ? '' : `${WORK_LABELS[key]} must be an HTTP or HTTPS URL.`)
+                      : undefined
+                  }
+                  onChange={(event) => {
+                    const value = event.target.value;
+                    setForm((current) => ({ ...current, [key]: value }));
+                    setFieldErrs((current) => ({ ...current, [key]: '' }));
+                  }}
+                  {...props}
+                />
+              </div>
+            ))}
           </div>
           <div className="sp-upload-row">
             <label className="sp-field">
-              <span>Submission file</span>
+              <span>Supporting documents</span>
               <input
                 type="file"
                 accept=".pdf,.txt,.zip,.png,.jpg,.jpeg,application/pdf,text/plain,application/zip,image/png,image/jpeg"

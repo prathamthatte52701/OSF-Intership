@@ -94,6 +94,35 @@ function optionalText(value, label, max) {
   if (typeof value !== 'string' || value.trim().length > max) throw new InputError(`${label} must be ${max} characters or fewer.`);
   return value.trim() || null;
 }
+// FRD section 5: all field errors at once, keyed by field so the form marks the right input.
+// GitHub / Live demo / Video are optional; Individual Contribution is required only for team challenges.
+function submissionWork(body, { allowsTeam, draft = false }) {
+  const fields = {}, out = {};
+  const text = (key, column, label, max, required) => {
+    const v = body[key];
+    if (v != null && typeof v !== 'string') return void (fields[key] = `${label} must be text.`);
+    const t = (v || '').trim();
+    if (!t) { if (required && !draft) fields[key] = `Enter the ${label.toLowerCase()}.`; out[column] = null; return; }
+    if (t.length > max) return void (fields[key] = `${label} must be ${max} characters or fewer.`);
+    out[column] = t;
+  };
+  const url = (key, column, label) => {
+    try { out[column] = optionalUrl(body[key], label); } catch (e) { fields[key] = e.message; }
+  };
+  text('projectTitle', 'project_title', 'Project title', 200, true);
+  text('solutionDescription', 'solution_description', 'Solution description', 10000, true);
+  text('approach', 'approach', 'Approach or methodology', 10000, true);
+  text('finalResults', 'final_results', 'Final results', 10000, true);
+  url('githubUrl', 'github_url', 'GitHub or project URL');
+  url('deployedUrl', 'deployed_url', 'Live demo URL');
+  url('videoUrl', 'video_url', 'Video demonstration URL');
+  if (allowsTeam) text('individualContribution', 'individual_contribution', 'Individual contribution', 5000, true);
+  else out.individual_contribution = null;
+  text('supportingInformation', 'supporting_information', 'Supporting information', 5000, false);
+  text('fileReference', 'file_reference', 'File reference', 40, false);
+  if (Object.keys(fields).length) throw new InputError('Fix the highlighted fields and submit again.', 400, { fields });
+  return out;
+}
 async function assertApplicationOwner(applications, appId, studentId) {
   const app = await applications.getForStudent(appId, studentId);
   if (!app) throw new InputError('Application not found.', 404);
@@ -106,7 +135,7 @@ async function ownedApplication(applications, applicationId, companyId) {
 }
 async function syncExpiredApplication(applications, application) {
   if (await applications.isSuspended?.(application.challenge_id)) return application;
-  if (application.status !== 'SUBMITTED' && application.status !== 'EXPIRED' && Date.parse(application.individual_deadline) <= nowMs()) {
+  if (application.status === 'IN_PROGRESS' && Date.parse(application.individual_deadline) <= nowMs()) {
     await applications.markExpired(application.id, nowIso());
     application.status = 'EXPIRED';
   }
@@ -119,7 +148,7 @@ async function requireApplicationSubmissionState(applications, applicationId, st
     throw new InputError('The individual task deadline has passed.', 409);
   }
   if (!['IN_PROGRESS', 'SUBMITTED'].includes(application.status)) {
-    throw new InputError('Start your task before uploading or submitting work.', 409);
+    throw new InputError(['PENDING', 'ACCEPTED'].includes(application.status) ? 'Start your task before uploading or submitting work.' : 'Your submission is locked while OSF evaluates it.', 409);
   }
   if (await applications.hasEvaluation(application.id)) {
     throw new InputError('This application has already been evaluated and can no longer be changed.', 400);
@@ -163,7 +192,7 @@ function challengeView(row) { // row comes from the challenges repository (alrea
     candidateCount: row.candidate_count, applicationOpensAt: row.application_opens_at,
     applicationClosesAt: row.application_closes_at, individualTaskDurationDays: row.individual_task_duration_days,
     status: row.status, isActive:isActiveChallenge(row), isExpired:isExpiredChallenge(row), createdAt: row.created_at, updatedAt: row.updated_at,
-    challengeType: row.challenge_type, domain:row.domain, objective:row.objective ?? null, expectedDeliverables:row.expected_deliverables, difficulty:row.difficulty,
+    challengeType: row.challenge_type, domain:row.domain, objective:row.objective ?? null, allowsTeam: Boolean(row.allows_team), expectedDeliverables:row.expected_deliverables, difficulty:row.difficulty,
     opportunityType:row.opportunity_type, allowedSubmissionFormats:row.allowed_submission_formats, overallDeadline:row.overall_deadline, evaluationCriteria:row.evaluation_criteria,
     ...(row.closed_by ? { closedBy:row.closed_by, closedReason:row.closed_reason, closedAt:row.closed_at } : {}),
   };
@@ -449,29 +478,26 @@ export function createPlatformRouter({ student, challenges, applications, assess
   }));
   router.put('/student/applications/:id/draft', studentAuth, asyncRoute(async (req, res) => {
     const application = await requireApplicationSubmissionState(applications, req.params.id, req.student.student_id);
-    const body = req.body || {};
-    const githubUrl = optionalUrl(body.githubUrl, 'GitHub repository URL');
-    const deployedUrl = optionalUrl(body.deployedUrl, 'Deployed website URL');
-    const supportingInformation = optionalText(body.supportingInformation, 'Supporting information', 5000);
+    const challenge = await applications.challengeOf(application.challenge_id);
+    const { file_reference: _file, ...work } = submissionWork(req.body || {}, { allowsTeam: Boolean(challenge?.allows_team), draft: true });
     const timestamp = nowIso();
-    if (!await applications.saveDraft({ id: newId(), applicationId: application.id, githubUrl, deployedUrl, supportingInformation, ts: timestamp })) {
+    if (!await applications.saveDraft({ id: newId(), applicationId: application.id, work, ts: timestamp })) {
       throw new InputError('This task has already been submitted; drafts are no longer saved.', 409);
     }
     res.json({ draft: { savedAt: timestamp } });
   }));
   router.put('/student/applications/:id/submission', studentAuth, asyncRoute(async (req, res) => {
     const application = await requireApplicationSubmissionState(applications, req.params.id, req.student.student_id);
-    const body = req.body || {};
-    const githubUrl = optionalUrl(body.githubUrl, 'GitHub repository URL');
-    const deployedUrl = optionalUrl(body.deployedUrl, 'Deployed website URL');
-    const supportingInformation = optionalText(body.supportingInformation, 'Supporting information', 5000);
-    const fileReference = optionalText(body.fileReference, 'File reference', 40);
-    if (!githubUrl && !deployedUrl && !supportingInformation && !fileReference) throw new InputError('Add a repository, deployed website, uploaded file, or supporting information.');
-    if (fileReference && !await applications.getFile(application.id, fileReference)) throw new InputError('Uploaded file not found for this application.', 400);
-    const timestamp = nowIso();
-    if (!await applications.saveSubmission({ id: newId(), applicationId: application.id, studentId: req.student.student_id, githubUrl, deployedUrl,
-      fileReference, supportingInformation, now: nowMs(), ts: timestamp })) throw new InputError('Start your task before submitting work, or check its individual deadline.', 409);
+    const challenge = await applications.challengeOf(application.challenge_id);
+    const work = submissionWork(req.body || {}, { allowsTeam: Boolean(challenge?.allows_team) });
+    if (work.file_reference && !await applications.getFile(application.id, work.file_reference)) throw new InputError('Uploaded file not found for this application.', 400, { fields: { fileReference: 'Upload the file again.' } });
+    if (!await applications.saveSubmission({ id: newId(), applicationId: application.id, studentId: req.student.student_id, work, now: nowMs(), ts: nowIso() }))
+      throw new InputError('Start your task before submitting work, or check its individual deadline.', 409);
     res.json({ submission: await applications.getSubmission(application.id) });
+  }));
+  router.get('/student/applications/:id/submission/versions', studentAuth, asyncRoute(async (req, res) => {
+    await assertApplicationOwner(applications, req.params.id, req.student.student_id);
+    res.json({ versions: await applications.listVersions(req.params.id) });
   }));
   router.get('/student/applications/:id/submission', studentAuth, asyncRoute(async (req, res) => {
     await assertApplicationOwner(applications, req.params.id, req.student.student_id);

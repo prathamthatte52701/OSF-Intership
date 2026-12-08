@@ -73,9 +73,10 @@ POST actions `/company/challenges/:id/{publish,pause,resume,close,archive}`. DRA
 Removed (decision D1): `POST /student/challenges/:id/applications`, `POST /company/applications/:id/accept`, `POST /company/applications/:id/reject` (404). Challenge input gains optional `objective` (≤5000 chars), returned as `objective`.
 | POST | `/student/applications/:id/withdraw` | Pending/accepted only; releases accepted slot |
 | POST | `/student/applications/:id/start` | ACCEPTED → IN_PROGRESS; backend sets startedAt/deadline; effective deadline = min(start + task duration, overall deadline); late starts get remaining time; CLOSED/ARCHIVED/SUSPENDED/expired starts rejected |
-| PUT | `/student/applications/:id/draft` | `{githubUrl?,deployedUrl?,supportingInformation?}`; no submission transition |
+| PUT | `/student/applications/:id/draft` | Any of the nine submission fields, none required; no submission transition |
 | PUT | `/student/applications/:id/file` | Existing raw file protocol, 10MB, MIME/extension/signature, allowed challenge format |
-| PUT | `/student/applications/:id/submission` | Existing link/fileReference/notes protocol; revisions allowed before individual deadline |
+| PUT | `/student/applications/:id/submission` | FRD section 5. Required: `projectTitle` (≤200), `solutionDescription`, `approach`, `finalResults` (≤10000); optional URLs `githubUrl`, `deployedUrl` (live demo), `videoUrl`; `individualContribution` (≤5000) required only when the challenge `allowsTeam`, ignored otherwise; optional `supportingInformation`, `fileReference`. 400 lists every bad field in `fields`. Server deadline enforced (409). First submit: stable `submissionCode` `OSF-XXXXXXXX` (partial unique index), IN_PROGRESS→SUBMITTED via the status helper (one notification, one audit), admins notified `SUBMISSION_RECEIVED` → `/admin/evaluations/:id`. Each changed resubmission adds a `submission_versions` snapshot (unique application_id+version); identical repeats add none. Locked (409) once OSF review starts. |
+| GET | `/student/applications/:id/submission/versions` | Owner only; every retained version oldest first |
 | GET | `/student/applications` | Own participation, safe published evaluation and outcome; no internal notes |
 | GET | `/company/challenges/:id/applications` | Own participants, minimal student fields, status/outcome; query status/search/evaluated=true or false |
 

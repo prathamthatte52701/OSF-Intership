@@ -44,11 +44,11 @@ test('mongo applications repository: apply/duplicate, draft vs submit, evaluatio
     assert.equal(await applications.getForStudent('a1', 'other'), undefined);
 
     // Cannot edit until started.
-    assert.equal(await applications.saveSubmission({ id: 's0', applicationId: 'a1', studentId: 'st1', githubUrl: null, deployedUrl: null, fileReference: null, supportingInformation: 'x', now, ts }), false);
+    assert.equal(await applications.saveSubmission({ id: 's0', applicationId: 'a1', studentId: 'st1', work: { supporting_information: 'x' }, now, ts }), false);
     await applications.markInProgress('a1', ts);
 
     // Draft does not set submitted.
-    assert.equal(await applications.saveDraft({ id: 's1', applicationId: 'a1', githubUrl: null, deployedUrl: null, supportingInformation: 'wip', ts }), true);
+    assert.equal(await applications.saveDraft({ id: 's1', applicationId: 'a1', work: { supporting_information: 'wip' }, ts }), true);
     assert.equal((await applications.getSubmission('a1')).submittedAt, null);
     assert.equal(await applications.getSubmission('a1', { submittedOnly: true }), null);
     assert.equal(await applications.hasSubmitted('a1'), false);
@@ -62,11 +62,11 @@ test('mongo applications repository: apply/duplicate, draft vs submit, evaluatio
     assert.equal((await applications.getSubmissionFile('a1')).id, 'f2');
 
     // Submission sets submitted_at + SUBMITTED.
-    assert.equal(await applications.saveSubmission({ id: 's2', applicationId: 'a1', studentId: 'st1', githubUrl: 'https://github.com/a/b', deployedUrl: null, fileReference: null, supportingInformation: null, now, ts }), true);
+    assert.equal(await applications.saveSubmission({ id: 's2', applicationId: 'a1', studentId: 'st1', work: { project_title: 'Work', github_url: 'https://github.com/a/b', file_reference: null }, now, ts }), true);
     assert.ok((await applications.getSubmission('a1', { submittedOnly: true })).submittedAt);
     assert.equal((await applications.getSubmission('a1')).fileReference, 'f2'); // existing file kept
     assert.equal((await applications.getForStudent('a1', 'st1')).status, 'SUBMITTED');
-    assert.equal(await applications.saveDraft({ id: 's3', applicationId: 'a1', githubUrl: null, deployedUrl: null, supportingInformation: 'late', ts }), false); // drafts blocked after submit
+    assert.equal(await applications.saveDraft({ id: 's3', applicationId: 'a1', work: { supporting_information: 'late' }, ts }), false); // drafts blocked after submit
     assert.equal(await applications.hasSubmitted('a1'), true);
 
     // Evaluation: stored, upserted, and its existence is what blocks further edits (route checks hasEvaluation).

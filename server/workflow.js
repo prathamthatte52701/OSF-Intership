@@ -6,7 +6,7 @@ import { challengeEligibility, eligibilityView } from './eligibility.js';
 const route=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
 function challengeResponse(c) {
   return {id:c._id,companyId:c.company_id,roleTitle:c.role_title,taskDescription:c.task_description,requiredSkills:c.required_skills,status:c.status,isActive:isActiveChallenge(c),isExpired:isExpiredChallenge(c),
-    challengeType:c.challenge_type,domain:c.domain,objective:c.objective??null,expectedDeliverables:c.expected_deliverables,difficulty:c.difficulty,opportunityType:c.opportunity_type,
+    challengeType:c.challenge_type,domain:c.domain,objective:c.objective??null,allowsTeam:Boolean(c.allows_team),expectedDeliverables:c.expected_deliverables,difficulty:c.difficulty,opportunityType:c.opportunity_type,
     allowedSubmissionFormats:c.allowed_submission_formats,isPaid:Boolean(c.is_paid),compensationDetails:c.compensation_details,candidateCount:c.candidate_count,
     acceptedCount:c.accepted_count||0,applicationOpensAt:c.application_opens_at,applicationClosesAt:c.application_closes_at,overallDeadline:c.overall_deadline,
     individualTaskDurationDays:c.individual_task_duration_days,evaluationCriteria:c.evaluation_criteria,reference:c.reference,language:c.language,extraInformation:c.extra_information,
