@@ -2,7 +2,9 @@ import '../env.js';
 import { pathToFileURL } from 'node:url';
 import { createRepositories } from '../repositories/index.js';
 import { hashPassword, newId, validatePassword } from '../security.js';
-export async function bootstrapAdmin(conn, {email,password,reset=false}) {
+import { ADMIN_ROLES } from '../governance.js';
+export async function bootstrapAdmin(conn, {email,password,reset=false,role='SUPER_ADMIN'}) {
+  if(!ADMIN_ROLES.includes(role))throw new Error('Invalid admin role.');
   email=email?.trim().toLowerCase();
   if(!email||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||!validatePassword(password))throw new Error('Supply a valid admin email and strong password through the process environment.');
   if(!conn.supportsTransactions)throw new Error('Admin bootstrap requires a replica set.');
@@ -17,14 +19,15 @@ export async function bootstrapAdmin(conn, {email,password,reset=false}) {
     }else{
       const lock=await db.collection('bootstrap_locks').findOneAndUpdate({_id:'first-admin'},{$setOnInsert:{created_at:new Date().toISOString()}},{...opts,upsert:true,returnDocument:'before'});
       if(lock||await db.collection('admin_users').countDocuments({},opts))throw new Error('An admin already exists. Bootstrap is disabled.');
-      await db.collection('admin_users').insertOne({_id:newId(),email,password_hash:await hashPassword(password),account_status:'ACTIVE',created_at:new Date().toISOString()},opts);
+      await db.collection('admin_users').insertOne({_id:newId(),email,password_hash:await hashPassword(password),role,account_status:'ACTIVE',created_at:new Date().toISOString()},opts);
     }
   });}finally{await session.endSession();}
 }
 async function main(){
   const reset=process.argv.includes('--reset-password'),email=process.env.OSF_ADMIN_EMAIL,password=process.env.OSF_ADMIN_PASSWORD;
   if(reset&&process.env.OSF_ADMIN_RESET_CONFIRM!==email)throw new Error('For reset, OSF_ADMIN_RESET_CONFIRM must exactly match OSF_ADMIN_EMAIL.');
-  const repos=await createRepositories();try{await bootstrapAdmin(repos.conn,{email,password,reset});console.log(reset?'Admin password reset; all sessions revoked.':'First admin created.');}finally{await repos.conn.close();}
+  const role=process.env.OSF_ADMIN_ROLE||'SUPER_ADMIN';
+  const repos=await createRepositories();try{await bootstrapAdmin(repos.conn,{email,password,reset,role});console.log(reset?'Admin password reset; all sessions revoked.':'First admin created.');}finally{await repos.conn.close();}
   console.log('Clear bootstrap credentials from the process environment.');
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await main();
