@@ -35,10 +35,19 @@ export function createWorkflowRepo(conn, g) {
       // transaction (rolled back, same revision) still upserts exactly one notification.
       const updated=await co('challenges').findOneAndUpdate({_id:id},{$set:{...input,updated_at:new Date().toISOString()},$inc:{operation_revision:1}},{...opts,returnDocument:'after'});
       await participantNotifications(updated,'CHALLENGE_UPDATED','Challenge information changed. Existing task deadlines are unchanged.',opts);return updated;});},
-    async transition(id,to,companyId) {return g.transaction(async opts=>{const c=await owned(id,companyId,opts);if(!CHALLENGE_TRANSITIONS[c.status]?.includes(to))throw new InputError('Invalid challenge transition.',409);
+    async transition(id,to,companyId) {
+      // Freeze the requested revision outside the retried transaction: a concurrent pause/close must
+      // not silently become a different, newly valid transition when withTransaction retries.
+      const expected=await co('challenges').findOne({_id:id,company_id:companyId},{projection:{status:1,status_revision:1}});
+      if(!expected)throw new InputError('Challenge not found.',404);
+      return g.transaction(async opts=>{const c=await owned(id,companyId,opts);
+      if(c.status!==expected.status || (c.status_revision??0)!==(expected.status_revision??0))throw new InputError('This challenge changed while you were working. Reload and try again.',409);
+      if(!CHALLENGE_TRANSITIONS[c.status]?.includes(to))throw new InputError('Invalid challenge transition.',409);
       if(to==='PUBLISHED' && (Date.parse(c.application_closes_at)<=Date.now() || Date.parse(c.overall_deadline)<=Date.now()))throw new InputError('Challenge deadlines have passed.',409);
       if(to==='PUBLISHED')challengeInput({},c);
-      const changed={...c,status:to,status_revision:(c.status_revision||0)+1};await co('challenges').updateOne({_id:id},{$set:{status:to,updated_at:new Date().toISOString()},$inc:{status_revision:1}},opts);await participantNotifications(changed,'CHALLENGE_STATUS',`Challenge status: ${to}`,opts);return changed;});},
+      const changed=await co('challenges').findOneAndUpdate({_id:id,status:expected.status,status_revision:expected.status_revision??null},{$set:{status:to,status_revision:(expected.status_revision??0)+1,updated_at:new Date().toISOString()}},{...opts,returnDocument:'after'});
+      if(!changed)throw new InputError('This challenge changed while you were working. Reload and try again.',409);
+      await participantNotifications(changed,'CHALLENGE_STATUS',`Challenge status: ${to}`,opts);return changed;});},
     // Decision D1: the student self-accepts; eligibility is the one shared rule, enforced inside the transaction.
     async accept(challengeId,studentId) {return g.transaction(async opts=>{const e=await challengeEligibility(db,challengeId,studentId,opts);
       if(!e.eligible)throw new InputError(e.reason,['ACCOUNT_INACTIVE','PROFILE_INCOMPLETE'].includes(e.code)?403:409,{code:e.code,...e.applicationId?{details:{applicationId:e.applicationId}}:{}});
