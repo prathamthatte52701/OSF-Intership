@@ -33,6 +33,7 @@ const initial = () => ({
   allowsTeam: false,
   compensationDetails: '',
   candidateCount: 10,
+  shortlistSize: 10,
   applicationOpensAt: localDate(Date.now()),
   applicationClosesAt: localDate(Date.now() + 7 * 86400000),
   overallDeadline: localDate(Date.now() + 21 * 86400000),
@@ -302,6 +303,13 @@ export function ChallengeEditor({ id, go, preview = false }) {
                     max: 100000,
                     required: true,
                     disabled: material,
+                  })}
+                  {input('shortlistSize', 'OSF shortlist size (students forwarded to you)', {
+                    type: 'number',
+                    min: 1,
+                    max: 1000,
+                    required: true,
+                    hint: 'OSF selects up to this many students after its evaluation. Default 10.',
                   })}
                 </div>
                 <p>

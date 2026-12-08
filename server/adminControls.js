@@ -3,6 +3,7 @@ import { InputError } from './validation.js';
 import { csvCell, dateFilter } from './analytics.js';
 import { effectiveDeadline, isActiveChallenge, isExpiredChallenge } from './workflowRules.js';
 import { ADMIN_SET_STATUSES, changeApplicationStatus } from './applicationStatus.js';
+import { assertShortlistRoom } from './shortlist.js';
 
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const EXPORT_LIMIT = 5000;
@@ -109,7 +110,10 @@ export function createAdminControlsRouter({ conn, governance: g, adminAuth }) {
   r.post('/admin/applications/:id/status', adminAuth, route(async (req, res) => {
     const to = req.body?.status;
     if (!ADMIN_SET_STATUSES.includes(to)) throw new InputError('Choose a status OSF sets.', 400, { fields: { status: 'Choose a status OSF sets.' } });
-    const a = await g.transaction(opts => changeApplicationStatus({ db: conn.db, g }, req.params.id, to, { role: 'admin', id: req.admin.id }, opts));
+    const a = await g.transaction(async opts => {
+      if (to === 'SHORTLISTED') { const app = await C('applications').findOne({ _id: req.params.id }, opts); if (app && app.status !== 'SHORTLISTED') await assertShortlistRoom(conn.db, app.challenge_id, 1, opts); }
+      return changeApplicationStatus({ db: conn.db, g }, req.params.id, to, { role: 'admin', id: req.admin.id }, opts);
+    });
     res.json({ application: { id: a._id, status: a.status, statusRevision: a.status_revision, statusChangedAt: a.status_changed_at } });
   }));
   for (const kind of ['applications', 'challenges']) r.get(`/admin/export/${kind}.csv`, adminAuth, route(async (req, res) => {

@@ -56,10 +56,11 @@ export function challengeInput(body, current = null) {
   if (!Number.isInteger(duration) || duration<1 || duration>365 || !Number.isInteger(capacity) || capacity<1 || capacity>100000) throw new InputError('Specify valid duration (1–365 days) and capacity (1–100000).');
   if (Date.parse(opens) + duration*DAY > Date.parse(final)) throw new InputError('Final deadline must allow at least one complete task duration.');
   const team = pick('allowsTeam','allows_team',false); if (typeof team !== 'boolean') throw new InputError('Choose whether team participation is allowed.',400,{fields:{allowsTeam:'Choose yes or no.'}});
+  const shortlist = pick('shortlistSize','shortlist_size',10); if (!Number.isInteger(shortlist) || shortlist < 1 || shortlist > 1000) throw new InputError('Shortlist size must be a whole number from 1 to 1000.',400,{fields:{shortlistSize:'Use a whole number from 1 to 1000.'}});
   const paid = pick('isPaid','is_paid',false); if (![true,false,0,1].includes(paid)) throw new InputError('Invalid paid status.');
   const optional = (a,b,max) => { const v=pick(a,b,null); return v == null || v === '' ? null : field(v,a,1,max); };
   return { role_title: roleTitle, task_description: description, required_skills: [...new Set(skills.map(s=>s.trim()))], challenge_type: category,
-    domain: field(pick('domain','domain','General'), 'Domain',2,100), expected_deliverables: field(pick('expectedDeliverables','expected_deliverables'), 'Expected deliverables',2,5000), objective: optional('objective','objective',5000), allows_team: team,
+    domain: field(pick('domain','domain','General'), 'Domain',2,100), expected_deliverables: field(pick('expectedDeliverables','expected_deliverables'), 'Expected deliverables',2,5000), objective: optional('objective','objective',5000), allows_team: team, shortlist_size: shortlist,
     difficulty, opportunity_type: field(pick('opportunityType','opportunity_type','PROJECT'),'Opportunity type',2,100), allowed_submission_formats: formats,
     is_paid: paid ? 1 : 0, compensation_details: optional('compensationDetails','compensation_details',500), reference: optional('reference','reference',300), language: optional('language','language',100), extra_information: optional('extraInformation','extra_information',5000),
     candidate_count: capacity, application_opens_at: new Date(opens).toISOString(), application_closes_at: new Date(closes).toISOString(), overall_deadline: new Date(final).toISOString(), individual_task_duration_days: duration,

@@ -57,6 +57,8 @@ test('full OSF path: each change writes exactly one student notification and one
 test('transition matrix: allowed moves succeed, every other move is refused with 409', { skip }, async () => {
   const f = await submitted();
   // One application per (from, to) pair so the pairs run in parallel without sharing state.
+  // The shortlist limit (item 9) is tested in shortlisting.test.js; here it is lifted so only transition rules apply.
+  await db.collection('challenges').updateOne({ _id: f.challenge }, { $set: { shortlist_size: 1000 } });
   const pairs = APPLICATION_STATUSES.flatMap(from => ADMIN_SET_STATUSES.map(to => ({ from, to, id: `${f.application}-${from}-${to}` })));
   await db.collection('applications').insertMany(pairs.map(p => ({ _id: p.id, challenge_id: f.challenge, student_id: p.id, status: p.from })));
   for (let i = 0; i < pairs.length; i += 16) await Promise.all(pairs.slice(i, i + 16).map(async ({ from, to, id }) => {

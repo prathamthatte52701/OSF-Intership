@@ -145,3 +145,5 @@ Item6: GET `/api/policies` reads docs/POLICIES.md and returns current release ve
 | POST | `/api/admin/evaluations/:id/questions` | `server/crossQuestions.js` |
 | GET | `/api/student/applications/:id/questions` | `server/crossQuestions.js` |
 | PUT | `/api/student/applications/:id/questions/:round` | `server/crossQuestions.js` |
+| GET | `/api/admin/challenges/:id/shortlist` | `server/shortlist.js` |
+| POST | `/api/admin/challenges/:id/shortlist` | `server/shortlist.js` |

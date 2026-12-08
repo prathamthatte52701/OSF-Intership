@@ -8,7 +8,7 @@ import Students from '../admin/pages/Students.jsx';
 import Challenges from '../admin/pages/Challenges.jsx';
 import Applications, { AdminApplicationDetail } from '../admin/pages/Applications.jsx';
 import Privacy from '../admin/pages/Privacy.jsx';
-import Evaluations, { EvaluationDetail } from '../admin/pages/Evaluations.jsx';
+import Evaluations, { EvaluationDetail, ShortlistPage } from '../admin/pages/Evaluations.jsx';
 import Audit from '../admin/pages/Audit.jsx';
 import Notifications from '../admin/pages/Notifications.jsx';
 import Settings from '../admin/pages/Settings.jsx';
@@ -64,6 +64,8 @@ export default function AdminWorkspace({ path, go }) {
   else if (clean === '/admin/evaluations') page = <Evaluations go={go} />;
   else if (/^\/admin\/evaluations\/[^/]+$/.test(clean))
     page = <EvaluationDetail id={clean.split('/')[3]} go={go} />;
+  else if (/^\/admin\/shortlist\/[^/]+$/.test(clean))
+    page = <ShortlistPage challengeId={clean.split('/')[3]} go={go} />;
   else if (clean.startsWith('/admin/privacy')) page = <Privacy />;
   else if (clean === '/admin/audit') page = <Audit />;
   else if (clean === '/admin/notifications') page = <Notifications go={go} />;

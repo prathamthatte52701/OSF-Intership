@@ -185,3 +185,13 @@ Collection `cross_questions` (unique `application_id+round`): `{round, questions
 - PUT `/student/applications/:id/questions/:roundId` `{answers}` — every question answered, ≤5000 chars each, no unknown keys (400 with per-question `fields`). Editable only for the latest round while CROSS_QUESTIONING and before the deadline; otherwise 409 and the recorded answers stand. Admins notified once per round (`CROSS_QUESTIONS_ANSWERED`). Answers appear in GET `/admin/evaluations/:id` as `crossQuestions`.
 
 Rules: answers can be edited until the deadline and lock after; a missed deadline leaves the answers as they stand and the evaluator may move the status on; only admins assign questions.
+
+## Shortlisting (FRD section 8; `server/shortlist.js`)
+
+Challenge setting `shortlistSize` (`shortlist_size`, whole number 1–1000, default 10) in the company create/edit form and challenge responses.
+
+- GET `/admin/challenges/:id/shortlist` — `{challenge{id,title,shortlistSize}, shortlistedCount, candidates:[{id,status,student{id,fullName},evaluation{total,maximum,outcome}|null,answeredQuestions}]}`, highest OSF total first.
+- POST `/admin/challenges/:id/shortlist` `{shortlisted:[applicationIds], notShortlisted:[applicationIds]}` — admin only (company/student 403 PERMISSION_DENIED, anonymous 401). One transaction: every id must belong to the challenge (409), no duplicates or empty decision (400), each changed student must be UNDER_REVIEW or CROSS_QUESTIONING (409), already-held places + new SHORTLISTED ≤ `shortlistSize` (409 with the numbers). Changes go through the status helper (one notification each: SHORTLISTED tells the student their profile and submission were forwarded to the company), plus one `shortlist.decide` audit row. Students already at the target status are skipped, so a replay sends nothing new. Any failure rolls the whole decision back.
+- POST `/admin/applications/:id/status` to SHORTLISTED applies the same limit.
+
+No code path shortlists automatically: the only writers of SHORTLISTED are these two explicit admin actions (verified by `rg "'SHORTLISTED'" server` and by `server/test/shortlisting.test.js`).

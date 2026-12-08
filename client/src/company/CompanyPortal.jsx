@@ -4,8 +4,6 @@ import CompanyProfile from '../CompanyProfile.jsx';
 import LiveChallengePage from './LiveChallengePage.jsx';
 import TalentDiscoveryPage from './TalentDiscoveryPage.jsx';
 import ChallengeFormPage from './ChallengeFormPage.jsx';
-import ChallengeApplicantsPage from './ChallengeApplicantsPage.jsx';
-import ApplicationDetailPage from './ApplicationDetailPage.jsx';
 import CompanyStudentProfilePage from './CompanyStudentProfilePage.jsx';
 import SkillVerificationPage from './SkillVerificationPage.jsx';
 import AssessmentFormPage from './AssessmentFormPage.jsx';
@@ -269,23 +267,6 @@ export default function CompanyPortal({ path, go, account, logout, onProfileUpda
             <ChallengeFormPage
               go={go}
               challengeId={/^\/dashboard\/challenges\/([^/]+)\/edit$/.exec(path)?.[1] || null}
-            />
-          )}
-
-          {/^\/dashboard\/challenges\/[^/]+\/applicants$/.test(path) && (
-            <ChallengeApplicantsPage
-              go={go}
-              challengeId={decodeURIComponent(
-                /^\/dashboard\/challenges\/([^/]+)\/applicants$/.exec(path)[1],
-              )}
-            />
-          )}
-          {/^\/dashboard\/applications\/[^/]+$/.test(path) && (
-            <ApplicationDetailPage
-              go={go}
-              applicationId={decodeURIComponent(
-                /^\/dashboard\/applications\/([^/]+)$/.exec(path)[1],
-              )}
             />
           )}
           {/^\/dashboard\/students\/[^/]+$/.test(path) && (

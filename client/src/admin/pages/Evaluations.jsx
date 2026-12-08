@@ -144,9 +144,18 @@ export default function Evaluations({ go }) {
                     {
                       title: 'Actions',
                       cell: (r) => (
-                        <button type="button" className="ap-btn ap-btn-outline" onClick={() => open(r)}>
-                          Evaluate
-                        </button>
+                        <span className="ap-actions">
+                          <button type="button" className="ap-btn ap-btn-outline" onClick={() => open(r)}>
+                            Evaluate
+                          </button>
+                          <button
+                            type="button"
+                            className="ap-btn"
+                            onClick={() => go(`/admin/shortlist/${encodeURIComponent(r.challenge.id)}`)}
+                          >
+                            Challenge shortlist
+                          </button>
+                        </span>
                       ),
                     },
                   ]}
@@ -513,5 +522,135 @@ function CrossQuestionsCard({ id, d, refresh }) {
         <p className="ap-muted">Questions can be sent while the submission is under review.</p>
       )}
     </Card>
+  );
+}
+
+// FRD section 8: OSF picks the shortlist explicitly, up to the challenge's shortlist size. Nothing is
+// pre-selected; the evaluator ticks each student and confirms one decision.
+export function ShortlistPage({ challengeId, go }) {
+  const state = useResource(`/admin/challenges/${encodeURIComponent(challengeId)}/shortlist`);
+  const action = useAction();
+  const [choice, setChoice] = useState({});
+  const [confirming, setConfirming] = useState(false);
+  const d = state.data;
+  const open = (d?.candidates || []).filter((c) => ['UNDER_REVIEW', 'CROSS_QUESTIONING'].includes(c.status));
+  const picked = Object.entries(choice).filter(([, v]) => v === 'SHORTLISTED').map(([k]) => k);
+  const declined = Object.entries(choice).filter(([, v]) => v === 'NOT_SHORTLISTED').map(([k]) => k);
+  const room = d ? d.challenge.shortlistSize - d.shortlistedCount : 0;
+  const decide = () =>
+    action.run(async () => {
+      await mutate(`/admin/challenges/${encodeURIComponent(challengeId)}/shortlist`, {
+        shortlisted: picked,
+        notShortlisted: declined,
+      });
+      setConfirming(false);
+      setChoice({});
+      state.refresh();
+    }, 'Shortlist decision saved. Every student affected is notified.');
+  return (
+    <>
+      <PageHeader
+        title={d ? `Shortlist · ${d.challenge.title}` : 'Shortlist'}
+        description="Choose who goes forward to company evaluation. Scores inform the decision; they never decide it."
+        icon="flag"
+        action={
+          <button type="button" className="ap-btn" onClick={() => go('/admin/evaluations')}>
+            Back to evaluation list
+          </button>
+        }
+      />
+      <Toast error={!confirming && action.error} message={action.message} />
+      <Region state={state}>
+        {() => (
+          <>
+            <Card>
+              <p className="tabular-nums" aria-live="polite">
+                Shortlist limit {d.challenge.shortlistSize} · already selected {d.shortlistedCount} ·
+                choosing {picked.length}
+                {picked.length > room && (
+                  <strong role="alert"> · {picked.length - room} over the limit</strong>
+                )}
+              </p>
+            </Card>
+            {d.candidates.length ? (
+              <Card>
+                <DataTable
+                  label="Shortlist candidates"
+                  rowKey="id"
+                  rows={d.candidates}
+                  columns={[
+                    { title: 'Student', cell: (c) => <strong>{c.student.fullName || '—'}</strong> },
+                    { title: 'Status', cell: (c) => <StatusPill kind="application" value={c.status} /> },
+                    {
+                      title: 'OSF score',
+                      cell: (c) =>
+                        c.evaluation ? (
+                          <span className="tabular-nums">
+                            {c.evaluation.total} / {c.evaluation.maximum} <Outcome value={c.evaluation.outcome} />
+                          </span>
+                        ) : (
+                          <Outcome />
+                        ),
+                    },
+                    {
+                      title: 'Questions',
+                      cell: (c) => (c.answeredQuestions ? 'Answered' : <small className="ap-muted">—</small>),
+                    },
+                    {
+                      title: 'Decision',
+                      cell: (c) =>
+                        open.includes(c) ? (
+                          <Select
+                            label={`Decision for ${c.student.fullName || 'student'}`}
+                            value={choice[c.id] || ''}
+                            onChange={(e) => setChoice((v) => ({ ...v, [c.id]: e.target.value }))}
+                            options={[
+                              ['', 'No decision yet'],
+                              ['SHORTLISTED', 'Shortlist'],
+                              ['NOT_SHORTLISTED', 'Do not shortlist'],
+                            ]}
+                          />
+                        ) : (
+                          <small className="ap-muted">Decided</small>
+                        ),
+                    },
+                  ]}
+                />
+                <button
+                  type="button"
+                  className="ap-btn ap-btn-primary"
+                  disabled={!picked.length && !declined.length}
+                  onClick={() => setConfirming(true)}
+                >
+                  Review decision
+                </button>
+              </Card>
+            ) : (
+              <Card>
+                <EmptyState title="No submissions are under OSF review for this challenge">
+                  Move submissions to Under review from the evaluation page first.
+                </EmptyState>
+              </Card>
+            )}
+          </>
+        )}
+      </Region>
+      {confirming && (
+        <ConfirmDialog
+          title="Apply this shortlist decision?"
+          busy={action.busy}
+          error={action.error?.message}
+          onCancel={() => setConfirming(false)}
+          onConfirm={decide}
+        >
+          <p>
+            {picked.length} student{picked.length === 1 ? '' : 's'} will be selected for company
+            evaluation and told their profile and submission were forwarded.{' '}
+            {declined.length} student{declined.length === 1 ? '' : 's'} will be told they were not
+            shortlisted. The whole decision applies together or not at all.
+          </p>
+        </ConfirmDialog>
+      )}
+    </>
   );
 }
