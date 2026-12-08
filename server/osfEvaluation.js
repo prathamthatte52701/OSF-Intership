@@ -4,6 +4,7 @@ import { sendSubmissionFile } from './platform.js';
 import { roundView } from './crossQuestions.js';
 import { ADMIN_SET_STATUSES, STATUS_TRANSITIONS } from './applicationStatus.js';
 import { osfOnly } from './sessions.js';
+import { ADMIN_ROLES, requireRole } from './governance.js';
 
 // FRD section 6, decisions D2/D3: OSF (existing admins) evaluates every submission. OSF scores live in
 // their own collection, never in the company-facing `evaluations`, so neither side can leak into the other.
@@ -40,6 +41,27 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
   const r = express.Router(), C = name => conn.db.collection(name);
   const guard = [osfOnly, adminAuth];
   r.use('/admin/evaluations', (_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
+  const assigneeView = u => u ? { id: u._id, name: u.full_name || u.name || 'OSF Admin' } : null;
+  async function assign(req, ids) {
+    const id = req.body?.assignedEvaluatorId;
+    if (id !== null && (typeof id !== 'string' || !id || id.length > 64)) throw new InputError('Supply an evaluator ID or null to unassign.');
+    if (!Array.isArray(ids) || !ids.length || ids.length > 100 || ids.some(x => typeof x !== 'string' || !x || x.length > 64) || new Set(ids).size !== ids.length) throw new InputError('Supply 1–100 distinct application IDs.');
+    return g.transaction(async opts => {
+      // Touch the assignee so deactivation/role changes cannot race an assignment.
+      const evaluator = id === null ? null : await C('admin_users').findOneAndUpdate({ _id: id, account_status: 'ACTIVE', $or: [{ role: { $in: ADMIN_ROLES } }, { role: { $exists: false } }] }, { $inc: { assignment_revision: 1 } }, { ...opts, returnDocument: 'after' });
+      if (id !== null && !evaluator) throw new InputError('Choose an active administrator as evaluator.', 409);
+      const apps = await C('applications').find({ _id: { $in: ids } }, opts).toArray();
+      if (apps.length !== ids.length) throw new InputError('Application not found.', 404);
+      for (const a of apps) {
+        if ((a.assigned_evaluator_id ?? null) === id) continue;
+        await C('applications').updateOne({ _id: a._id }, { $set: { assigned_evaluator_id: id } }, opts);
+        await g.audit({ role: 'admin', id: req.admin.id }, 'application.assign_evaluator', a._id, { previous_value: { assigned_evaluator_id: a.assigned_evaluator_id ?? null }, new_value: { assigned_evaluator_id: id } }, opts);
+      }
+      return apps.map(a => ({ id: a._id, assignedEvaluator: assigneeView(evaluator) }));
+    });
+  }
+  r.post('/admin/evaluations/assign', guard, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (req, res) => res.json({ applications: await assign(req, req.body?.applicationIds) })));
+  r.put('/admin/evaluations/:id/assignee', guard, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (req, res) => res.json({ applications: await assign(req, [req.params.id]) })));
 
   async function rows(stages, offset, limit) {
     // Keep joins and cardinality on MongoDB. Only the bounded page reaches Node; no global
@@ -47,7 +69,7 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
     const [result = {}] = await C('applications').aggregate([...stages,
       { $sort: { updated_at: -1, _id: 1 } },
       { $facet: { metadata: [{ $count: 'total' }], items: [{ $skip: offset }, { $limit: limit },
-        { $project: { _id: 1, status: 1, challenge_id: 1, student_id: 1, updated_at: 1 } }] } },
+        { $project: { _id: 1, status: 1, challenge_id: 1, student_id: 1, updated_at: 1, assigned_evaluator_id: 1 } }] } },
     ], { allowDiskUse: true }).toArray();
     const total = result.metadata?.[0]?.total ?? 0, apps = result.items || [];
     const ids = apps.map(a => a._id), byId = (list, key = '_id') => new Map(list.map(x => [x[key], x]));
@@ -56,9 +78,11 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
     const challenges = byId(await C('challenges').find({ _id: { $in: [...new Set(apps.map(a => a.challenge_id))] } }, { projection: { role_title: 1, company_id: 1 } }).toArray());
     const companies = byId(await C('companies').find({ _id: { $in: [...new Set([...challenges.values()].map(c => c.company_id))] } }, { projection: { company_name: 1 } }).toArray());
     const students = byId(await C('students').find({ _id: { $in: apps.map(a => a.student_id) } }, { projection: { full_name: 1 } }).toArray());
+    const evaluators = byId(await C('admin_users').find({ _id: { $in: [...new Set(apps.map(a => a.assigned_evaluator_id).filter(Boolean))] } }, { projection: { full_name: 1, name: 1 } }).toArray());
     return { total, rows: apps.map(a => {
       const c = challenges.get(a.challenge_id), s = subs.get(a._id), e = evs.get(a._id);
       return { id: a._id, status: a.status, submissionCode: s?.submission_code ?? null, submittedAt: s?.submitted_at ?? null,
+        assignedEvaluator: assigneeView(evaluators.get(a.assigned_evaluator_id)),
         challenge: { id: a.challenge_id, title: c?.role_title ?? null }, company: { id: c?.company_id ?? null, name: companies.get(c?.company_id)?.company_name ?? null },
         student: { id: a.student_id, fullName: students.get(a.student_id)?.full_name ?? null },
         evaluation: e ? { total: e.total, maximum: MAX_SCORE * 3, outcome: e.outcome, evaluatedAt: e.evaluated_at } : null };
@@ -73,7 +97,8 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
     // Every application with submitted work is listed automatically; nothing has to be forwarded by hand.
     const match = { status: status || { $in: LISTED } };
     if (text('challengeId')) match.challenge_id = text('challengeId');
-    const stages = [{ $match: match }, { $project: { _id: 1, status: 1, challenge_id: 1, student_id: 1, updated_at: 1 } },
+    if (text('evaluatorId')) match.assigned_evaluator_id = text('evaluatorId') === 'unassigned' ? null : text('evaluatorId');
+    const stages = [{ $match: match }, { $project: { _id: 1, status: 1, challenge_id: 1, student_id: 1, updated_at: 1, assigned_evaluator_id: 1 } },
       { $lookup: { from: 'submissions', let: { app: '$_id' }, pipeline: [
         { $match: { $expr: { $eq: ['$application_id', '$$app'] }, submitted_at: { $ne: null } } }, { $project: { _id: 1 } },
       ], as: '_submitted' } }, { $match: { '_submitted.0': { $exists: true } } },
@@ -102,7 +127,9 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
       C('cross_questions').find({ application_id: a._id }).sort({ round: 1 }).toArray(),
     ]);
     const company = c && await C('companies').findOne({ _id: c.company_id }, { projection: { company_name: 1 } });
+    const evaluator = a.assigned_evaluator_id && await C('admin_users').findOne({ _id: a.assigned_evaluator_id }, { projection: { full_name: 1, name: 1 } });
     res.json({
+      assignedEvaluator: assigneeView(evaluator),
       application: { id: a._id, status: a.status, statusRevision: a.status_revision ?? 0, individualDeadline: a.individual_deadline ?? null, startedAt: a.started_at ?? null,
         companyDisclosed: a.company_disclosed === true, discussionDetails: a.discussion_details ?? null, opportunityDetails: a.opportunity_details ?? null },
       challenge: c ? { id: c._id, title: c.role_title, domain: c.domain ?? null, taskDescription: c.task_description, objective: c.objective ?? null, expectedDeliverables: c.expected_deliverables ?? null, allowsTeam: Boolean(c.allows_team) } : null,

@@ -10,7 +10,7 @@ Tests use the isolated local MongoMemoryReplSet, never a live database. No brows
 | 1 | Admin role field and plumbing | DONE |
 | 2 | Admin user management API | DONE |
 | 3 | Route permission matrix | DONE |
-| 4 | Assigned evaluator | PENDING |
+| 4 | Assigned evaluator | DONE |
 | 5 | Assigned/unassigned visibility | PENDING |
 | 6 | Separate OSF rubric | PENDING |
 | 7 | Rubric scoring and legacy migration | PENDING |
@@ -20,7 +20,8 @@ Tests use the isolated local MongoMemoryReplSet, never a live database. No brows
 
 Item 1 commit verified and pushed: `73229fb39a8ab580c66c9301aa2dfa9deebf6e42`.
 Item 2 commit verified and pushed: `3ec800d53dc01b698f18290f09105a2403ad829e`.
-Next: Item 4 after verifying the Item 3 commit.
+Item 3 commit verified and pushed: `50040e44dc949d6e3e846619294ce6f847c6bd1e`.
+Next: Item 5 after verifying the Item 4 commit.
 Progress records are included in each item commit; observed commit hashes are recorded with the next item so no history rewrite or artificial state commits are needed.
 
 Item 1 backfill choice: dedicated `server/scripts/backfill-admin-roles.js`, matching the existing guarded repair script pattern. This keeps startup index setup separate from transactional data changes, and keeps standalone startup diagnostics working. Missing roles remain SUPER_ADMIN at read time until an operator deliberately runs the backfill. Run only on an identified development/test database: `node server/scripts/backfill-admin-roles.js --database=osf_dev_<name> --execute`. Tested twice against an isolated replica-set database; never run against live data.
@@ -33,3 +34,5 @@ Item 1 DONE: role plumbing, reusable guard, bootstrap/demo explicit role and tra
 Item 2 DONE: Super Admin create/list/deactivate/role APIs; transactionally revoke sessions, audit mutations and serialize operator changes to preserve the last active Super Admin. Files: governance.js, test/admin-management.test.js, testSupport/adminHarness.js. Final full suite: 195 passed, zero failed/skipped; 154.984 seconds. Both production builds passed. INTERPRETATION: §2 “create and deactivate admin users, assign roles” leaves URLs and inactive spelling unspecified; use `/admin/users`, `/:id/deactivate`, `/:id/role` and existing `account_status: INACTIVE`. No additional status concept or screens.
 
 Item 3 DONE: backend route matrix and per-target status permissions, preserving all osfOnly checks. Files: governance.js, adminControls.js, shortlist.js, companyStage.js, consent.js, test/admin-permissions.test.js. Full suite: 197 passed, zero failed/skipped; both production builds passed. INTERPRETATION: company-suspension resumption follows §2 company lifecycle management (“approve or reject companies”), so OSF_ADMIN+; student account suspension is account management, distinct from “manage users” paired with admin users/roles, so OSF_ADMIN+. Audits remain read-only through the API; own account/notifications, dashboard, queues, scoring, questions and shortlist reads remain accessible to all three roles.
+
+Item 4 DONE: nullable assigned_evaluator_id, single/bulk assign and unassign, assignee id/name on evaluation rows/detail, evaluator filter, queue index and per-change audits. Files: osfEvaluation.js, repositories/mongo/workflow.js, repositories/mongo/ensureIndexes.js, test/evaluator-assignment.test.js. Full suite: 199 passed, zero failed/skipped; 161.520 seconds. Both builds passed. INTERPRETATION: §5 “bulk-assign evaluator” is queue management, absent from the Evaluator's §2 Can-do list, so OSF_ADMIN+. Endpoint names/batch size are unspecified: PUT `/admin/evaluations/:id/assignee`, POST `/admin/evaluations/assign`, explicit null unassigns, at most one queue page (100) per atomic batch. Legacy missing assignment fields resolve as null; new applications explicitly store null. Company/student response whitelists remain unchanged.

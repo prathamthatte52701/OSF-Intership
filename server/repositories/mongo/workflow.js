@@ -56,7 +56,7 @@ export function createWorkflowRepo(conn, g) {
       const c=e.challenge,ts=new Date().toISOString(),actor={role:'student',id:studentId};
       const seat=await co('challenges').updateOne({_id:c._id,status:'PUBLISHED',$expr:{$lt:[{$ifNull:['$accepted_count',0]},'$candidate_count']}},{$inc:{accepted_count:1,operation_revision:1}},opts);if(!seat.matchedCount)throw new InputError(ELIGIBILITY_REASONS.CAPACITY_REACHED,409,{code:'CAPACITY_REACHED'});
       let a;if(e.existing)a=await changeApplicationStatus({db,g},e.existing._id,'ACCEPTED',actor,opts,{accepted_at:ts,decided_at:ts});
-      else{a={_id:newId(),challenge_id:challengeId,student_id:studentId,status:'ACCEPTED',applied_at:ts,accepted_at:ts,decided_at:ts,created_at:ts,updated_at:ts,individual_deadline:null,started_at:null,status_revision:0};
+      else{a={_id:newId(),challenge_id:challengeId,student_id:studentId,status:'ACCEPTED',applied_at:ts,accepted_at:ts,decided_at:ts,created_at:ts,updated_at:ts,individual_deadline:null,started_at:null,status_revision:0,assigned_evaluator_id:null};
         try{await co('applications').insertOne(a,opts);}catch(err){if(err?.code===11000)throw new InputError(ELIGIBILITY_REASONS.ALREADY_ACCEPTED,409,{code:'ALREADY_ACCEPTED'});throw err;}
         await g.notify('student',studentId,'APPLICATION_STATUS',`${a._id}:status:0`,'You accepted the challenge. Your workspace is ready.',`/student/applications/${a._id}`,opts);}
       await g.audit(actor,'application.accept',a._id,{challenge_id:challengeId},opts);await g.notify('company',c.company_id,'NEW_APPLICATION',a._id,'A student accepted your challenge.',`/dashboard/applications/${a._id}`,opts);return a;});},

@@ -51,6 +51,7 @@ export async function ensureIndexes(db) {
     { key: { status: 1, application_opens_at: 1, application_closes_at: 1 }, name: 'challenges_public_window_idx' },
   ]);
   await idx('applications', [
+    { key: { assigned_evaluator_id: 1, status: 1, updated_at: -1, _id: 1 }, name: 'applications_evaluator_queue_idx' },
     { key: { challenge_id: 1, student_id: 1 }, unique: true, name: 'applications_challenge_student_uq' },
     { key: { student_id: 1, applied_at: -1 }, name: 'applications_student_idx' },
     { key: { challenge_id: 1, applied_at: -1 }, name: 'applications_challenge_idx' },
