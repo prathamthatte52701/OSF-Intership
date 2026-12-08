@@ -24,6 +24,7 @@ const initial = () => ({
   requiredSkills: [],
   challengeType: 'HIRING',
   domain: '',
+  objective: '',
   expectedDeliverables: '',
   difficulty: 'BEGINNER',
   opportunityType: 'PROJECT',
@@ -133,6 +134,12 @@ export function ChallengeEditor({ id, go, preview = false }) {
               <p style={{ whiteSpace: 'pre-wrap' }}>
                 {form.taskDescription || 'Add a problem statement.'}
               </p>
+              {form.objective && (
+                <>
+                  <h3>Objective</h3>
+                  <p style={{ whiteSpace: 'pre-wrap' }}>{form.objective}</p>
+                </>
+              )}
               <h3>Expected deliverables</h3>
               <p style={{ whiteSpace: 'pre-wrap' }}>{form.expectedDeliverables}</p>
               <div className="ws-chip-list">
@@ -237,6 +244,13 @@ export function ChallengeEditor({ id, go, preview = false }) {
                     onChange={(e) => update('taskDescription', e.target.value)}
                   />
                 </Field>
+                <Field label="Objective (expected outcome)">
+                  <textarea
+                    maxLength={5000}
+                    value={form.objective ?? ''}
+                    onChange={(e) => update('objective', e.target.value)}
+                  />
+                </Field>
                 <Field label="Expected deliverables">
                   <textarea
                     required
@@ -290,9 +304,9 @@ export function ChallengeEditor({ id, go, preview = false }) {
                   })}
                 </div>
                 <p>
-                  Students apply first. You accept participants before they start. Their timer
-                  begins only when they explicitly start, and the full duration must fit before the
-                  overall deadline.
+                  Eligible students accept the challenge themselves, up to the candidate limit. Their
+                  timer begins only when they explicitly start, and the full duration must fit before
+                  the overall deadline.
                 </p>
                 <fieldset>
                   <legend>Allowed submission formats</legend>
@@ -721,189 +735,6 @@ export function ChallengeList({ go }) {
                     ? 'This ends new participation. Existing work is preserved.'
                     : 'The change takes effect after the server confirms it.'}
             </p>
-          )}
-          <Feedback error={action.error} />
-        </Confirm>
-      )}
-    </>
-  );
-}
-export function ApplicantList({ id, go }) {
-  const [search, setSearch] = useState(''),
-    [status, setStatus] = useState(''),
-    [evaluated, setEvaluated] = useState(''),
-    [reason, setReason] = useState(''),
-    [confirm, setConfirm] = useState(null);
-  const query = new URLSearchParams({
-      ...(search && { search }),
-      ...(status && { status }),
-      ...(evaluated && { evaluated }),
-    }),
-    state = useResource(`/company/challenges/${id}/applications?${query}`),
-    challenge = useResource(`/company/challenges/${id}`),
-    ranking = useResource(`/company/challenges/${id}/rankings`),
-    action = useAction();
-  const ranks = new Map(ranking.data?.rankings.map((r) => [r.application_id, r.rank]) || []);
-  async function decide() {
-    await action.run(async () => {
-      await mutate(`/company/applications/${confirm.id}/${confirm.action}`, { reason });
-      setConfirm(null);
-      setReason('');
-      state.refresh();
-      challenge.refresh();
-    }, 'Application updated.');
-  }
-  return (
-    <>
-      <PageTitle
-        title={challenge.data?.challenge.roleTitle || 'Challenge applicants'}
-        description={`Accepted ${challenge.data?.challenge.acceptedCount || 0} / ${challenge.data?.challenge.candidateCount || '…'} · Acceptance reserves a participant slot.`}
-        action={
-          <button
-            className="ws-button ws-button-secondary"
-            onClick={() => go('/dashboard/challenges')}
-          >
-            All challenges
-          </button>
-        }
-      />
-      <div className="ws-filter-bar">
-        <Field
-          label="Search student name"
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-        />
-        <Select
-          label="Application status"
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          options={[
-            ['', 'All statuses'],
-            'PENDING',
-            'ACCEPTED',
-            'IN_PROGRESS',
-            'SUBMITTED',
-            'REJECTED',
-            'WITHDRAWN',
-            'EXPIRED',
-          ]}
-        />
-        <Select
-          label="Evaluation"
-          value={evaluated}
-          onChange={(e) => setEvaluated(e.target.value)}
-          options={[
-            ['', 'All submissions'],
-            ['true', 'Evaluated'],
-            ['false', 'Unevaluated'],
-          ]}
-        />
-      </div>
-      <Feedback error={action.error} message={action.message} />
-      <Resource state={state}>
-        {(d) => (
-          <Panel title="People behind the applications">
-            {d.applications.length ? (
-              <div
-                className="ws-table-wrap"
-                tabIndex={0}
-                role="region"
-                aria-label="Scrollable results table"
-              >
-                <table className="ws-table">
-                  <thead>
-                    <tr>
-                      <th>Student</th>
-                      <th>Status</th>
-                      <th>Deadline</th>
-                      <th>Score / rank</th>
-                      <th>Decision</th>
-                      <th>Actions</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {d.applications.map((a) => (
-                      <tr key={a.id}>
-                        <td>
-                          <strong>{a.fullName}</strong>
-                          <div className="ws-chip-list">
-                            {a.skills.slice(0, 4).map((s) => (
-                              <span className="ws-chip" key={s}>
-                                {s}
-                              </span>
-                            ))}
-                          </div>
-                        </td>
-                        <td>
-                          <Badge value={a.status} />
-                        </td>
-                        <td>{formatDate(a.individualDeadline)}</td>
-                        <td>
-                          {a.weightedTotal != null
-                            ? `${a.weightedTotal}/100 · #${ranks.get(a.id) || '—'}`
-                            : label(a.evaluationStatus) || 'Not evaluated'}
-                        </td>
-                        <td>
-                          <Badge value={a.outcome} />
-                        </td>
-                        <td>
-                          <button onClick={() => go(`/dashboard/applications/${a.id}`)}>
-                            Review application
-                          </button>
-                          {a.status === 'PENDING' && (
-                            <div className="ws-actions">
-                              <button
-                                disabled={action.busy}
-                                onClick={() =>
-                                  setConfirm({ id: a.id, action: 'accept', name: a.fullName })
-                                }
-                              >
-                                Accept
-                              </button>
-                              <button
-                                disabled={action.busy}
-                                onClick={() =>
-                                  setConfirm({ id: a.id, action: 'reject', name: a.fullName })
-                                }
-                              >
-                                Reject
-                              </button>
-                            </div>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <Empty title="No applications match this view">
-                Try a different filter, or wait for students to apply.
-              </Empty>
-            )}
-          </Panel>
-        )}
-      </Resource>
-      {confirm && (
-        <Confirm
-          title={`${label(confirm.action)} ${confirm.name}?`}
-          busy={action.busy}
-          onCancel={() => setConfirm(null)}
-          onConfirm={decide}
-        >
-          {confirm.action === 'accept' ? (
-            <p>
-              This reserves one accepted participant slot. The student's timer starts only when they
-              choose to start.
-            </p>
-          ) : (
-            <Field label="Rejection reason (optional)">
-              <textarea
-                maxLength={2000}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </Field>
           )}
           <Feedback error={action.error} />
         </Confirm>

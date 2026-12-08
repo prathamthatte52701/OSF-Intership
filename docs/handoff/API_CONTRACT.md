@@ -67,9 +67,10 @@ POST actions `/company/challenges/:id/{publish,pause,resume,close,archive}`. DRA
 
 | Method | Path | Contract |
 | --- | --- | --- |
-| POST | `/student/challenges/:id/applications` | Active complete profile; PENDING application, no timer; one application per student/challenge |
-| POST | `/company/applications/:id/accept` | Reserve capacity atomically, PENDING → ACCEPTED |
-| POST | `/company/applications/:id/reject` | `{reason?}`; PENDING → REJECTED |
+| GET | `/student/challenges/:id/eligibility` | `{eligible, code, reason, applicationId?}`; codes PROFILE_INCOMPLETE, CHALLENGE_UNAVAILABLE, ALREADY_ACCEPTED, CAPACITY_REACHED, ACCOUNT_INACTIVE |
+| POST | `/student/challenges/:id/accept` | Decision D1. Same rule enforced in a transaction: (1) PUBLISHED, approved company, window open, final deadline ahead; (2) no existing application (a legacy PENDING one is moved to ACCEPTED); (3) candidate limit not reached, reserved atomically; (4) active account. 201 `ACCEPTED` with `accepted_at`, audit `application.accept`, one student notification; refusal 409/403 with `code` and the same `reason` text. No timer until explicit start. |
+
+Removed (decision D1): `POST /student/challenges/:id/applications`, `POST /company/applications/:id/accept`, `POST /company/applications/:id/reject` (404). Challenge input gains optional `objective` (≤5000 chars), returned as `objective`.
 | POST | `/student/applications/:id/withdraw` | Pending/accepted only; releases accepted slot |
 | POST | `/student/applications/:id/start` | ACCEPTED → IN_PROGRESS; backend sets startedAt/deadline; effective deadline = min(start + task duration, overall deadline); late starts get remaining time; CLOSED/ARCHIVED/SUSPENDED/expired starts rejected |
 | PUT | `/student/applications/:id/draft` | `{githubUrl?,deployedUrl?,supportingInformation?}`; no submission transition |

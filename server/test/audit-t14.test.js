@@ -93,10 +93,10 @@ test('T14 audit fixes: edit lock, public window, assessment privacy, drafts, upl
   assert.equal(JSON.stringify(attempt.body).includes('correctAnswer'), false);
 
   // S1 drafts, F6 upload replacement, evaluated lock
-  const applicationId = (await request(`/api/student/challenges/${challengeId}/applications`, { method: 'POST', cookie: student.cookie, body: {} })).body.application.id;
+  const applicationId = (await request(`/api/student/challenges/${challengeId}/accept`, { method: 'POST', cookie: student.cookie, body: {} })).body.application.id;
   const draftPath = `/api/student/applications/${applicationId}/draft`;
   assert.equal((await request(draftPath, { method: 'PUT', cookie: student.cookie, body: { supportingInformation: 'x' } })).status, 409);
-  assert.equal((await request(`/api/company/applications/${applicationId}/accept`, {method:'POST',cookie:company.cookie})).status,200);
+  assert.equal((await request(`/api/company/applications/${applicationId}/accept`, {method:'POST',cookie:company.cookie})).status,404,'decision D1: the company accept route no longer exists');
   await request(`/api/student/applications/${applicationId}/start`, { method: 'POST', cookie: student.cookie, body: {} });
   assert.equal((await request(draftPath, { method: 'PUT', cookie: student.cookie, body: { supportingInformation: 'work in progress', githubUrl: 'https://github.com/a/b' } })).status, 200);
   assert.equal((await request(draftPath, { method: 'PUT', cookie: student.cookie, body: { githubUrl: 'not a url' } })).status, 400);

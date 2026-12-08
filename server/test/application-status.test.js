@@ -35,25 +35,24 @@ test('every application writer uses the canonical status', { skip }, async () =>
   assert.equal(result.status, 'OK');
   assert.equal(result.application.status, 'PENDING');
   assert.equal((await db.collection('applications').findOne({ _id: result.application.id })).status, 'PENDING');
-  const viaRoute = await api(`/student/challenges/${f.challenge}/applications`, { method: 'POST', cookie: f.studentCookie });
-  assert.notEqual(viaRoute.body?.application?.status, 'APPLIED');
 });
 
 test('a fresh application counts on the student dashboard and every status filters correctly for admin', { skip }, async () => {
   const f = await workflowFixture(db), ts = new Date().toISOString();
   await db.collection('applications').deleteOne({ _id: f.application });
-  const created = await api(`/student/challenges/${f.challenge}/applications`, { method: 'POST', cookie: f.studentCookie });
+  await db.collection('challenges').updateOne({ _id: f.challenge }, { $set: { accepted_count: 0 } });
+  const created = await api(`/student/challenges/${f.challenge}/accept`, { method: 'POST', cookie: f.studentCookie });
   assert.equal(created.status, 201);
-  assert.equal(created.body.application.status, 'PENDING');
+  assert.equal(created.body.application.status, 'ACCEPTED');
   const dash = await api('/student/dashboard', { cookie: f.studentCookie });
   assert.equal(dash.status, 200);
   assert.equal(dash.body.applied, 1, 'fresh application is counted');
   const ids = {};
-  for (const status of APPLICATION_STATUSES.filter(s => s !== 'PENDING')) {
+  for (const status of APPLICATION_STATUSES.filter(s => s !== 'ACCEPTED')) {
     ids[status] = newId();
     await db.collection('applications').insertOne({ _id: ids[status], challenge_id: f.challenge, student_id: newId(), status, applied_at: ts, created_at: ts, updated_at: ts });
   }
-  ids.PENDING = created.body.application.id;
+  ids.ACCEPTED = created.body.application.id;
   for (const status of APPLICATION_STATUSES) {
     const res = await api(`/admin/applications?challengeId=${f.challenge}&status=${status}`, { cookie: f.adminCookie });
     assert.equal(res.status, 200, status);
@@ -63,14 +62,19 @@ test('a fresh application counts on the student dashboard and every status filte
 
 test('legacy APPLIED rows are stuck until migrated; migration is idempotent and touches nothing else', { skip }, async () => {
   const f = await workflowFixture(db), legacy = newId(), other = newId(), ts = new Date().toISOString();
-  await db.collection('applications').insertOne({ _id: legacy, challenge_id: f.challenge, student_id: newId(), status: 'APPLIED', applied_at: ts, created_at: ts, updated_at: ts });
+  // The fixture student's own application is the legacy row, so the student's real session can be used.
+  await db.collection('applications').updateOne({ _id: f.application }, { $set: { status: 'SUBMITTED' }, $unset: { student_id: '' } });
+  await db.collection('applications').updateOne({ _id: f.application }, { $set: { student_id: newId() } });
+  await db.collection('challenges').updateOne({ _id: f.challenge }, { $set: { accepted_count: 0 } });
+  const legacyCookie = f.studentCookie;
+  await db.collection('applications').insertOne({ _id: legacy, challenge_id: f.challenge, student_id: f.student, status: 'APPLIED', applied_at: ts, created_at: ts, updated_at: ts });
   await db.collection('applications').insertOne({ _id: other, challenge_id: f.challenge, student_id: newId(), status: 'WITHDRAWN', applied_at: ts, created_at: ts, updated_at: ts });
-  assert.equal((await api(`/company/applications/${legacy}/accept`, { method: 'POST', cookie: f.companyCookie, body: {} })).status, 409, 'APPLIED cannot be decided');
+  assert.equal((await api(`/student/challenges/${f.challenge}/eligibility`, { cookie: legacyCookie })).body.code, 'ALREADY_ACCEPTED', 'APPLIED blocks its student from accepting');
   const before = await db.collection('applications').find({ _id: { $in: [f.application, other] } }).sort({ _id: 1 }).toArray();
   assert.ok((await migrateApplicationStatus(db)).APPLIED >= 1);
   assert.equal((await db.collection('applications').findOne({ _id: legacy })).status, 'PENDING');
   assert.deepEqual(await migrateApplicationStatus(db), { APPLIED: 0 }, 'second run changes nothing');
   assert.deepEqual(await db.collection('applications').find({ _id: { $in: [f.application, other] } }).sort({ _id: 1 }).toArray(), before);
   assert.equal(await db.collection('applications').countDocuments({ status: 'APPLIED' }), 0);
-  assert.equal((await api(`/company/applications/${legacy}/accept`, { method: 'POST', cookie: f.companyCookie, body: {} })).status, 200, 'migrated row is decidable');
+  assert.equal((await api(`/student/challenges/${f.challenge}/accept`, { method: 'POST', cookie: legacyCookie })).status, 201, 'migrated row can be accepted by its student');
 });

@@ -81,8 +81,9 @@ export const studentApi = {
     request(`/challenges${skills ? `?${new URLSearchParams({ skills })}` : ''}`),
   challenge: (id) => request(`/challenges/${encodeURIComponent(id)}`),
   applications: () => request('/student/applications'),
-  apply: (challengeId) =>
-    post(`/student/challenges/${encodeURIComponent(challengeId)}/applications`),
+  eligibility: (challengeId) =>
+    request(`/student/challenges/${encodeURIComponent(challengeId)}/eligibility`),
+  accept: (challengeId) => post(`/student/challenges/${encodeURIComponent(challengeId)}/accept`),
   startApplication: (id, acceptShortenedWindow = false) => post(`/student/applications/${encodeURIComponent(id)}/start`, { acceptShortenedWindow }),
   submission: (id) => request(`/student/applications/${encodeURIComponent(id)}/submission`),
   downloadFile: async (id) => {

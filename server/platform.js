@@ -163,7 +163,7 @@ function challengeView(row) { // row comes from the challenges repository (alrea
     candidateCount: row.candidate_count, applicationOpensAt: row.application_opens_at,
     applicationClosesAt: row.application_closes_at, individualTaskDurationDays: row.individual_task_duration_days,
     status: row.status, isActive:isActiveChallenge(row), isExpired:isExpiredChallenge(row), createdAt: row.created_at, updatedAt: row.updated_at,
-    challengeType: row.challenge_type, domain:row.domain, expectedDeliverables:row.expected_deliverables, difficulty:row.difficulty,
+    challengeType: row.challenge_type, domain:row.domain, objective:row.objective ?? null, expectedDeliverables:row.expected_deliverables, difficulty:row.difficulty,
     opportunityType:row.opportunity_type, allowedSubmissionFormats:row.allowed_submission_formats, overallDeadline:row.overall_deadline, evaluationCriteria:row.evaluation_criteria,
     ...(row.closed_by ? { closedBy:row.closed_by, closedReason:row.closed_reason, closedAt:row.closed_at } : {}),
   };

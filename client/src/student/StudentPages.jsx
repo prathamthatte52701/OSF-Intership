@@ -56,22 +56,44 @@ const prettyStatus = (value) =>
     .toLocaleLowerCase()
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 
-function ChallengeCard({ challenge, onOpen, compact = false }) {
+// FRD section 2 card: title, description, problem statement, deliverables, deadline, status and a
+// Start / Continue button whose label follows the student's real state.
+function ChallengeCard({ challenge, application, go }) {
+  const accepted = application && application.status !== 'PENDING';
+  const action = !accepted
+    ? 'View and accept'
+    : application.status === 'ACCEPTED'
+      ? 'Start challenge'
+      : 'Continue challenge';
+  const open = () =>
+    go(
+      accepted
+        ? `/student/applications/${encodeURIComponent(application.id)}`
+        : `/student/challenges/${encodeURIComponent(challenge.id)}`,
+    );
   return (
-    <article className={`sp-challenge-card ${compact ? 'is-compact' : ''}`}>
+    <article className="sp-challenge-card">
       <div className="sp-challenge-company">
         <span className="sp-company-mark">
           {(challenge.companyName || 'C').charAt(0).toUpperCase()}
         </span>
         <span>{challenge.companyName || 'Company information unavailable'}</span>
-        <StatusPill tone={challenge.isPaid ? 'success' : 'neutral'}>
-          {challenge.isPaid ? 'Paid' : 'Unpaid'}
+        <StatusPill tone={accepted ? statusTone(application.status) : 'success'}>
+          {accepted ? prettyStatus(application.status) : 'Open'}
         </StatusPill>
       </div>
       <h3>{challenge.roleTitle}</h3>
+      {challenge.objective && <p className="sp-challenge-description">{challenge.objective}</p>}
       <p className="sp-challenge-description">
-        {challenge.taskDescription?.trim() || 'No description provided'}
+        <strong>Problem statement: </strong>
+        {challenge.taskDescription?.trim() || 'No problem statement provided'}
       </p>
+      {challenge.expectedDeliverables && (
+        <p className="sp-challenge-description">
+          <strong>Deliverables: </strong>
+          {challenge.expectedDeliverables}
+        </p>
+      )}
       <div className="sp-chip-list">
         {(challenge.requiredSkills || []).slice(0, 5).map((skill) => (
           <span className="sp-chip" key={skill}>
@@ -81,15 +103,16 @@ function ChallengeCard({ challenge, onOpen, compact = false }) {
       </div>
       <div className="sp-challenge-meta">
         <span>
-          <StudentIcon name="clock" size={15} /> Closes {formatDate(challenge.applicationClosesAt)}
+          <StudentIcon name="clock" size={15} /> Submission deadline{' '}
+          {formatDate(challenge.overallDeadline)}
         </span>
         <span>{challenge.individualTaskDurationDays} day task</span>
       </div>
       {challenge.compensationDetails && (
         <p className="sp-compensation">{challenge.compensationDetails}</p>
       )}
-      <button className="sp-button sp-button-secondary sp-card-action" onClick={onOpen}>
-        View challenge <StudentIcon name="arrow" size={15} />
+      <button className="sp-button sp-button-secondary sp-card-action" onClick={open}>
+        {action} <StudentIcon name="arrow" size={15} />
       </button>
     </article>
   );
@@ -566,6 +589,10 @@ export function ExploreChallengesPage({ go }) {
     () => studentApi.challenges({ skills: appliedSkill.trim() }),
   );
   const challenges = req.data?.challenges || [];
+  const mine = useRequest('/student/applications', () => studentApi.applications());
+  const byChallenge = new Map(
+    (mine.data?.applications || []).map((application) => [application.challengeId, application]),
+  );
   const visible = useMemo(
     () =>
       challenges
@@ -669,7 +696,8 @@ export function ExploreChallengesPage({ go }) {
                   <ChallengeCard
                     key={challenge.id}
                     challenge={challenge}
-                    onOpen={() => go(`/student/challenges/${encodeURIComponent(challenge.id)}`)}
+                    application={byChallenge.get(challenge.id)}
+                    go={go}
                   />
                 ))}
               </div>
@@ -939,8 +967,8 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
             </>
           ) : (
             <p>
-              Your timer has not started. Company acceptance comes first, then you explicitly start
-              your {application.individualTaskDurationDays}-day task.
+              Your timer has not started. It begins when you explicitly start your{' '}
+              {application.individualTaskDurationDays}-day task.
             </p>
           )}
           <p>Overall final deadline: {formatDate(application.overallDeadline, true)}</p>
@@ -1032,7 +1060,7 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
         <StateBlock
           title={
             application.status === 'PENDING'
-              ? 'Waiting for company acceptance'
+              ? 'Accept this challenge to continue'
               : application.status === 'ACCEPTED'
                 ? 'Ready when you are'
                 : 'This application is closed'
@@ -1040,7 +1068,9 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
         >
           {application.status === 'ACCEPTED'
             ? 'Start your task to enable drafts and submissions.'
-            : 'You can follow the current application status above.'}
+            : application.status === 'PENDING'
+              ? 'Open the challenge and accept it to unlock your workspace.'
+              : 'You can follow the current application status above.'}
         </StateBlock>
       )}
       {confirm && (
@@ -1054,7 +1084,7 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
           <p>
             {confirm === 'start'
               ? `Your ${application.individualTaskDurationDays}-day timer begins after the server confirms this action. Your effective deadline is ${formatDate(new Date(Math.min(now + application.individualTaskDurationDays * 86400000, Date.parse(application.overallDeadline))).toISOString(), true)}. If less time remains, you receive only that remaining time.`
-              : 'You can withdraw only before starting. An accepted participant slot will be released. Duplicate applications are not allowed.'}
+              : 'You can withdraw only before starting. Your participant place is released and you cannot accept this challenge again.'}
           </p>
           {confirm === 'start' && shortenedOffer && <>
             <p>The normal duration is {shortenedOffer.normalDurationDays} days. The server offers {shortenedOffer.grantedHours.toFixed(2)} hours, ending {formatDate(shortenedOffer.grantedDeadline, true)}.</p>

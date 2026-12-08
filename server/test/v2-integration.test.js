@@ -66,11 +66,11 @@ test('approval transitions, cross-role guards, remember me, sessions, origin pro
 });
 test('acceptance, withdrawal, start timer, submission, evaluation immutability, ranking and suspension',{skip},async()=>{
   const f=await fixture('workflow'),other=await fixture('other');const id=await createChallenge(f);
-  const apply=await api(`/student/challenges/${id}/applications`,{method:'POST',cookie:f.studentCookie});assert.equal(apply.status,201);const aid=apply.body.application.id;assert.equal(apply.body.application.individualDeadline,null);
-  assert.equal((await api(`/student/challenges/${id}/applications`,{method:'POST',cookie:f.studentCookie})).status,409);
-  assert.equal((await api(`/student/applications/${aid}/start`,{method:'POST',cookie:f.studentCookie})).status,409);
+  const apply=await api(`/student/challenges/${id}/accept`,{method:'POST',cookie:f.studentCookie});assert.equal(apply.status,201);const aid=apply.body.application.id;assert.equal(apply.body.application.individualDeadline,null);
+  assert.equal((await api(`/student/challenges/${id}/accept`,{method:'POST',cookie:f.studentCookie})).status,409);
+  assert.equal((await api(`/student/applications/${aid}/start`,{method:'POST',cookie:other.studentCookie})).status,404,'another student cannot start this task');
   assert.equal((await api(`/company/applications/${aid}/accept`,{method:'POST',cookie:other.companyCookie})).status,404);
-  assert.equal((await api(`/company/applications/${aid}/accept`,{method:'POST',cookie:f.companyCookie})).status,200);
+  assert.equal((await api(`/company/applications/${aid}/accept`,{method:'POST',cookie:f.companyCookie})).status,404,'decision D1: the company accept route no longer exists');
   assert.equal((await api(`/student/applications/${aid}/start`,{method:'POST',cookie:f.studentCookie,body:{startedAt:'1990-01-01'}})).status,200);
   assert.equal((await api(`/student/applications/${aid}/withdraw`,{method:'POST',cookie:f.studentCookie})).status,409);
   assert.equal((await api(`/company/challenges/${id}`,{method:'PUT',cookie:f.companyCookie,body:{expectedDeliverables:'Changed material requirements'}})).status,409);
@@ -116,13 +116,14 @@ test('privacy default views, explicit consent, scoped grants and withdrawal; not
 });
 test('concurrent acceptance is capacity-safe; withdrawal releases one slot; failures roll back',{skip},async()=>{
   const f=await fixture('race'),s2=await fixture('race-two'),s3=await fixture('race-three');const id=await createChallenge(f);
-  const applicants=await Promise.all([f,s2,s3].map(async s=>({student:s,application:(await api(`/student/challenges/${id}/applications`,{method:'POST',cookie:s.studentCookie})).body.application.id})));
-  const decisions=await Promise.all(applicants.map(a=>api(`/company/applications/${a.application}/accept`,{method:'POST',cookie:f.companyCookie})));
-  assert.equal(decisions.filter(x=>x.status===200).length,1);assert.equal(decisions.filter(x=>x.status===409).length,2);assert.equal((await db.collection('challenges').findOne({_id:id})).accepted_count,1);
-  const winner=applicants[decisions.findIndex(x=>x.status===200)];assert.equal((await api(`/student/applications/${winner.application}/withdraw`,{method:'POST',cookie:winner.student.studentCookie})).status,200);assert.equal((await db.collection('challenges').findOne({_id:id})).accepted_count,0);
+  // Decision D1: three students race to accept the single place themselves.
+  const decisions=await Promise.all([f,s2,s3].map(s=>api(`/student/challenges/${id}/accept`,{method:'POST',cookie:s.studentCookie})));
+  const applicants=[f,s2,s3].map((s,i)=>({student:s,application:decisions[i].body?.application?.id}));
+  assert.equal(decisions.filter(x=>x.status===201).length,1);assert.equal(decisions.filter(x=>x.status===409).length,2);assert.equal((await db.collection('challenges').findOne({_id:id})).accepted_count,1);
+  const winner=applicants[decisions.findIndex(x=>x.status===201)];assert.equal((await api(`/student/applications/${winner.application}/withdraw`,{method:'POST',cookie:winner.student.studentCookie})).status,200);assert.equal((await db.collection('challenges').findOne({_id:id})).accepted_count,0);
   const pending=applicants.find(a=>a!==winner),g=createGovernanceRepo(mongo),w=createWorkflowRepo(mongo,{...g,notify:async()=>{throw new Error('injected notification failure');}});
-  await assert.rejects(w.decide(pending.application,f.company,true,''),/injected/);assert.equal((await db.collection('challenges').findOne({_id:id})).accepted_count,0);assert.equal((await db.collection('applications').findOne({_id:pending.application})).status,'PENDING');
-  assert.equal((await api(`/company/applications/${pending.application}/accept`,{method:'POST',cookie:f.companyCookie})).status,200);
+  await assert.rejects(w.accept(id,pending.student.student),/injected/);assert.equal((await db.collection('challenges').findOne({_id:id})).accepted_count,0);assert.equal(await db.collection('applications').countDocuments({challenge_id:id,student_id:pending.student.student}),0,'failed accept rolls back');
+  const retried=await api(`/student/challenges/${id}/accept`,{method:'POST',cookie:pending.student.studentCookie});assert.equal(retried.status,201);pending.application=retried.body.application.id;
   assert.equal((await api(`/company/challenges/${id}/pause`,{method:'POST',cookie:f.companyCookie})).status,200);
   assert.equal((await api(`/student/applications/${pending.application}/start`,{method:'POST',cookie:pending.student.studentCookie})).status,200);
   assert.equal((await api(`/company/challenges/${id}/resume`,{method:'POST',cookie:f.companyCookie})).status,200);
@@ -147,8 +148,8 @@ test('company password reset rotates credentials, rejects reused codes and revok
   assert.equal((await api('/auth/login',{method:'POST',body:{userId:`OSF-${f.label}`,password:'NewStrongPass!2026'}})).status,200);
 });
 test('closed challenges preserve participant time during company suspension without reopening',{skip},async()=>{
-  const f=await fixture('closed-hold'),id=await createChallenge(f);const applied=await api(`/student/challenges/${id}/applications`,{method:'POST',cookie:f.studentCookie}),aid=applied.body.application.id;
-  assert.equal((await api(`/company/applications/${aid}/accept`,{method:'POST',cookie:f.companyCookie})).status,200);assert.equal((await api(`/student/applications/${aid}/start`,{method:'POST',cookie:f.studentCookie})).status,200);assert.equal((await api(`/company/challenges/${id}/close`,{method:'POST',cookie:f.companyCookie})).status,200);
+  const f=await fixture('closed-hold'),id=await createChallenge(f);const applied=await api(`/student/challenges/${id}/accept`,{method:'POST',cookie:f.studentCookie}),aid=applied.body.application.id;
+  assert.equal((await api(`/student/applications/${aid}/start`,{method:'POST',cookie:f.studentCookie})).status,200);assert.equal((await api(`/company/challenges/${id}/close`,{method:'POST',cookie:f.companyCookie})).status,200);
   assert.equal((await api(`/admin/companies/${f.company}/approval`,{method:'POST',cookie:f.adminCookie,body:{status:'SUSPENDED',reason:'Company review'}})).status,200);
   const now=Date.now();await db.collection('companies').updateOne({_id:f.company},{$set:{suspended_at:new Date(now-3600000).toISOString()}});await db.collection('applications').updateOne({_id:aid},{$set:{individual_deadline:new Date(now-600000).toISOString()}});
   const state=(await api('/student/applications',{cookie:f.studentCookie})).body.applications.find(a=>a.id===aid);assert.equal(state.status,'IN_PROGRESS');assert.equal(state.companySuspended,true);
@@ -156,8 +157,8 @@ test('closed challenges preserve participant time during company suspension with
   assert.equal((await api(`/admin/companies/${f.company}/challenges/${id}/resume`,{method:'POST',cookie:f.adminCookie,body:{reason:'Must not reopen closed work'}})).status,409);
 });
 test('major identity reapproval holds active work; minor profile edits keep approval',{skip},async()=>{
-  const f=await fixture('identity-hold'),id=await createChallenge(f),aid=(await api(`/student/challenges/${id}/applications`,{method:'POST',cookie:f.studentCookie})).body.application.id;
-  await api(`/company/applications/${aid}/accept`,{method:'POST',cookie:f.companyCookie});await api(`/student/applications/${aid}/start`,{method:'POST',cookie:f.studentCookie});
+  const f=await fixture('identity-hold'),id=await createChallenge(f),aid=(await api(`/student/challenges/${id}/accept`,{method:'POST',cookie:f.studentCookie})).body.application.id;
+  await api(`/student/applications/${aid}/start`,{method:'POST',cookie:f.studentCookie});
   const fields={industry:'Information Technology',companySize:COMPANY_SIZES[0],description:'A clear development company description.',designation:'Founder',phone:'+919876543210'};
   const minor=await api('/company/registration',{method:'PUT',cookie:f.companyCookie,body:{...fields,designation:'Founder'}});
   // Adding a previously absent designation is itself an identity change.

@@ -1,13 +1,11 @@
 import React, { useRef, useState } from 'react';
-import { useResource, mutate, formatDate, label } from '../../workspace/api.js';
-import { Field, useAction } from '../../workspace/UI.jsx';
+import { useResource, formatDate, label } from '../../workspace/api.js';
+import { Field } from '../../workspace/UI.jsx';
 import {
-  ConfirmDialog,
   EmptyState,
   PageStrip,
   Region,
   SeverityBadge,
-  Toast,
   rowKeys,
   useSlashSearch,
   StateNoResults,
@@ -38,9 +36,7 @@ export default function Applicants({ id, go }) {
   const [search, setSearch] = useState(''),
     [status, setStatus] = useState(''),
     [evaluated, setEvaluated] = useState(''),
-    [sort, setSort] = useState('applied'),
-    [reason, setReason] = useState(''),
-    [confirm, setConfirm] = useState(null);
+    [sort, setSort] = useState('applied');
   const box = useRef(null);
   useSlashSearch(box);
   const query = new URLSearchParams({
@@ -50,34 +46,19 @@ export default function Applicants({ id, go }) {
   });
   const state = useResource(`/company/challenges/${id}/applications?${query}`),
     challenge = useResource(`/company/challenges/${id}`),
-    ranking = useResource(`/company/challenges/${id}/rankings`),
-    action = useAction();
+    ranking = useResource(`/company/challenges/${id}/rankings`);
   const ranks = new Map(ranking.data?.rankings.map((r) => [r.application_id, r.rank]) || []);
   const c = challenge.data?.challenge;
   const list = [...(state.data?.applications || [])];
   if (sort === 'name') list.sort((a, b) => a.fullName.localeCompare(b.fullName));
   if (sort === 'score') list.sort((a, b) => (b.weightedTotal ?? -1) - (a.weightedTotal ?? -1));
   const filtered = Boolean(search || status || evaluated);
-  async function decide() {
-    await action.run(
-      async () => {
-        await mutate(`/company/applications/${confirm.id}/${confirm.action}`, { reason });
-        setConfirm(null);
-        setReason('');
-        state.refresh();
-        challenge.refresh();
-      },
-      confirm.action === 'accept'
-        ? `${confirm.name} accepted. They are notified.`
-        : `${confirm.name} rejected. They are notified.`,
-    );
-  }
   const open = (a) => go(`/dashboard/applications/${a.id}`);
   return (
     <>
       <PageStrip
         title={c?.roleTitle || 'Challenge applicants'}
-        description="Acceptance reserves a participant slot. Public profile only: name, skills and projects."
+        description="Students accept challenges themselves. Public profile only: name, skills and projects."
         accent="#1c7c7d"
         counters={[
           ['Applications', state.data ? list.length : '…'],
@@ -93,7 +74,6 @@ export default function Applicants({ id, go }) {
           </button>
         }
       />
-      <Toast error={!confirm && action.error} message={action.message} clear={action.clear} />
       <div>
         <div className="cp-toolbar" role="search">
           <div className="cp-fieldwrap" ref={box}>
@@ -191,30 +171,6 @@ export default function Applicants({ id, go }) {
                               >
                                 Review application
                               </button>
-                              {a.status === 'PENDING' && (
-                                <>
-                                  <button
-                                    type="button"
-                                    className="cp-btn cp-btn-primary cp-btn-sm"
-                                    disabled={action.busy}
-                                    onClick={() =>
-                                      setConfirm({ id: a.id, action: 'accept', name: a.fullName })
-                                    }
-                                  >
-                                    Accept
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="cp-btn cp-btn-danger-outline cp-btn-sm"
-                                    disabled={action.busy}
-                                    onClick={() =>
-                                      setConfirm({ id: a.id, action: 'reject', name: a.fullName })
-                                    }
-                                  >
-                                    Reject
-                                  </button>
-                                </>
-                              )}
                             </span>
                           </td>
                         </tr>
@@ -242,41 +198,13 @@ export default function Applicants({ id, go }) {
                 />
               ) : (
                 <EmptyState title="No applications yet">
-                  Students who apply will appear here.
+                  Students who accept this challenge will appear here.
                 </EmptyState>
               )
             }
           </Region>
         </div>
       </div>
-      {confirm && (
-        <ConfirmDialog
-          title={`${label(confirm.action)} ${confirm.name}?`}
-          busy={action.busy}
-          danger={confirm.action === 'reject'}
-          onCancel={() => setConfirm(null)}
-          onConfirm={decide}
-        >
-          {confirm.action === 'accept' ? (
-            <p>
-              This reserves one accepted participant slot. The student is notified, and their timer
-              starts only when they choose to start.
-            </p>
-          ) : (
-            <Field label="Rejection reason (optional)">
-              <textarea
-                maxLength={2000}
-                value={reason}
-                onChange={(e) => setReason(e.target.value)}
-              />
-            </Field>
-          )}
-          {confirm.action === 'reject' && (
-            <small className="cp-hint">{reason.length} / 2000. The student is notified.</small>
-          )}
-          {action.error && <p role="alert">{action.error.message}</p>}
-        </ConfirmDialog>
-      )}
     </>
   );
 }

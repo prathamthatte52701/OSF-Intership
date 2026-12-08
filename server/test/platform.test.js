@@ -120,11 +120,11 @@ test('schema indexes and student/company flows preserve ownership and answer-key
   assert.equal((await request('/api/challenges')).body.challenges.length, 0);
   assert.equal((await request(`/api/challenges/${challengeId}`)).status, 404);
   await db.collection('challenges').updateOne({ _id: challengeId }, { $set: { status: 'PUBLISHED' } });
-  const applicationResponse = await request(`/api/student/challenges/${challengeId}/applications`, { method: 'POST', cookie: studentCookie, body: {} });
+  const applicationResponse = await request(`/api/student/challenges/${challengeId}/accept`, { method: 'POST', cookie: studentCookie, body: {} });
   assert.equal(applicationResponse.status, 201);
   const application = applicationResponse.body.application;
-  assert.equal(application.individualDeadline, null); // Timer starts after company acceptance and explicit start.
-  assert.equal((await request(`/api/student/challenges/${challengeId}/applications`, { method: 'POST', cookie: studentCookie, body: {} })).status, 409);
+  assert.equal(application.individualDeadline, null); // Timer starts only on explicit start, after the student accepts.
+  assert.equal((await request(`/api/student/challenges/${challengeId}/accept`, { method: 'POST', cookie: studentCookie, body: {} })).status, 409);
   assert.equal((await request(`/api/student/applications/${application.id}/submission`, { method: 'PUT', cookie: studentCookie, body: { githubUrl: 'https://github.com/aarav/project' } })).status, 409);
   assert.equal((await request(`/api/student/applications/${application.id}/file`, { method: 'PUT', cookie: studentCookie, raw: Buffer.from('test file'), headers: { 'content-type': 'text/plain', 'x-file-name': 'notes.txt' } })).status, 409);
   const history = (await request('/api/student/applications', { cookie: studentCookie })).body.applications;
@@ -136,7 +136,7 @@ test('schema indexes and student/company flows preserve ownership and answer-key
   assert.equal(history[0].isPaid, false);
   assert.ok(history[0].applicationOpensAt);
   assert.deepEqual((await request('/api/student/applications', { cookie: secondStudentCookie })).body.applications, []);
-  assert.equal((await request(`/api/company/applications/${application.id}/accept`,{method:'POST',cookie:company.cookie})).status,200);
+  assert.equal((await request(`/api/company/applications/${application.id}/accept`,{method:'POST',cookie:company.cookie})).status,404,'decision D1: the company accept route no longer exists');
   const started=await request(`/api/student/applications/${application.id}/start`, { method: 'POST', cookie: studentCookie, body: {} });
   assert.equal(started.body.application.status,'IN_PROGRESS');application.individualDeadline=started.body.application.individualDeadline;
   assert.equal(Date.parse(application.individualDeadline)-Date.parse(started.body.application.startedAt),2*86400000);
@@ -280,9 +280,10 @@ test('schema indexes and student/company flows preserve ownership and answer-key
   } });
   const expiredChallengeId = expiredChallenge.body.challenge.id;
   assert.equal((await request(`/api/company/challenges/${expiredChallengeId}/publish`, { method: 'POST', cookie: company.cookie })).status, 200);
-  const secondApplication = await request(`/api/student/challenges/${expiredChallengeId}/applications`, { method: 'POST', cookie: secondStudentCookie, body: {} });
+  const secondApplication = await request(`/api/student/challenges/${expiredChallengeId}/accept`, { method: 'POST', cookie: secondStudentCookie, body: {} });
+  assert.equal(secondApplication.status, 201, JSON.stringify(secondApplication.body));
   const secondApplicationId = secondApplication.body.application.id;
-  assert.equal((await request(`/api/company/applications/${secondApplicationId}/accept`,{method:'POST',cookie:company.cookie})).status,200);
+  assert.equal((await request(`/api/company/applications/${secondApplicationId}/accept`,{method:'POST',cookie:company.cookie})).status,404,'decision D1: the company accept route no longer exists');
   assert.equal((await request(`/api/student/applications/${secondApplicationId}/start`, { method: 'POST', cookie: secondStudentCookie, body: {} })).status, 200);
   assert.equal((await request(`/api/company/challenges/${expiredChallengeId}/close`, { method: 'POST', cookie: company.cookie })).status, 200);
   // Already-started work keeps its window after closure; new closed starts are covered by Bug 01.

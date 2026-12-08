@@ -16,10 +16,6 @@ const fmt = (value) =>
     timeZoneName: 'short',
   }).format(new Date(value));
 
-// Apply is blocked until the basics are filled in. The overview's 10-field score is a nudge, not a gate;
-// we require its essential subset only.
-const profileReady = (p) => Boolean(p && p.fullName && p.skills?.length);
-
 function countdown(closes, now) {
   const ms = closes - now;
   if (ms <= 0) return 'Closed';
@@ -47,9 +43,9 @@ function ConfirmDialog({ challenge, busy, error, onConfirm, onCancel }) {
         aria-labelledby="scd-dialog-title"
         ref={ref}
       >
-        <h2 id="scd-dialog-title">Apply to {challenge.roleTitle}?</h2>
+        <h2 id="scd-dialog-title">Accept {challenge.roleTitle}?</h2>
         <p>
-          The company will review your application first. If accepted, you choose when to start your{' '}
+          Accepting reserves your place and unlocks your workspace. You choose when to start your{' '}
           {challenge.individualTaskDurationDays}-day task.
         </p>
         <div className="scd-deadline">
@@ -59,8 +55,8 @@ function ConfirmDialog({ challenge, busy, error, onConfirm, onCancel }) {
           </strong>
         </div>
         <p className="scd-helper">
-          Your task timer starts only after acceptance and explicit start. You may withdraw before
-          starting. A late start receives only the time remaining before the final deadline.
+          Your task timer starts only when you explicitly start. You may withdraw before starting. A
+          late start receives only the time remaining before the final deadline.
         </p>
         {error && (
           <div className="student-alert student-alert-error" role="alert">
@@ -76,7 +72,7 @@ function ConfirmDialog({ challenge, busy, error, onConfirm, onCancel }) {
             onClick={onConfirm}
             disabled={busy}
           >
-            {busy ? 'Applying…' : 'Submit application'}
+            {busy ? 'Accepting…' : 'Accept challenge'}
           </button>
         </div>
       </div>
@@ -105,15 +101,10 @@ function Skeleton() {
   );
 }
 
-export default function StudentChallengeDetail({
-  challengeId,
-  go,
-  notify,
-  profile,
-  profileLoading,
-}) {
+export default function StudentChallengeDetail({ challengeId, go, notify, profile }) {
   const [state, setState] = useState({ status: 'loading' });
   const [application, setApplication] = useState(null);
+  const [eligibility, setEligibility] = useState(null);
   const [now, setNow] = useState(Date.now());
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -122,11 +113,13 @@ export default function StudentChallengeDetail({
   const load = useCallback(async () => {
     setState({ status: 'loading' });
     try {
-      const [{ challenge }, { applications }] = await Promise.all([
+      const [{ challenge }, { applications }, allowed] = await Promise.all([
         studentApi.challenge(challengeId),
         studentApi.applications(),
+        studentApi.eligibility(challengeId),
       ]);
       setApplication((applications || []).find((item) => item.challengeId === challengeId) || null);
+      setEligibility(allowed);
       setState({ status: 'ready', challenge });
     } catch (error) {
       // A closed challenge is hidden from /challenges/:id, but an existing application can still be opened.
@@ -211,65 +204,50 @@ export default function StudentChallengeDetail({
   const skills = challenge.requiredSkills || [];
   const have = skills.filter((skill) => owned.has(skill.toLowerCase())).length;
 
+  // The server's single eligibility rule decides the button; a refused button always says why.
+  const open = application && application.status !== 'PENDING';
   let bar;
-  if (application)
+  if (open)
     bar = {
-      text: 'You applied to this challenge.',
+      text: 'You accepted this challenge.',
       button: (
         <button
           className="sp-button sp-button-primary"
           onClick={() => go(`/student/applications/${encodeURIComponent(application.id)}`)}
         >
-          Already applied — open my application
+          {application.status === 'ACCEPTED' ? 'Start challenge' : 'Continue challenge'}
         </button>
       ),
     };
-  else if (now < opens)
+  else if (eligibility?.eligible)
     bar = {
-      text: 'This challenge isn’t accepting applications yet.',
-      button: (
-        <button className="sp-button sp-button-primary" disabled>
-          Applications open on {fmt(opens)}
-        </button>
-      ),
-    };
-  else if (now > closes)
-    bar = {
-      text: 'The application window has ended.',
-      button: (
-        <button className="sp-button sp-button-primary" disabled>
-          Applications closed
-        </button>
-      ),
-    };
-  else if (!profileLoading && !profileReady(profile))
-    bar = {
-      text: 'Add your name and at least one skill before applying. Private education details are optional.',
-      button: (
-        <>
-          <button className="sp-button sp-button-primary" disabled>
-            Complete your profile first
-          </button>
-          <button className="sp-link-button" onClick={() => go('/student/profile')}>
-            Go to my profile
-          </button>
-        </>
-      ),
-    };
-  else
-    bar = {
-      text: `Apply first. If accepted, explicitly start your ${challenge.individualTaskDurationDays}-day task.`,
+      text: `Accept to reserve your place. Start your ${challenge.individualTaskDurationDays}-day task when you are ready.`,
       button: (
         <button
           className="sp-button sp-button-primary"
-          disabled={profileLoading}
           onClick={() => {
             setApplyError('');
             setConfirming(true);
           }}
         >
-          Apply now
+          Accept challenge
         </button>
+      ),
+    };
+  else
+    bar = {
+      text: eligibility?.reason || 'Checking whether you can accept this challenge…',
+      button: (
+        <>
+          <button className="sp-button sp-button-primary" disabled aria-describedby="scd-bar-reason">
+            Accept challenge
+          </button>
+          {eligibility?.code === 'PROFILE_INCOMPLETE' && (
+            <button className="sp-link-button" onClick={() => go('/student/profile')}>
+              Go to my profile
+            </button>
+          )}
+        </>
       ),
     };
 
@@ -277,15 +255,13 @@ export default function StudentChallengeDetail({
     setBusy(true);
     setApplyError('');
     try {
-      const { application: created } = await studentApi.apply(challenge.id);
+      const { application: created } = await studentApi.accept(challenge.id);
       setApplication({ ...created, roleTitle: challenge.roleTitle });
       setConfirming(false);
-      notify?.(
-        'success',
-        'Application submitted. Your timer has not started; wait for company acceptance.',
-      );
+      notify?.('success', 'Challenge accepted. Your workspace is ready; start when you are ready.');
     } catch (error) {
-      setApplyError(error.message || 'The application could not be submitted.');
+      setApplyError(error.message || 'The challenge could not be accepted.');
+      studentApi.eligibility(challenge.id).then(setEligibility, () => {});
     } finally {
       setBusy(false);
     }
@@ -314,17 +290,23 @@ export default function StudentChallengeDetail({
       <div className="scd-grid">
         <main className="scd-main">
           <section className="scd-card">
-            <h2>Task description</h2>
+            <h2>Problem statement</h2>
             <p className="scd-prewrap">{challenge.taskDescription}</p>
           </section>
+          {challenge.objective && (
+            <section className="scd-card">
+              <h2>Objective</h2>
+              <p className="scd-prewrap">{challenge.objective}</p>
+            </section>
+          )}
           <section className="scd-card">
-            <h2>Expected deliverables</h2>
+            <h2>Deliverables</h2>
             <p className="scd-prewrap">
               {challenge.expectedDeliverables || 'See the problem statement.'}
             </p>
             <p>
-              {challenge.domain} · {challenge.challengeType?.replaceAll('_', ' ')} ·{' '}
-              {challenge.difficulty}
+              <span className="scd-label">Domain</span> {challenge.domain} ·{' '}
+              {challenge.challengeType?.replaceAll('_', ' ')} · {challenge.difficulty}
             </p>
             <p>
               Allowed submission formats: {(challenge.allowedSubmissionFormats || []).join(', ')}
@@ -336,10 +318,7 @@ export default function StudentChallengeDetail({
                 {c.description}
               </p>
             ))}
-            <p>
-              Evaluation is published only after your individual deadline. Internal company notes
-              remain private.
-            </p>
+            <p>OSF evaluates every submission. Internal evaluation notes remain private.</p>
           </section>
           {(challenge.extraInformation || challenge.language || challenge.reference) && (
             <section className="scd-card">
@@ -414,7 +393,7 @@ export default function StudentChallengeDetail({
             </dl>
           </section>
           <section className="scd-card">
-            <h2>Required skills</h2>
+            <h2>Requirements: skills</h2>
             {skills.length ? (
               <>
                 <p className="scd-helper">
@@ -439,8 +418,10 @@ export default function StudentChallengeDetail({
           </section>
         </aside>
       </div>
-      <div className="scd-bar" role="region" aria-label="Apply">
-        <p>{bar.text}</p>
+      <div className="scd-bar" role="region" aria-label="Accept challenge">
+        <p id="scd-bar-reason" aria-live="polite">
+          {bar.text}
+        </p>
         <div className="scd-bar-actions">{bar.button}</div>
       </div>
       {confirming && (

@@ -117,7 +117,8 @@ Static declarations; dynamic routes are described in API_CONTRACT.md. Lifecycle 
 | POST | `/api/company/challenges` | `server/workflow.js:18` |
 | PUT | `/api/company/challenges/:id` | `server/workflow.js:19` |
 | POST | `/api/company/challenges/:id/extend-deadline` | `server/workflow.js:21` |
-| POST | `/api/student/challenges/:id/applications` | `server/workflow.js:22` |
+| GET | `/api/student/challenges/:id/eligibility` | `server/workflow.js` — `{eligible,code,reason,applicationId?}` from `server/eligibility.js` |
+| POST | `/api/student/challenges/:id/accept` | `server/workflow.js` — decision D1 self-accept; replaces the removed apply and company accept/reject routes |
 | POST | `/api/student/applications/:id/start` | `server/workflow.js:23` |
 | POST | `/api/student/applications/:id/withdraw` | `server/workflow.js:24` |
 | PUT | `/api/company/applications/:id/evaluation` | `server/workflow.js:26` |

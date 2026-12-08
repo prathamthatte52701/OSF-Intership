@@ -327,7 +327,7 @@ const v2Context = { conn, governance, workflow, companyAuth: requireApproved, st
 app.use('/api', createConsentRouter(v2Context));
 app.use('/api', createNotificationRouter({ ...v2Context, companyAuth: requireAuth }));
 app.use('/api', createAnalyticsRouter(v2Context));
-app.use('/api', createWorkflowRouter({ workflow, companyAuth: requireApproved, studentAuth: requireStudent(student) }));
+app.use('/api', createWorkflowRouter({ workflow, companyAuth: requireApproved, studentAuth: requireStudent(student), db: conn.db }));
 // Existing upload/draft/submission handlers retain their validation and use V2 activity guards.
 app.use('/api/student/applications/:id', requireStudent(student), asyncRoute(async (req, res, next) => {
   if (['GET','HEAD'].includes(req.method)) return next();

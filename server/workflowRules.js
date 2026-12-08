@@ -58,7 +58,7 @@ export function challengeInput(body, current = null) {
   const paid = pick('isPaid','is_paid',false); if (![true,false,0,1].includes(paid)) throw new InputError('Invalid paid status.');
   const optional = (a,b,max) => { const v=pick(a,b,null); return v == null || v === '' ? null : field(v,a,1,max); };
   return { role_title: roleTitle, task_description: description, required_skills: [...new Set(skills.map(s=>s.trim()))], challenge_type: category,
-    domain: field(pick('domain','domain','General'), 'Domain',2,100), expected_deliverables: field(pick('expectedDeliverables','expected_deliverables'), 'Expected deliverables',2,5000),
+    domain: field(pick('domain','domain','General'), 'Domain',2,100), expected_deliverables: field(pick('expectedDeliverables','expected_deliverables'), 'Expected deliverables',2,5000), objective: optional('objective','objective',5000),
     difficulty, opportunity_type: field(pick('opportunityType','opportunity_type','PROJECT'),'Opportunity type',2,100), allowed_submission_formats: formats,
     is_paid: paid ? 1 : 0, compensation_details: optional('compensationDetails','compensation_details',500), reference: optional('reference','reference',300), language: optional('language','language',100), extra_information: optional('extraInformation','extra_information',5000),
     candidate_count: capacity, application_opens_at: new Date(opens).toISOString(), application_closes_at: new Date(closes).toISOString(), overall_deadline: new Date(final).toISOString(), individual_task_duration_days: duration,
