@@ -1,5 +1,6 @@
 import express from 'express';
 import { InputError } from './validation.js';
+import { csvCell } from './analytics.js';
 import { sendSubmissionFile } from './platform.js';
 import { roundView } from './crossQuestions.js';
 import { ADMIN_SET_STATUSES, STATUS_TRANSITIONS, changeApplicationStatus } from './applicationStatus.js';
@@ -77,11 +78,58 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
     res.json({ application: { id: application._id, status: application.status, statusRevision: application.status_revision ?? 0, statusChangedAt: application.status_changed_at ?? null } });
   }));
 
-  async function rows(stages, offset, limit) {
+  // Item 1: §5 "Search by name or ID", a date range on the submission, and a sort direction.
+  // INTERPRETATION: "ID" means the Submission ID shown in the table; matched by prefix (case-insensitive)
+  // so a partial code still finds the row, same spirit as the existing name search.
+  function parseSort(q) {
+    const sort = q.sort === undefined ? 'updatedAt' : q.sort, dir = q.dir === undefined ? 'desc' : q.dir;
+    if (!['updatedAt', 'submittedAt'].includes(sort)) throw new InputError('Choose a valid sort field.', 400, { fields: { sort: 'Choose updatedAt or submittedAt.' } });
+    if (!['asc', 'desc'].includes(dir)) throw new InputError('Choose a valid sort direction.', 400, { fields: { dir: 'Choose asc or desc.' } });
+    return { field: sort === 'updatedAt' ? 'updated_at' : '_submittedAt', dir: dir === 'asc' ? 1 : -1 };
+  }
+  function buildQueueStages(req) {
+    const q = req.query, text = k => (typeof q[k] === 'string' ? q[k].trim().slice(0, 150) : '');
+    const status = text('status');
+    if (status && !LISTED.includes(status)) throw new InputError('Choose a valid status filter.', 400, { fields: { status: 'Choose a valid status filter.' } });
+    const match = { ...applicationVisibility(req.admin), status: status || { $in: LISTED } };
+    if (text('challengeId')) match.challenge_id = text('challengeId');
+    if (text('evaluatorId')) match.assigned_evaluator_id = text('evaluatorId') === 'unassigned' ? null : text('evaluatorId');
+    // The queue is about submissions, so the date range narrows by submitted_at, not applied_at.
+    const submittedRange = {};
+    for (const [key, op] of [['from', '$gte'], ['to', '$lte']]) {
+      if (!text(key)) continue;
+      if (!Number.isFinite(Date.parse(text(key)))) throw new InputError('Invalid date filter.', 400, { fields: { [key]: 'Use a valid date.' } });
+      const endOfDay = key === 'to' && /^\d{4}-\d{2}-\d{2}$/.test(text(key)) ? 86400000 - 1 : 0;
+      submittedRange[op] = new Date(Date.parse(text(key)) + endOfDay).toISOString();
+    }
+    if (submittedRange.$gte && submittedRange.$lte && submittedRange.$gte > submittedRange.$lte) throw new InputError('Invalid date range.', 400, { fields: { to: 'The end date must be on or after the start date.' } });
+    const stages = [{ $match: match }, { $project: { _id: 1, status: 1, challenge_id: 1, student_id: 1, updated_at: 1, assigned_evaluator_id: 1 } },
+      { $lookup: { from: 'submissions', let: { app: '$_id' }, pipeline: [
+        { $match: { $expr: { $eq: ['$application_id', '$$app'] }, submitted_at: { $ne: null, ...submittedRange } } },
+        { $project: { _id: 1, submission_code: 1, submitted_at: 1 } },
+      ], as: '_submitted' } }, { $match: { '_submitted.0': { $exists: true } } },
+      { $set: { _submittedAt: { $first: '$_submitted.submitted_at' }, _submissionCode: { $first: '$_submitted.submission_code' } } },
+    ];
+    const search = text('search');
+    if (search) {
+      stages.push({ $lookup: { from: 'students', let: { student: '$student_id' }, pipeline: [
+        { $match: { $expr: { $eq: ['$_id', '$$student'] }, full_name: { $regex: escaped(search), $options: 'i' } } }, { $project: { _id: 1 } },
+      ], as: '_studentMatch' } });
+      stages.push({ $match: { $or: [{ '_studentMatch.0': { $exists: true } }, { _submissionCode: { $regex: `^${escaped(search)}`, $options: 'i' } }] } });
+    }
+    if (['true', 'false'].includes(q.evaluated)) {
+      stages.push({ $lookup: { from: 'osf_evaluations', let: { app: '$_id' }, pipeline: [
+        { $match: { $expr: { $eq: ['$application_id', '$$app'] } } }, { $project: { _id: 1 } },
+      ], as: '_evaluated' } }, { $match: { '_evaluated.0': { $exists: q.evaluated === 'true' } } });
+    }
+    return stages;
+  }
+
+  async function rows(stages, offset, limit, sort) {
     // Keep joins and cardinality on MongoDB. Only the bounded page reaches Node; no global
     // distinct arrays or growing $in query documents. Sort before facet so it may spill to disk.
     const [result = {}] = await C('applications').aggregate([...stages,
-      { $sort: { updated_at: -1, _id: 1 } },
+      { $sort: { [sort.field]: sort.dir, _id: 1 } },
       { $facet: { metadata: [{ $count: 'total' }], items: [{ $skip: offset }, { $limit: limit },
         { $project: { _id: 1, status: 1, challenge_id: 1, student_id: 1, updated_at: 1, assigned_evaluator_id: 1 } }] } },
     ], { allowDiskUse: true }).toArray();
@@ -104,29 +152,25 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
   }
 
   r.get('/admin/evaluations', guard, route(async (req, res) => {
-    const q = req.query, text = k => (typeof q[k] === 'string' ? q[k].trim().slice(0, 150) : '');
+    const q = req.query;
     const page = Math.max(1, Number.parseInt(q.page, 10) || 1), limit = Math.min(100, Math.max(1, Number.parseInt(q.limit, 10) || 25));
-    const status = text('status');
-    if (status && !LISTED.includes(status)) throw new InputError('Choose a valid status filter.', 400, { fields: { status: 'Choose a valid status filter.' } });
     // Every application with submitted work is listed automatically; nothing has to be forwarded by hand.
-    const match = { ...applicationVisibility(req.admin), status: status || { $in: LISTED } };
-    if (text('challengeId')) match.challenge_id = text('challengeId');
-    if (text('evaluatorId')) match.assigned_evaluator_id = text('evaluatorId') === 'unassigned' ? null : text('evaluatorId');
-    const stages = [{ $match: match }, { $project: { _id: 1, status: 1, challenge_id: 1, student_id: 1, updated_at: 1, assigned_evaluator_id: 1 } },
-      { $lookup: { from: 'submissions', let: { app: '$_id' }, pipeline: [
-        { $match: { $expr: { $eq: ['$application_id', '$$app'] }, submitted_at: { $ne: null } } }, { $project: { _id: 1 } },
-      ], as: '_submitted' } }, { $match: { '_submitted.0': { $exists: true } } },
-    ];
-    if (text('search')) stages.push({ $lookup: { from: 'students', let: { student: '$student_id' }, pipeline: [
-      { $match: { $expr: { $eq: ['$_id', '$$student'] }, full_name: { $regex: escaped(text('search')), $options: 'i' } } }, { $project: { _id: 1 } },
-    ], as: '_studentMatch' } }, { $match: { '_studentMatch.0': { $exists: true } } });
-    if (['true', 'false'].includes(q.evaluated)) {
-      stages.push({ $lookup: { from: 'osf_evaluations', let: { app: '$_id' }, pipeline: [
-        { $match: { $expr: { $eq: ['$application_id', '$$app'] } } }, { $project: { _id: 1 } },
-      ], as: '_evaluated' } }, { $match: { '_evaluated.0': { $exists: q.evaluated === 'true' } } });
-    }
-    const result = await rows(stages, (page - 1) * limit, limit);
+    const stages = buildQueueStages(req), sort = parseSort(q);
+    const result = await rows(stages, (page - 1) * limit, limit, sort);
     res.json({ evaluations: result.rows, total: result.total, page, limit });
+  }));
+
+  // Item 1: §5 "export CSV" key action; §2 export reports is Super-Admin-only. The same filters the
+  // queue UI applies produce the exported rows — no separate query shape.
+  const EXPORT_LIMIT = 5000;
+  r.get('/admin/evaluations/export.csv', guard, requireRole('SUPER_ADMIN'), route(async (req, res) => {
+    const stages = buildQueueStages(req), sort = parseSort(req.query);
+    const result = await rows(stages, 0, EXPORT_LIMIT + 1, sort);
+    const truncated = result.total > EXPORT_LIMIT || result.rows.length > EXPORT_LIMIT;
+    const table = [['Submission ID', 'Student', 'Challenge', 'Company', 'Submitted at', 'Status', 'Evaluator', 'Total score', 'Outcome']];
+    for (const r2 of result.rows.slice(0, EXPORT_LIMIT)) table.push([r2.submissionCode, r2.student.fullName, r2.challenge.title, r2.company.name, r2.submittedAt, r2.status, r2.assignedEvaluator?.name ?? 'Unassigned', r2.evaluation?.total ?? '', r2.evaluation?.outcome ?? '']);
+    await g.audit({ role: 'admin', id: req.admin.id }, 'export.admin', 'evaluations', { kind: 'evaluations', filters: req.query, truncated, row_count: table.length - 1 });
+    res.set('Cache-Control', 'private, no-store').set('X-Export-Truncated', String(truncated)).set('X-Export-Row-Limit', String(EXPORT_LIMIT)).set('Content-Disposition', `attachment; filename="osf-evaluations${truncated ? '-truncated' : ''}.csv"`).type('text/csv').send(table.map(row => row.map(csvCell).join(',')).join('\r\n'));
   }));
 
   r.get('/admin/evaluations/:id', guard, route(async (req, res) => {

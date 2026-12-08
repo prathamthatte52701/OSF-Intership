@@ -61,7 +61,7 @@ export default function AdminWorkspace({ path, go }) {
   else if (clean === '/admin/applications') page = <Applications go={go} />;
   else if (/^\/admin\/applications\/[^/]+$/.test(clean))
     page = <AdminApplicationDetail id={clean.split('/')[3]} go={go} />;
-  else if (clean === '/admin/evaluations') page = <Evaluations go={go} />;
+  else if (clean === '/admin/evaluations') page = <Evaluations go={go} role={session.data.role} />;
   else if (/^\/admin\/evaluations\/[^/]+$/.test(clean))
     page = <EvaluationDetail id={clean.split('/')[3]} go={go} />;
   else if (/^\/admin\/shortlist\/[^/]+$/.test(clean))

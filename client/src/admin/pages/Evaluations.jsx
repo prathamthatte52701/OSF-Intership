@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
-import { useResource, mutate, formatDate } from '../../workspace/api.js';
+import { useResource, mutate, request, formatDate } from '../../workspace/api.js';
 import { Field, Select, useAction } from '../../workspace/UI.jsx';
-import { ErrorSummary, FormField, fieldErrors } from '../../ui/states/index.js';
+import { ErrorSummary, FormField, fieldErrors, useRequest } from '../../ui/states/index.js';
 import {
   Card,
   ConfirmDialog,
@@ -43,18 +43,47 @@ const Outcome = ({ value }) =>
     <small className="ap-muted">Not scored</small>
   );
 
-export default function Evaluations({ go }) {
+const SORTS = [
+  ['updatedAt-desc', 'Last updated — newest first'],
+  ['updatedAt-asc', 'Last updated — oldest first'],
+  ['submittedAt-desc', 'Submitted — newest first'],
+  ['submittedAt-asc', 'Submitted — oldest first'],
+];
+
+export default function Evaluations({ go, role }) {
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState('');
   const [evaluated, setEvaluated] = useState('');
+  const [challengeId, setChallengeId] = useState('');
+  const [evaluatorId, setEvaluatorId] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const [sortKey, setSortKey] = useState('updatedAt-desc');
+  const [selected, setSelected] = useState({});
+  const [assigning, setAssigning] = useState(false);
+  const [assignTo, setAssignTo] = useState('');
   const [page, setPage] = useState(1);
   const limit = 25;
+  const [sort, dir] = sortKey.split('-');
+  const action = useAction();
+  const isSuperAdmin = role === 'SUPER_ADMIN';
+  const canAssign = role === 'OSF_ADMIN' || role === 'SUPER_ADMIN';
+  // §5 evaluator filter dropdown: only Super Admin may list admins; others get a plain ID input,
+  // never an error on the whole page (point 6).
+  const evaluators = useRequest('/admin/users', request, { enabled: isSuperAdmin });
+  const activeEvaluators = (evaluators.data?.users || []).filter((u) => u.accountStatus === 'ACTIVE');
   const query = new URLSearchParams({
     page: String(page),
     limit: String(limit),
+    sort,
+    dir,
     ...(search ? { search } : {}),
     ...(status ? { status } : {}),
     ...(evaluated ? { evaluated } : {}),
+    ...(challengeId ? { challengeId } : {}),
+    ...(evaluatorId ? { evaluatorId } : {}),
+    ...(from ? { from } : {}),
+    ...(to ? { to } : {}),
   });
   const state = useResource(`/admin/evaluations?${query}`);
   const total = state.data?.total || 0;
@@ -63,12 +92,25 @@ export default function Evaluations({ go }) {
     if (!state.loading && !state.error && state.data && page > totalPages) setPage(totalPages);
   }, [state.data, state.loading, state.error, page, totalPages]);
   const rows = state.data?.evaluations || [];
-  const filtered = Boolean(search || status || evaluated);
+  const selectedIds = Object.entries(selected).filter(([, v]) => v).map(([id]) => id);
+  useEffect(() => {
+    setSelected({});
+  }, [state.data]);
+  const filtered = Boolean(search || status || evaluated || challengeId || evaluatorId || from || to);
   const reset = (fn) => (e) => {
     fn(e.target.value);
     setPage(1);
   };
   const open = (r) => go(`/admin/evaluations/${encodeURIComponent(r.id)}`);
+  const exportUrl = `/api/admin/evaluations/export.csv?${query}`;
+  const assign = () =>
+    action.run(async () => {
+      await mutate('/admin/evaluations/assign', { applicationIds: selectedIds, assignedEvaluatorId: assignTo || null }, 'POST');
+      setAssigning(false);
+      setAssignTo('');
+      setSelected({});
+      state.refresh();
+    }, `${selectedIds.length} submission${selectedIds.length === 1 ? '' : 's'} assigned.`);
   return (
     <>
       <PageHeader
@@ -76,10 +118,17 @@ export default function Evaluations({ go }) {
         description="Every submitted challenge appears here automatically. Scores, notes and outcomes are internal to OSF."
         icon="check"
         accent="#1f6fb2"
+        action={
+          isSuperAdmin ? (
+            <a className="ap-btn ap-btn-outline" href={exportUrl} download>
+              Export CSV
+            </a>
+          ) : undefined
+        }
       />
       <Card>
         <div className="ap-filters">
-          <Field label="Search student name" value={search} onChange={reset(setSearch)} />
+          <Field label="Search by student name or Submission ID" value={search} onChange={reset(setSearch)} />
           <Select
             label="Status"
             value={status}
@@ -96,8 +145,52 @@ export default function Evaluations({ go }) {
               ['true', 'Scored'],
             ]}
           />
+          <Field label="Challenge ID" value={challengeId} onChange={reset(setChallengeId)} />
+          {isSuperAdmin ? (
+            <Select
+              label="Evaluator"
+              value={evaluatorId}
+              onChange={reset(setEvaluatorId)}
+              options={[
+                ['', 'All'],
+                ['unassigned', 'Unassigned'],
+                ...activeEvaluators.map((u) => [u.id, u.name]),
+              ]}
+            />
+          ) : (
+            <Field label="Evaluator ID (or 'unassigned')" value={evaluatorId} onChange={reset(setEvaluatorId)} />
+          )}
+          <Field label="Submitted from" type="date" value={from} onChange={reset(setFrom)} />
+          <Field label="Submitted to" type="date" value={to} onChange={reset(setTo)} />
+          <Select
+            label="Sort by"
+            value={sortKey}
+            onChange={(e) => setSortKey(e.target.value)}
+            options={SORTS}
+          />
         </div>
       </Card>
+      {canAssign && selectedIds.length > 0 && (
+        <Card>
+          <div className="ap-filters">
+            <span aria-live="polite">{selectedIds.length} selected</span>
+            {isSuperAdmin ? (
+              <Select
+                label="Assign to"
+                value={assignTo}
+                onChange={(e) => setAssignTo(e.target.value)}
+                options={[['', 'Unassign'], ...activeEvaluators.map((u) => [u.id, u.name])]}
+              />
+            ) : (
+              <Field label="Evaluator ID (blank to unassign)" value={assignTo} onChange={(e) => setAssignTo(e.target.value)} />
+            )}
+            <button type="button" className="ap-btn ap-btn-primary" onClick={() => setAssigning(true)}>
+              Assign evaluator
+            </button>
+          </div>
+        </Card>
+      )}
+      <Toast error={!assigning && action.error} message={action.message} />
       <Region state={state}>
         {() =>
           rows.length ? (
@@ -108,6 +201,19 @@ export default function Evaluations({ go }) {
                   rowKey="id"
                   rows={rows}
                   columns={[
+                    ...(canAssign
+                      ? [{
+                          title: '',
+                          cell: (r) => (
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${r.student.fullName || r.submissionCode}`}
+                              checked={Boolean(selected[r.id])}
+                              onChange={(e) => setSelected((s) => ({ ...s, [r.id]: e.target.checked }))}
+                            />
+                          ),
+                        }]
+                      : []),
                     {
                       title: 'Student',
                       cell: (r) => (
@@ -130,6 +236,7 @@ export default function Evaluations({ go }) {
                     },
                     { title: 'Status', cell: (r) => <StatusPill kind="application" value={r.status} /> },
                     { title: 'Submitted', cell: (r) => formatDate(r.submittedAt) },
+                    { title: 'Evaluator', cell: (r) => r.assignedEvaluator?.name || <small className="ap-muted">Unassigned</small> },
                     {
                       title: 'OSF score',
                       cell: (r) =>
@@ -191,6 +298,10 @@ export default function Evaluations({ go }) {
                     setSearch('');
                     setStatus('');
                     setEvaluated('');
+                    setChallengeId('');
+                    setEvaluatorId('');
+                    setFrom('');
+                    setTo('');
                     setPage(1);
                   }}
                 />
@@ -203,6 +314,21 @@ export default function Evaluations({ go }) {
           )
         }
       </Region>
+      {assigning && (
+        <ConfirmDialog
+          title={`Assign ${selectedIds.length} submission${selectedIds.length === 1 ? '' : 's'}?`}
+          busy={action.busy}
+          error={action.error?.message}
+          onCancel={() => setAssigning(false)}
+          onConfirm={assign}
+        >
+          <p>
+            {assignTo
+              ? 'The selected submissions are assigned to this evaluator.'
+              : 'The selected submissions are unassigned, visible to every evaluator again.'}
+          </p>
+        </ConfirmDialog>
+      )}
     </>
   );
 }
