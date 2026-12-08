@@ -207,3 +207,7 @@ Only SHORTLISTED → PENDING_COMPANY_EVALUATION enters the stage (transition map
 - `/student/applications` items gain `companyEvaluation` (null outside the stage): `{status, companyDisclosed, companyName (null until disclosed), discussion, opportunity (only when SELECTED)}`.
 
 Disclosure scope (recorded decision): challenge listings and the top-level `companyName` on student applications are public today and asserted by existing tests; the disclosure flag governs the company-evaluation section. Hiding company identity everywhere is an owner decision.
+
+## Submission reference allocation
+
+PUT `/student/applications/:id/submission` retains a stable `submissionCode` across revisions. An actual collision on the unique `submission_code` index retries the entire rolled-back allocation transaction, up to three attempts. A retry rechecks the server deadline; existing allocated codes never change. Versions, status changes, audit and notifications commit once with successful work. Exhausted allocation returns an actionable503; unrelated unique-key errors retain their existing handling. This is internal recovery from an aborted transaction, not an automatic replay of a client request after network or session recovery.

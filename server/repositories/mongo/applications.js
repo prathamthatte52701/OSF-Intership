@@ -8,6 +8,7 @@ import { changeApplicationStatus } from '../../applicationStatus.js';
 import { companyEvaluationView } from '../../companyStage.js';
 import { randomBytes } from 'node:crypto';
 import { newId } from '../../security.js';
+import { InputError } from '../../validation.js';
 
 const DUPLICATE = 11000;
 const withId = doc => { if (!doc) return undefined; const { _id, ...rest } = doc; return { ...rest, id: _id }; };
@@ -20,6 +21,7 @@ const WORK = ['project_title', 'solution_description', 'approach', 'final_result
 const versionView = v => ({ version: v.version, submittedAt: v.submitted_at, ...subView(v), id: undefined, submissionCode: v.submission_code });
 // Human-readable, stable Submission ID; uniqueness is enforced by a partial unique index.
 const submissionCode = () => `OSF-${randomBytes(5).readUIntBE(0, 5).toString(36).toUpperCase().padStart(8, '0').slice(-8)}`;
+const SUBMISSION_CODE_ATTEMPTS = 3;
 const evalView = d => d && d.publication_status === 'PUBLISHED' ? ({ scores: d.scores, weightedTotal: d.weighted_total, feedback: d.feedback ?? null, evaluatedAt: d.evaluated_at }) : null;
 
 export function createApplicationsRepo({ db, client, supportsTransactions }) {
@@ -184,26 +186,38 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
     // FRD section 5. One submission document per application (latest), plus an immutable snapshot in
     // submission_versions whenever the content changes, so earlier work is never overwritten.
     async saveSubmission({ id, applicationId, studentId, work, now, ts }) {
-      return atomic(async opts => {
-        if (!await editable(applicationId, studentId, now, ts, opts)) return false;
-        const current = await submissions.findOne({ application_id: applicationId }, opts);
-        const $set = { ...work, submitted_at: ts, updated_at: ts };
-        if (!work.file_reference) $set.file_reference = current?.file_reference ?? null; // keep the existing file when none supplied
-        const code = current?.submission_code || submissionCode();
-        $set.submission_code = code;
-        await submissions.updateOne({ application_id: applicationId }, { $set, $setOnInsert: { _id: id, created_at: ts } }, { upsert: true, ...opts });
-        const last = await db.collection('submission_versions').find({ application_id: applicationId }, opts).sort({ version: -1 }).limit(1).next();
-        const snapshot = Object.fromEntries(WORK.map(k => [k, $set[k] ?? null]));
-        if (!last || WORK.some(k => (last[k] ?? null) !== snapshot[k])) {
-          await db.collection('submission_versions').insertOne({ _id: newId(), application_id: applicationId, submission_code: code, version: (last?.version || 0) + 1, ...snapshot, submitted_at: ts }, opts);
+      for (let attempt = 0; attempt < SUBMISSION_CODE_ATTEMPTS; attempt++) {
+        try {
+          // A duplicate key aborts a real Mongo transaction: retry the entire unit, never
+          // continue inside an aborted session. Only allocation collisions qualify.
+          return await atomic(async opts => {
+            const savingNow = attempt ? Math.max(now, Date.now()) : now;
+            const savingAt = attempt ? new Date(savingNow).toISOString() : ts;
+            if (!await editable(applicationId, studentId, savingNow, savingAt, opts)) return false;
+            const current = await submissions.findOne({ application_id: applicationId }, opts);
+            const $set = { ...work, submitted_at: savingAt, updated_at: savingAt };
+            if (!work.file_reference) $set.file_reference = current?.file_reference ?? null;
+            const code = current?.submission_code || submissionCode();
+            $set.submission_code = code;
+            await submissions.updateOne({ application_id: applicationId }, { $set, $setOnInsert: { _id: id, created_at: savingAt } }, { upsert: true, ...opts });
+            const last = await db.collection('submission_versions').find({ application_id: applicationId }, opts).sort({ version: -1 }).limit(1).next();
+            const snapshot = Object.fromEntries(WORK.map(k => [k, $set[k] ?? null]));
+            if (!last || WORK.some(k => (last[k] ?? null) !== snapshot[k])) {
+              await db.collection('submission_versions').insertOne({ _id: newId(), application_id: applicationId, submission_code: code, version: (last?.version || 0) + 1, ...snapshot, submitted_at: savingAt }, opts);
+            }
+            const app = await apps.findOne({ _id: applicationId }, opts);
+            if (app.status === 'IN_PROGRESS') await changeApplicationStatus({ db, g: governance }, applicationId, 'SUBMITTED', { role: 'student', id: studentId }, opts);
+            const challenge = await challenges.findOne({ _id: app.challenge_id }, opts);
+            await governance.notify('company', challenge.company_id, 'SUBMISSION', `${applicationId}:${savingAt}`, 'A participant submitted or updated challenge work.', `/dashboard/applications/${applicationId}`, opts);
+            await governance.admins('SUBMISSION_RECEIVED', applicationId, 'A new submission is ready for OSF evaluation.', opts, `/admin/evaluations/${applicationId}`);
+            return true;
+          });
+        } catch (error) {
+          if (error?.code !== DUPLICATE || !error.keyPattern?.submission_code) throw error;
+          if (attempt === SUBMISSION_CODE_ATTEMPTS - 1) throw new InputError('A submission reference could not be reserved. Please try again shortly.', 503,
+            { next: 'Try submitting again shortly. Your existing saved work has been kept.' });
         }
-        const app = await apps.findOne({ _id: applicationId }, opts);
-        if (app.status === 'IN_PROGRESS') await changeApplicationStatus({ db, g: governance }, applicationId, 'SUBMITTED', { role: 'student', id: studentId }, opts);
-        const challenge = await challenges.findOne({ _id: app.challenge_id }, opts);
-        await governance.notify('company', challenge.company_id, 'SUBMISSION', `${applicationId}:${ts}`, 'A participant submitted or updated challenge work.', `/dashboard/applications/${applicationId}`, opts);
-        await governance.admins('SUBMISSION_RECEIVED', applicationId, 'A new submission is ready for OSF evaluation.', opts, `/admin/evaluations/${applicationId}`);
-        return true;
-      });
+      }
     },
     async challengeOf(challengeId) { return challenges.findOne({ _id: challengeId }, { projection: { allows_team: 1 } }); },
     async listVersions(applicationId) {
