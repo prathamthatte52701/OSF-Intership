@@ -8,7 +8,7 @@ export const LEVELS = {
   critical: { name: 'Critical', icon: 'shield' },
 };
 
-const STATES = {
+export const STATES = {
   company: {
     PENDING_APPROVAL: ['warning', 'Pending'],
     UNDER_REVIEW: ['info', 'Under review'],
@@ -35,6 +35,15 @@ const STATES = {
     WITHDRAWN: ['warning', 'Withdrawn'],
     REJECTED: ['high', 'Rejected'],
     EXPIRED: ['warning', 'Expired'],
+    UNDER_REVIEW: ['info', 'Under review'],
+    CROSS_QUESTIONING: ['warning', 'Questions to answer'],
+    SHORTLISTED: ['success', 'Selected for company evaluation'],
+    NOT_SHORTLISTED: ['partial', 'Not shortlisted'],
+    PENDING_COMPANY_EVALUATION: ['info', 'With the company'],
+    UNDER_COMPANY_REVIEW: ['info', 'Company reviewing'],
+    FURTHER_DISCUSSION_REQUIRED: ['warning', 'Discussion needed'],
+    SELECTED: ['success', 'Selected'],
+    NOT_SELECTED: ['partial', 'Not selected'],
   },
   request: {
     PENDING_ADMIN: ['warning', 'Pending admin'],

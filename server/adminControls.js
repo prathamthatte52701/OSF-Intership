@@ -2,6 +2,7 @@ import express from 'express';
 import { InputError } from './validation.js';
 import { csvCell, dateFilter } from './analytics.js';
 import { effectiveDeadline, isActiveChallenge, isExpiredChallenge } from './workflowRules.js';
+import { ADMIN_SET_STATUSES, changeApplicationStatus } from './applicationStatus.js';
 
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const EXPORT_LIMIT = 5000;
@@ -103,6 +104,13 @@ export function createAdminControlsRouter({ conn, governance: g, adminAuth }) {
     const s = await C('submissions').findOne({ application_id: a.id, submitted_at: { $ne: null } }, { projection: { _id: 1, submitted_at: 1, updated_at: 1, file_reference: 1 } });
     const file = s?.file_reference && await C('submission_files').findOne({ _id: s.file_reference, application_id: a.id }, { projection: { _id: 1, mime_type: 1, size_bytes: 1, created_at: 1 } });
     res.json({ application: { ...a, submission: s ? { id: s._id, submittedAt: s.submitted_at, updatedAt: s.updated_at || null, file: file ? { id: file._id, mimeType: file.mime_type, sizeBytes: file.size_bytes, uploadedAt: file.created_at } : null } : null } });
+  }));
+  // Decision D2: OSF (admin) sets every status after SUBMITTED, through the one guarded helper.
+  r.post('/admin/applications/:id/status', adminAuth, route(async (req, res) => {
+    const to = req.body?.status;
+    if (!ADMIN_SET_STATUSES.includes(to)) throw new InputError('Choose a status OSF sets.', 400, { fields: { status: 'Choose a status OSF sets.' } });
+    const a = await g.transaction(opts => changeApplicationStatus({ db: conn.db, g }, req.params.id, to, { role: 'admin', id: req.admin.id }, opts));
+    res.json({ application: { id: a._id, status: a.status, statusRevision: a.status_revision, statusChangedAt: a.status_changed_at } });
   }));
   for (const kind of ['applications', 'challenges']) r.get(`/admin/export/${kind}.csv`, adminAuth, route(async (req, res) => {
     const f = filters(req.query); pagination(req.query);

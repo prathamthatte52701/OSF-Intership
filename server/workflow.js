@@ -1,6 +1,7 @@
 import { isActiveChallenge,isExpiredChallenge } from './workflowRules.js';
 import express from 'express';
 import { field } from './registration.js';
+import { InputError } from './validation.js';
 const route=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
 function challengeResponse(c) {
   return {id:c._id,companyId:c.company_id,roleTitle:c.role_title,taskDescription:c.task_description,requiredSkills:c.required_skills,status:c.status,isActive:isActiveChallenge(c),isExpired:isExpiredChallenge(c),
@@ -25,7 +26,8 @@ export function createWorkflowRouter({workflow:w,companyAuth,studentAuth}) {
   for(const [action,accept] of Object.entries({accept:true,reject:false}))r.post(`/company/applications/:id/${action}`,companyAuth,route(async(req,res)=>res.json({application:appResponse(await w.decide(req.params.id,req.session.company_id,accept,req.body?.reason?field(req.body.reason,'Reason',1,2000):''))})));
   r.put('/company/applications/:id/evaluation',companyAuth,route(async(req,res)=>res.json({evaluation:await w.evaluate(req.params.id,req.session.company_id,req.body,false)})));
   r.post('/company/applications/:id/evaluation/publish',companyAuth,route(async(req,res)=>res.json({evaluation:await w.evaluate(req.params.id,req.session.company_id,req.body,true)})));
-  r.post('/company/applications/:id/decision',companyAuth,route(async(req,res)=>res.json(await w.candidateDecision(req.params.id,req.session.company_id,req.body?.outcome,req.body?.internalNotes?field(req.body.internalNotes,'Notes',1,5000):''))));
+  // Decision D2: OSF records every candidate outcome; the company can no longer set one.
+  r.post('/company/applications/:id/decision',companyAuth,route(async()=>{throw new InputError('OSF records candidate outcomes. Companies can view them but cannot change them.',403);}));
   r.get('/company/challenges/:id/rankings',companyAuth,route(async(req,res)=>res.json({rankings:await w.ranking(req.params.id,req.session.company_id)})));
   return r;
 }

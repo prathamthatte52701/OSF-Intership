@@ -85,7 +85,8 @@ test('acceptance, withdrawal, start timer, submission, evaluation immutability, 
   assert.equal((await api(`/company/applications/${aid}/evaluation/publish`,{method:'POST',cookie:f.companyCookie,body:{scores:[{criterionId:'1',marks:8}],feedback:'Good work'}})).status,200);
   assert.equal((await api(`/company/applications/${aid}/evaluation`,{method:'PUT',cookie:f.companyCookie,body:{scores:[]}})).status,409);
   assert.equal((await api(`/company/challenges/${id}/rankings`,{cookie:f.companyCookie})).body.rankings[0].rank,1);
-  assert.equal((await api(`/company/applications/${aid}/decision`,{method:'POST',cookie:f.companyCookie,body:{outcome:'SELECTED'}})).status,200);
+  // Decision D2: OSF records the outcome through the admin status path.
+  for(const status of ['UNDER_REVIEW','SHORTLISTED','PENDING_COMPANY_EVALUATION','SELECTED'])assert.equal((await api(`/admin/applications/${aid}/status`,{method:'POST',cookie:f.adminCookie,body:{status}})).status,200,status);
   assert.equal((await api(`/admin/companies/${f.company}/approval`,{method:'POST',cookie:f.adminCookie,body:{status:'SUSPENDED',reason:'Identity review needed'}})).status,200);
   assert.equal((await api('/company/challenges',{cookie:f.companyCookie})).status,403);assert.equal((await db.collection('challenges').findOne({_id:id})).status,'SUSPENDED');assert.ok(await db.collection('submissions').findOne({application_id:aid}));
   assert.equal((await api(`/admin/companies/${f.company}/approval`,{method:'POST',cookie:f.adminCookie,body:{status:'APPROVED'}})).status,200);

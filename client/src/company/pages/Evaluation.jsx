@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useResource, mutate, request, formatDate, label } from '../../workspace/api.js';
-import { Field, Select, useAction } from '../../workspace/UI.jsx';
+import { Field, useAction } from '../../workspace/UI.jsx';
 import {
   ConfirmDialog,
   EmptyState,
@@ -19,6 +19,9 @@ const STATUS = {
   REJECTED: 'high',
   WITHDRAWN: 'partial',
   EXPIRED: 'warning',
+  SHORTLISTED: 'success',
+  SELECTED: 'success',
+  NOT_SELECTED: 'partial',
 };
 
 // Two audiences, two looks. Student-visible = green rail + eye. Company-only = grey rail + lock + "never shown".
@@ -42,8 +45,6 @@ export default function Evaluation({ id, go }) {
     [scores, setScores] = useState({}),
     [feedback, setFeedback] = useState(''),
     [notes, setNotes] = useState(''),
-    [outcome, setOutcome] = useState('SHORTLISTED'),
-    [candidateNotes, setCandidateNotes] = useState(''),
     [confirm, setConfirm] = useState(null),
     [saved, setSaved] = useState(null),
     [now, setNow] = useState(Date.now());
@@ -66,13 +67,6 @@ export default function Evaluation({ id, go }) {
       setNotes(e.internal_notes || '');
     }
   }, [review.data]);
-  useEffect(() => {
-    const a = state.data?.application;
-    if (a) {
-      setOutcome(a.outcome || 'SHORTLISTED');
-      setCandidateNotes(a.candidateNotes || '');
-    }
-  }, [state.data?.application.id]);
   useEffect(() => {
     const t = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(t);
@@ -322,40 +316,15 @@ export default function Evaluation({ id, go }) {
                     <h2>Candidate decision</h2>
                     <Audience kind="private" />
                   </div>
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      setConfirm('decision');
-                    }}
-                  >
-                    <Select
-                      label="Manual outcome"
-                      value={outcome}
-                      onChange={(e) => setOutcome(e.target.value)}
-                      options={['SHORTLISTED', 'SELECTED', 'NOT_SELECTED']}
-                    />
-                    <Field label="Internal candidate notes">
-                      <textarea
-                        maxLength={5000}
-                        value={candidateNotes}
-                        onChange={(e) => setCandidateNotes(e.target.value)}
-                      />
-                    </Field>
-                    <small className="cp-hint">{candidateNotes.length} / 5000</small>
-                    <button
-                      type="submit"
-                      className="cp-btn cp-btn-primary"
-                      disabled={
-                        a.status !== 'SUBMITTED' || !canEvaluate || !published || action.busy
-                      }
-                    >
-                      Save decision
-                    </button>
-                  </form>
+                  <p>
+                    {a.outcome ? (
+                      <SeverityBadge level={STATUS[a.outcome] || 'info'} text={label(a.outcome)} />
+                    ) : (
+                      'No outcome recorded yet.'
+                    )}
+                  </p>
                   <p className="cp-hint">
-                    Candidate decisions unlock after the effective submission deadline and a
-                    published evaluation. Ranking never selects candidates automatically. The
-                    student is notified of the outcome.
+                    OSF records candidate outcomes. You can view them here but cannot change them.
                   </p>
                   <button
                     type="button"
@@ -373,28 +342,14 @@ export default function Evaluation({ id, go }) {
       </Region>
       {confirm && (
         <ConfirmDialog
-          title={
-            confirm === 'evaluation' ? 'Publish immutable evaluation?' : 'Save candidate decision?'
-          }
+          title="Publish immutable evaluation?"
           busy={action.busy}
           onCancel={() => setConfirm(null)}
-          onConfirm={() =>
-            confirm === 'evaluation'
-              ? save(true)
-              : action.run(async () => {
-                  await mutate(`/company/applications/${id}/decision`, {
-                    outcome,
-                    internalNotes: candidateNotes,
-                  });
-                  setConfirm(null);
-                  state.refresh();
-                }, 'Candidate decision saved. The student is notified.')
-          }
+          onConfirm={() => save(true)}
         >
           <p>
-            {confirm === 'evaluation'
-              ? 'The student will see the published score and the student-visible feedback. Internal notes remain private to your company. Published evaluations cannot be edited.'
-              : `The student will be notified of: ${label(outcome)}. Your internal candidate notes are not shared.`}
+            The student will see the published score and the student-visible feedback. Internal
+            notes remain private to your company. Published evaluations cannot be edited.
           </p>
           {action.error && <p role="alert">{action.error.message}</p>}
         </ConfirmDialog>
