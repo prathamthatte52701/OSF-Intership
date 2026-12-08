@@ -5,6 +5,7 @@ import { csvCell, dateFilter } from './analytics.js';
 import { effectiveDeadline, isActiveChallenge, isExpiredChallenge } from './workflowRules.js';
 import { ADMIN_SET_STATUSES, changeApplicationStatus } from './applicationStatus.js';
 import { assertShortlistRoom } from './shortlist.js';
+import { ADMIN_ROLES, requireRole } from './governance.js';
 
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const EXPORT_LIMIT = 5000;
@@ -79,7 +80,7 @@ export function createAdminControlsRouter({ conn, governance: g, adminAuth }) {
     const names = new Map(companies.map(c => [c._id, c.company_name])), applicants = new Map(counts.map(c => [c._id, c.count]));
     return { total, rows: docs.map(c => ({ ...c, companyName: names.get(c.company_id) || '', applicantCount: applicants.get(c._id) || 0, isActive: isActiveChallenge(c), isExpired: isExpiredChallenge(c), ...(c.closed_by ? { closedBy: c.closed_by, closedReason: c.closed_reason, closedAt: c.closed_at } : {}) })) };
   }
-  r.post('/admin/challenges/:id/close', adminAuth, route(async (req, res) => {
+  r.post('/admin/challenges/:id/close', adminAuth, requireRole('SUPER_ADMIN'), route(async (req, res) => {
     const reason = req.body?.reason;
     if (typeof reason !== 'string' || reason.trim().length < 2 || reason.trim().length > 2000) throw new InputError('Reason must contain 2–2000 characters.', 400, { fields: { reason: 'Enter a reason of 2–2000 characters.' } });
     const closed = await g.transaction(async opts => {
@@ -108,7 +109,7 @@ export function createAdminControlsRouter({ conn, governance: g, adminAuth }) {
     res.json({ application: { ...a, submission: s ? { id: s._id, submittedAt: s.submitted_at, updatedAt: s.updated_at || null, file: file ? { id: file._id, mimeType: file.mime_type, sizeBytes: file.size_bytes, uploadedAt: file.created_at } : null } : null } });
   }));
   // Decision D2: OSF (admin) sets every status after SUBMITTED, through the one guarded helper.
-  r.post('/admin/applications/:id/status', osfOnly, adminAuth, route(async (req, res) => {
+  r.post('/admin/applications/:id/status', osfOnly, adminAuth, (req, res, next) => requireRole(...(['UNDER_REVIEW', 'CROSS_QUESTIONING'].includes(req.body?.status) ? ADMIN_ROLES : ['OSF_ADMIN', 'SUPER_ADMIN']))(req, res, next), route(async (req, res) => {
     const to = req.body?.status;
     if (!ADMIN_SET_STATUSES.includes(to)) throw new InputError('Choose a status OSF sets.', 400, { fields: { status: 'Choose a status OSF sets.' } });
     const a = await g.transaction(async opts => {
@@ -117,7 +118,7 @@ export function createAdminControlsRouter({ conn, governance: g, adminAuth }) {
     });
     res.json({ application: { id: a._id, status: a.status, statusRevision: a.status_revision, statusChangedAt: a.status_changed_at } });
   }));
-  for (const kind of ['applications', 'challenges']) r.get(`/admin/export/${kind}.csv`, adminAuth, route(async (req, res) => {
+  for (const kind of ['applications', 'challenges']) r.get(`/admin/export/${kind}.csv`, adminAuth, requireRole('SUPER_ADMIN'), route(async (req, res) => {
     const f = filters(req.query); pagination(req.query);
     const result = await (kind === 'applications' ? applications : challenges)(f, 0, EXPORT_LIMIT + 1), truncated = result.total > EXPORT_LIMIT || result.rows.length > EXPORT_LIMIT;
     const rows = kind === 'applications' ? [['Challenge', 'Company', 'Student name', 'Status', 'Applied date', 'Submitted date', 'Weighted total', 'Outcome']] : [['Title', 'Company', 'Status', 'Application window', 'Overall deadline', 'Applicant count', 'Closed by']];

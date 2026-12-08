@@ -2,6 +2,7 @@ import express from 'express';
 import { InputError } from './validation.js';
 import { COMPANY_STAGE_STATUSES, changeApplicationStatus } from './applicationStatus.js';
 import { osfOnly } from './sessions.js';
+import { requireRole } from './governance.js';
 
 // FRD section 8. Selection is always an explicit OSF decision: nothing in the code shortlists on its own
 // (not a submission, an assessment mark or a score). The limit is the challenge's shortlist_size (default 10).
@@ -70,7 +71,7 @@ export function createShortlistRouter({ conn, governance: g, adminAuth }) {
       .sort((x, y) => (y.evaluation?.total ?? -1) - (x.evaluation?.total ?? -1));
     res.json({ challenge: { id: c._id, title: c.role_title, shortlistSize: c.shortlist_size ?? DEFAULT_SHORTLIST_SIZE }, shortlistedCount: apps.filter(a => HELD.includes(a.status)).length, candidates });
   }));
-  r.post('/admin/challenges/:id/shortlist', osfOnly, adminAuth, route(async (req, res) => {
+  r.post('/admin/challenges/:id/shortlist', osfOnly, adminAuth, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (req, res) => {
     if (!await C('challenges').findOne({ _id: req.params.id }, { projection: { _id: 1 } })) throw new InputError('Challenge not found.', 404);
     res.json(await decideShortlist({ db: conn.db, g }, req.params.id, req.body, { role: 'admin', id: req.admin.id }));
   }));

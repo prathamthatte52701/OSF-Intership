@@ -9,7 +9,7 @@ Tests use the isolated local MongoMemoryReplSet, never a live database. No brows
 |---|---|---|
 | 1 | Admin role field and plumbing | DONE |
 | 2 | Admin user management API | DONE |
-| 3 | Route permission matrix | PENDING |
+| 3 | Route permission matrix | DONE |
 | 4 | Assigned evaluator | PENDING |
 | 5 | Assigned/unassigned visibility | PENDING |
 | 6 | Separate OSF rubric | PENDING |
@@ -19,7 +19,8 @@ Tests use the isolated local MongoMemoryReplSet, never a live database. No brows
 | 10 | Explicit idempotent review open | PENDING |
 
 Item 1 commit verified and pushed: `73229fb39a8ab580c66c9301aa2dfa9deebf6e42`.
-Next: Item 3 after verifying the Item 2 commit.
+Item 2 commit verified and pushed: `3ec800d53dc01b698f18290f09105a2403ad829e`.
+Next: Item 4 after verifying the Item 3 commit.
 Progress records are included in each item commit; observed commit hashes are recorded with the next item so no history rewrite or artificial state commits are needed.
 
 Item 1 backfill choice: dedicated `server/scripts/backfill-admin-roles.js`, matching the existing guarded repair script pattern. This keeps startup index setup separate from transactional data changes, and keeps standalone startup diagnostics working. Missing roles remain SUPER_ADMIN at read time until an operator deliberately runs the backfill. Run only on an identified development/test database: `node server/scripts/backfill-admin-roles.js --database=osf_dev_<name> --execute`. Tested twice against an isolated replica-set database; never run against live data.
@@ -30,3 +31,5 @@ Deferred to Loops 2/3: queue redesign, History presentation, student feedback, U
 Item 1 DONE: role plumbing, reusable guard, bootstrap/demo explicit role and transactional backfill. Files: governance.js, scripts/bootstrap-admin.js, scripts/development-data.js, scripts/backfill-admin-roles.js, test/admin-roles.test.js. Full suite: 193 passed, zero failed/skipped; 139.907 seconds. Public and admin builds passed. No document interpretation needed; backfill mechanism is an explicit allowed choice.
 
 Item 2 DONE: Super Admin create/list/deactivate/role APIs; transactionally revoke sessions, audit mutations and serialize operator changes to preserve the last active Super Admin. Files: governance.js, test/admin-management.test.js, testSupport/adminHarness.js. Final full suite: 195 passed, zero failed/skipped; 154.984 seconds. Both production builds passed. INTERPRETATION: §2 “create and deactivate admin users, assign roles” leaves URLs and inactive spelling unspecified; use `/admin/users`, `/:id/deactivate`, `/:id/role` and existing `account_status: INACTIVE`. No additional status concept or screens.
+
+Item 3 DONE: backend route matrix and per-target status permissions, preserving all osfOnly checks. Files: governance.js, adminControls.js, shortlist.js, companyStage.js, consent.js, test/admin-permissions.test.js. Full suite: 197 passed, zero failed/skipped; both production builds passed. INTERPRETATION: company-suspension resumption follows §2 company lifecycle management (“approve or reject companies”), so OSF_ADMIN+; student account suspension is account management, distinct from “manage users” paired with admin users/roles, so OSF_ADMIN+. Audits remain read-only through the API; own account/notifications, dashboard, queues, scoring, questions and shortlist reads remain accessible to all three roles.

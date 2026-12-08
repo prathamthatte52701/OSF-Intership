@@ -3,6 +3,7 @@ import { newId } from './security.js';
 import { InputError } from './validation.js';
 import { allowedPrivateFields } from './privacy.js';
 import { field } from './registration.js';
+import { requireRole } from './governance.js';
 const route=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
 const view=d=>({id:d._id,companyId:d.company_id,companyName:d.company_name,studentId:d.student_id,fields:d.fields,reason:d.reason,status:d.status,createdAt:d.created_at,history:d.history,withdrawalNotice:'Withdrawal prevents future platform access. Information already obtained externally cannot automatically be recalled.'});
 export function createConsentRouter({conn,governance:g,workflow:w,companyAuth,studentAuth,adminAuth}) {
@@ -19,8 +20,8 @@ export function createConsentRouter({conn,governance:g,workflow:w,companyAuth,st
     });res.status(201).json({request:view(request)});
   }));
   r.get('/company/private-data-requests',companyAuth,route(async(req,res)=>res.json({requests:(await C('private_data_requests').find({company_id:req.session.company_id}).sort({created_at:-1}).limit(100).toArray()).map(view)})));
-  r.get('/admin/private-data-requests',adminAuth,route(async(_req,res)=>res.json({requests:(await C('private_data_requests').find({}).sort({created_at:-1}).limit(100).toArray()).map(view)})));
-  r.post('/admin/private-data-requests/:id/request-consent',adminAuth,route(async(req,res)=>{
+  r.get('/admin/private-data-requests',adminAuth,requireRole('OSF_ADMIN', 'SUPER_ADMIN'),route(async(_req,res)=>res.json({requests:(await C('private_data_requests').find({}).sort({created_at:-1}).limit(100).toArray()).map(view)})));
+  r.post('/admin/private-data-requests/:id/request-consent',adminAuth,requireRole('OSF_ADMIN', 'SUPER_ADMIN'),route(async(req,res)=>{
     const d=await transition(req.params.id,'PENDING_ADMIN','AWAITING_STUDENT',{role:'admin',id:req.admin.id},async(d,opts)=>{await g.notify('student',d.student_id,'CONSENT_REQUEST',d._id,'A company requests your consent to share specific private information.',`/student/privacy/requests/${d._id}`,opts);});res.json({request:view(d)});
   }));
   r.get('/student/private-data-requests',studentAuth,route(async(req,res)=>res.json({requests:(await C('private_data_requests').find({student_id:req.student.student_id}).sort({created_at:-1}).limit(100).toArray()).map(view)})));
@@ -30,7 +31,7 @@ export function createConsentRouter({conn,governance:g,workflow:w,companyAuth,st
       await g.admins('STUDENT_CONSENT',d._id,'A student responded to a private-data consent request.',opts);await g.notify('company',d.company_id,req.body.accept?'CONSENT_RESPONSE':'CONSENT_DECLINED',d._id,req.body.accept?'Student consent received; admin approval is still required.':'Student declined consent. No private information was released.',`/dashboard/privacy/requests/${d._id}`,opts);
     });res.json({request:view(d)});
   }));
-  r.post('/admin/private-data-requests/:id/approve',adminAuth,route(async(req,res)=>{
+  r.post('/admin/private-data-requests/:id/approve',adminAuth,requireRole('OSF_ADMIN', 'SUPER_ADMIN'),route(async(req,res)=>{
     const d=await transition(req.params.id,'CONSENTED','APPROVED',{role:'admin',id:req.admin.id},async(d,opts)=>{
       await assertSelectedHiring(d,opts);
       // Release only the consented field list; no admin-provided additional scope.
@@ -38,7 +39,7 @@ export function createConsentRouter({conn,governance:g,workflow:w,companyAuth,st
       await g.notify('company',d.company_id,'PRIVATE_DATA_APPROVED',d._id,'Consented private information is available.',`/dashboard/privacy/requests/${d._id}`,opts);await g.notify('student',d.student_id,'PRIVATE_DATA_RELEASED',d._id,'Your consented information has been released to the requesting company.',`/student/privacy/requests/${d._id}`,opts);
     });res.json({request:view(d)});
   }));
-  r.post('/admin/private-data-requests/:id/deny',adminAuth,route(async(req,res)=>{
+  r.post('/admin/private-data-requests/:id/deny',adminAuth,requireRole('OSF_ADMIN', 'SUPER_ADMIN'),route(async(req,res)=>{
     const reason=field(req.body?.reason,'Reason',2,2000);
     const d=await g.transaction(async opts=>{const d=await C('private_data_requests').findOne({_id:req.params.id,status:{$in:['PENDING_ADMIN','AWAITING_STUDENT','CONSENTED']}},opts);if(!d)throw new InputError('Request cannot be denied.',409);await C('private_data_requests').updateOne({_id:d._id},{$set:{status:'DENIED',pending:false},$push:{history:{status:'DENIED',actor_role:'admin',actor_id:req.admin.id,reason,at:new Date().toISOString()}}},opts);await g.audit({role:'admin',id:req.admin.id},'privacy.deny',d._id,{},opts);for(const [role,owner,prefix]of [['company',d.company_id,'/dashboard'],['student',d.student_id,'/student']])await g.notify(role,owner,'PRIVATE_DATA_DENIED',d._id,`OSF/admin denied the private-data request: ${reason} No private information was released.`,`${prefix}/privacy/requests/${d._id}`,opts);return {...d,status:'DENIED',history:[...d.history,{status:'DENIED',actor_role:'admin',reason,at:new Date().toISOString()}]};});res.json({request:view(d)});
   }));

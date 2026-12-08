@@ -2,6 +2,7 @@ import express from 'express';
 import { InputError } from './validation.js';
 import { COMPANY_STAGE_STATUSES } from './applicationStatus.js';
 import { osfOnly } from './sessions.js';
+import { requireRole } from './governance.js';
 
 // FRD section 9, decision D2: OSF records everything about the company stage. The company name is shown to
 // the student only after OSF authorises disclosure (default hidden). Statuses move through the status helper.
@@ -34,7 +35,7 @@ function stageInput(body) {
 
 export function createCompanyStageRouter({ conn, governance: g, adminAuth }) {
   const r = express.Router(), C = name => conn.db.collection(name);
-  r.post('/admin/applications/:id/company-stage', osfOnly, adminAuth, route(async (req, res) => {
+  r.post('/admin/applications/:id/company-stage', osfOnly, adminAuth, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (req, res) => {
     const input = stageInput(req.body);
     const view = await g.transaction(async opts => {
       const a = await C('applications').findOne({ _id: req.params.id }, opts);

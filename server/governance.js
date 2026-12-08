@@ -23,7 +23,8 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
     const session = token && await collection('admin_sessions').findOne({ token_hash: sha256(token), expires_at: { $gt: Date.now() } });
     const user = session && await collection('admin_users').findOne({ _id: session.admin_id, account_status: 'ACTIVE' });
     if (!user) throw new InputError('Admin sign-in required.', 401, sessionErrorOptions(req, 'admin'));
-    req.admin = { id: user._id, email: user.email, name: user.full_name || user.name || 'OSF Admin', role: adminRole(user), sessionId: session._id }; next();
+    req.admin = { id: user._id, email: user.email, name: user.full_name || user.name || 'OSF Admin', role: adminRole(user), sessionId: session._id };
+    requireRole(...ADMIN_ROLES)(req, res, next);
   });
   r.post('/admin/auth/login', route(async (req, res) => {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
@@ -39,7 +40,7 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
     res.setHeader('Set-Cookie', sessionCookie('admin', token)); res.json({ authenticated: true, expiresAt: new Date(expires).toISOString() });
   }));
   r.get('/admin/auth/session', adminAuth, (req, res) => res.json({ authenticated: true, email: req.admin.email, name: req.admin.name, role: req.admin.role }));
-  r.post('/admin/auth/logout', route(async (req, res) => { const token = cookieValue(req, 'osf_admin_session'); if (token) await collection('admin_sessions').deleteOne({ token_hash: sha256(token) }); res.setHeader('Set-Cookie', sessionCookie('admin', '', false, true)); res.json({ loggedOut: true }); }));
+  r.post('/admin/auth/logout', adminAuth, route(async (req, res) => { const token = cookieValue(req, 'osf_admin_session'); if (token) await collection('admin_sessions').deleteOne({ token_hash: sha256(token) }); res.setHeader('Set-Cookie', sessionCookie('admin', '', false, true)); res.json({ loggedOut: true }); }));
   r.post('/admin/auth/logout-all', adminAuth, route(async (req, res) => { await collection('admin_sessions').deleteMany({ admin_id: req.admin.id }); res.setHeader('Set-Cookie', sessionCookie('admin', '', false, true)); res.json({ loggedOut: true }); }));
   r.get('/admin/auth/sessions', adminAuth, route(async (req, res) => { const sessions = await collection('admin_sessions').find({ admin_id: req.admin.id, expires_at: { $gt: Date.now() } }, { projection: { token_hash: 0 } }).toArray(); res.json({ sessions: sessions.map(s => ({ id: s._id, current: s._id === req.admin.sessionId, userAgent: s.user_agent, createdAt: s.created_at, expiresAt: new Date(s.expires_at).toISOString() })) }); }));
   r.delete('/admin/auth/sessions/:id', adminAuth, route(async (req, res) => { const hit = await collection('admin_sessions').deleteOne({ _id: req.params.id, admin_id: req.admin.id }); if (!hit.deletedCount) throw new InputError('Session not found.', 404); res.json({ revoked: true }); }));
@@ -117,22 +118,22 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
       await collection('companies').updateOne({_id:c._id},{$set:patch},opts);await g.audit({role:'company',id:req.session.account_id},'company.registration.update',c._id,{major},opts);return {updated:true,requiresReapproval:major&&c.approval_status==='APPROVED'};
     });res.json(result);
   }));
-  r.get('/admin/companies', adminAuth, route(async (req, res) => {
+  r.get('/admin/companies', adminAuth, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (req, res) => {
     const filter = {}; if (req.query.status) filter.approval_status = String(req.query.status);
     if (req.query.search) filter.$or = ['company_name', 'email'].map(k => ({ [k]: { $regex: String(req.query.search).slice(0,100).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' } }));
     const companies = await collection('companies').find(filter, { projection: { policy_acceptance: 0 } }).sort({ created_at: -1 }).limit(100).toArray(); res.json({ companies });
   }));
-  r.get('/admin/companies/:id', adminAuth, route(async (req, res) => {
+  r.get('/admin/companies/:id', adminAuth, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (req, res) => {
     const company = await collection('companies').findOne({ _id: req.params.id }); if (!company) throw new InputError('Company not found.', 404);
     const possibleDuplicates = await collection('companies').find({ duplicate_name_key: company.duplicate_name_key ?? '', _id: { $ne: company._id } }, { projection: { _id: 1, company_name: 1 } }).limit(20).toArray();
     const history = await collection('approval_history').find({ company_id: company._id }).sort({ created_at: -1 }).toArray();const logo=await collection('company_logos').findOne({_id:company._id},{projection:{_id:1}}); res.json({ company, possibleDuplicates, history,logoUrl:logo?`/api/admin/companies/${company._id}/logo`:null });
   }));
-  r.get('/admin/companies/:id/logo',adminAuth,route(async(req,res)=>{const logo=await collection('company_logos').findOne({_id:req.params.id});if(!logo)throw new InputError('Logo not found.',404);res.set('Cache-Control','private, no-store').type(logo.mime).send(Buffer.from(logo.bytes.buffer));}));
-  r.post('/admin/companies/:id/approval', adminAuth, route(async (req, res) => {
+  r.get('/admin/companies/:id/logo',adminAuth,requireRole('OSF_ADMIN', 'SUPER_ADMIN'),route(async(req,res)=>{const logo=await collection('company_logos').findOne({_id:req.params.id});if(!logo)throw new InputError('Logo not found.',404);res.set('Cache-Control','private, no-store').type(logo.mime).send(Buffer.from(logo.bytes.buffer));}));
+  r.post('/admin/companies/:id/approval', adminAuth, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (req, res) => {
     const to = req.body?.status; if (!['UNDER_REVIEW', 'MORE_INFORMATION_REQUIRED', 'APPROVED', 'REJECTED', 'SUSPENDED'].includes(to)) throw new InputError('Invalid approval status.');
     res.json(await g.changeApproval(req.params.id, to, { role: 'admin', id: req.admin.id }, req.body?.reason ? field(req.body.reason, 'Reason', 2, 2000) : ''));
   }));
-  r.post('/admin/companies/:id/challenges/:challengeId/resume', adminAuth, route(async (req,res)=>{
+  r.post('/admin/companies/:id/challenges/:challengeId/resume', adminAuth, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (req,res)=>{
     const reason=field(req.body?.reason,'Resume reason',2,2000);
     const c=await g.transaction(async opts=>{
       const company=await collection('companies').findOneAndUpdate({_id:req.params.id,approval_status:'APPROVED'},{$inc:{operation_revision:1}},{...opts,returnDocument:'after'});if(!company)throw new InputError('Reinstate the company first.',409);
@@ -147,8 +148,8 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
       await g.audit({role:'admin',id:req.admin.id},'challenge.resume',ch._id,{reason},opts);return {id:ch._id,status:ch.suspended_from};
     });res.json({challenge:c});
   }));
-  r.get('/admin/students', adminAuth, route(async (_req, res) => { res.json({ students: await collection('student_users').find({}, { projection: { _id: 1, email: 1, account_status: 1, created_at: 1 } }).limit(100).toArray() }); }));
-  r.post('/admin/students/:id/status', adminAuth, route(async (req, res) => {
+  r.get('/admin/students', adminAuth, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (_req, res) => { res.json({ students: await collection('student_users').find({}, { projection: { _id: 1, email: 1, account_status: 1, created_at: 1 } }).limit(100).toArray() }); }));
+  r.post('/admin/students/:id/status', adminAuth, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (req, res) => {
     if (!['ACTIVE', 'SUSPENDED'].includes(req.body?.status)) throw new InputError('Invalid account status.');
     const reason = field(req.body.reason, 'Reason', 2, 2000);
     await g.transaction(async opts => {
