@@ -29,7 +29,10 @@ export function createWorkflowRepo(conn, g) {
         if(await co('applications').countDocuments({challenge_id:id},opts) && material.some(k=>JSON.stringify(input[k])!==JSON.stringify(c[k])))throw new InputError('Material requirements are locked after applications exist.',409);
         if(Date.parse(input.application_closes_at)<Date.parse(c.application_closes_at)||Date.parse(input.overall_deadline)<Date.parse(c.overall_deadline))throw new InputError('Published deadlines may only be extended.',409);
       }
-      await co('challenges').updateOne({_id:id},{$set:{...input,updated_at:new Date().toISOString()}},opts);await participantNotifications(c,'CHALLENGE_UPDATED','Challenge information changed. Existing task deadlines are unchanged.',opts);return {...c,...input};});},
+      // Each committed edit gets its own revision, so the notification identity differs per edit while a retried
+      // transaction (rolled back, same revision) still upserts exactly one notification.
+      const updated=await co('challenges').findOneAndUpdate({_id:id},{$set:{...input,updated_at:new Date().toISOString()},$inc:{operation_revision:1}},{...opts,returnDocument:'after'});
+      await participantNotifications(updated,'CHALLENGE_UPDATED','Challenge information changed. Existing task deadlines are unchanged.',opts);return updated;});},
     async transition(id,to,companyId) {return g.transaction(async opts=>{const c=await owned(id,companyId,opts);if(!CHALLENGE_TRANSITIONS[c.status]?.includes(to))throw new InputError('Invalid challenge transition.',409);
       if(to==='PUBLISHED' && (Date.parse(c.application_closes_at)<=Date.now() || Date.parse(c.overall_deadline)<=Date.now()))throw new InputError('Challenge deadlines have passed.',409);
       if(to==='PUBLISHED')challengeInput({},c);
