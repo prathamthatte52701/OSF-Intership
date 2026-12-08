@@ -1,0 +1,434 @@
+import React, { useEffect, useState } from 'react';
+import { useResource, mutate, formatDate } from '../../workspace/api.js';
+import { Field, Select, useAction } from '../../workspace/UI.jsx';
+import { ErrorSummary, FormField, fieldErrors } from '../../ui/states/index.js';
+import {
+  Card,
+  ConfirmDialog,
+  DataTable,
+  EmptyState,
+  PageHeader,
+  Region,
+  SeverityBadge,
+  StatusPill,
+  StateNoResults,
+  Toast,
+} from '../ui/kit.jsx';
+import { stateOf } from '../ui/severity.js';
+
+// FRD section 6 (decisions D2/D3): every submission reaches this dashboard automatically. Scores and notes
+// are OSF-internal: no student or company response ever carries them.
+const LISTED = [
+  'SUBMITTED',
+  'UNDER_REVIEW',
+  'CROSS_QUESTIONING',
+  'SHORTLISTED',
+  'NOT_SHORTLISTED',
+  'PENDING_COMPANY_EVALUATION',
+  'UNDER_COMPANY_REVIEW',
+  'FURTHER_DISCUSSION_REQUIRED',
+  'SELECTED',
+  'NOT_SELECTED',
+];
+export const OUTCOMES = {
+  RECOMMEND_SHORTLIST: ['success', 'Recommend shortlist'],
+  NEEDS_CLARIFICATION: ['warning', 'Needs clarification'],
+  DO_NOT_SHORTLIST: ['partial', 'Do not shortlist'],
+};
+const Outcome = ({ value }) =>
+  OUTCOMES[value] ? (
+    <SeverityBadge level={OUTCOMES[value][0]} text={OUTCOMES[value][1]} />
+  ) : (
+    <small className="ap-muted">Not scored</small>
+  );
+
+export default function Evaluations({ go }) {
+  const [search, setSearch] = useState('');
+  const [status, setStatus] = useState('');
+  const [evaluated, setEvaluated] = useState('');
+  const [page, setPage] = useState(1);
+  const limit = 25;
+  const query = new URLSearchParams({
+    page: String(page),
+    limit: String(limit),
+    ...(search ? { search } : {}),
+    ...(status ? { status } : {}),
+    ...(evaluated ? { evaluated } : {}),
+  });
+  const state = useResource(`/admin/evaluations?${query}`);
+  const total = state.data?.total || 0;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  useEffect(() => {
+    if (!state.loading && !state.error && state.data && page > totalPages) setPage(totalPages);
+  }, [state.data, state.loading, state.error, page, totalPages]);
+  const rows = state.data?.evaluations || [];
+  const filtered = Boolean(search || status || evaluated);
+  const reset = (fn) => (e) => {
+    fn(e.target.value);
+    setPage(1);
+  };
+  const open = (r) => go(`/admin/evaluations/${encodeURIComponent(r.id)}`);
+  return (
+    <>
+      <PageHeader
+        title="OSF evaluation"
+        description="Every submitted challenge appears here automatically. Scores, notes and outcomes are internal to OSF."
+        icon="check"
+        accent="#1f6fb2"
+      />
+      <Card>
+        <div className="ap-filters">
+          <Field label="Search student name" value={search} onChange={reset(setSearch)} />
+          <Select
+            label="Status"
+            value={status}
+            onChange={reset(setStatus)}
+            options={[['', 'All statuses'], ...LISTED.map((v) => [v, stateOf('application', v).text])]}
+          />
+          <Select
+            label="OSF score"
+            value={evaluated}
+            onChange={reset(setEvaluated)}
+            options={[
+              ['', 'Scored and unscored'],
+              ['false', 'Not scored yet'],
+              ['true', 'Scored'],
+            ]}
+          />
+        </div>
+      </Card>
+      <Region state={state}>
+        {() =>
+          rows.length ? (
+            <>
+              <Card>
+                <DataTable
+                  label="Submissions for OSF evaluation"
+                  rowKey="id"
+                  rows={rows}
+                  columns={[
+                    {
+                      title: 'Student',
+                      cell: (r) => (
+                        <span>
+                          <strong>{r.student.fullName || '—'}</strong>
+                          <br />
+                          <small className="ap-muted tabular-nums">{r.submissionCode}</small>
+                        </span>
+                      ),
+                    },
+                    {
+                      title: 'Challenge',
+                      cell: (r) => (
+                        <span>
+                          {r.challenge.title || '—'}
+                          <br />
+                          <small className="ap-muted">{r.company.name || '—'}</small>
+                        </span>
+                      ),
+                    },
+                    { title: 'Status', cell: (r) => <StatusPill kind="application" value={r.status} /> },
+                    { title: 'Submitted', cell: (r) => formatDate(r.submittedAt) },
+                    {
+                      title: 'OSF score',
+                      cell: (r) =>
+                        r.evaluation ? (
+                          <span className="tabular-nums">
+                            {r.evaluation.total} / {r.evaluation.maximum}{' '}
+                            <Outcome value={r.evaluation.outcome} />
+                          </span>
+                        ) : (
+                          <Outcome />
+                        ),
+                    },
+                    {
+                      title: 'Actions',
+                      cell: (r) => (
+                        <button type="button" className="ap-btn ap-btn-outline" onClick={() => open(r)}>
+                          Evaluate
+                        </button>
+                      ),
+                    },
+                  ]}
+                />
+              </Card>
+              <div className="ap-pager">
+                <span>
+                  Page {page} of {totalPages} ({total} total)
+                </span>
+                <div className="ap-actions">
+                  <button type="button" className="ap-btn" disabled={state.loading || page <= 1} onClick={() => setPage((p) => p - 1)}>
+                    Previous
+                  </button>
+                  <button type="button" className="ap-btn" disabled={state.loading || page >= totalPages} onClick={() => setPage((p) => p + 1)}>
+                    Next
+                  </button>
+                </div>
+              </div>
+            </>
+          ) : (
+            <Card>
+              {filtered ? (
+                <StateNoResults
+                  what="submissions"
+                  search={search}
+                  filters={[
+                    { label: 'Status', value: status && stateOf('application', status).text },
+                    { label: 'OSF score', value: evaluated && (evaluated === 'true' ? 'Scored' : 'Not scored yet') },
+                  ]}
+                  onClearSearch={() => setSearch('')}
+                  onClearFilters={() => {
+                    setSearch('');
+                    setStatus('');
+                    setEvaluated('');
+                    setPage(1);
+                  }}
+                />
+              ) : (
+                <EmptyState title="No submissions to evaluate yet">
+                  Student submissions appear here as soon as they are submitted.
+                </EmptyState>
+              )}
+            </Card>
+          )
+        }
+      </Region>
+    </>
+  );
+}
+
+const SCORE_KEYS = ['solutionQuality', 'relevance', 'studentContribution'];
+const WORK = [
+  ['solutionDescription', 'Solution description'],
+  ['approach', 'Approach or methodology'],
+  ['finalResults', 'Final results'],
+  ['individualContribution', 'Individual contribution'],
+  ['supportingInformation', 'Supporting information'],
+];
+
+export function EvaluationDetail({ id, go, extra }) {
+  const state = useResource(`/admin/evaluations/${encodeURIComponent(id)}`);
+  const action = useAction();
+  const [form, setForm] = useState(null);
+  const [moving, setMoving] = useState(null);
+  const d = state.data;
+  useEffect(() => {
+    if (!d) return;
+    const e = d.evaluation;
+    setForm({
+      solutionQuality: e?.solutionQuality ?? '',
+      relevance: e?.relevance ?? '',
+      studentContribution: e?.studentContribution ?? '',
+      internalNotes: e?.internalNotes ?? '',
+      outcome: e?.outcome ?? '',
+    });
+  }, [d?.evaluation?.revision, d?.application?.id]);
+  const { mine } = fieldErrors(action.error, [...SCORE_KEYS, 'outcome', 'internalNotes']);
+  const save = (event) => {
+    event.preventDefault();
+    const body = {
+      ...form,
+      ...Object.fromEntries(SCORE_KEYS.map((k) => [k, form[k] === '' ? null : Number(form[k])])),
+    };
+    action.run(async () => {
+      await mutate(`/admin/evaluations/${encodeURIComponent(id)}`, body, 'PUT');
+      state.refresh();
+    }, 'OSF evaluation saved. It stays internal to OSF.');
+  };
+  const move = () =>
+    action.run(async () => {
+      await mutate(`/admin/applications/${encodeURIComponent(id)}/status`, { status: moving });
+      setMoving(null);
+      state.refresh();
+    }, `Status changed to ${stateOf('application', moving).text}. The student is notified.`);
+  return (
+    <>
+      <PageHeader
+        title="Evaluate submission"
+        description="Score the three FRD criteria, keep internal notes, and record the outcome. Students never see this page or its data."
+        icon="check"
+        action={
+          <button type="button" className="ap-btn" onClick={() => go('/admin/evaluations')}>
+            Back to evaluation list
+          </button>
+        }
+      />
+      <Toast error={!moving && action.error && !Object.keys(mine).length && action.error} message={action.message} />
+      <Region state={state} shape="form" rows={8}>
+        {() => (
+          <div className="ap-grid-2">
+            <div>
+              <Card title={d.submission.projectTitle || 'Submission'}>
+                <dl className="ap-dl">
+                  <div>
+                    <dt>Submission ID</dt>
+                    <dd className="tabular-nums">{d.submission.submissionCode || '—'}</dd>
+                  </div>
+                  <div>
+                    <dt>Student</dt>
+                    <dd>{d.student.fullName || '—'}</dd>
+                  </div>
+                  <div>
+                    <dt>Challenge</dt>
+                    <dd>
+                      {d.challenge?.title} <small className="ap-muted">· {d.company.name}</small>
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Status</dt>
+                    <dd>
+                      <StatusPill kind="application" value={d.application.status} />
+                    </dd>
+                  </div>
+                  <div>
+                    <dt>Submitted</dt>
+                    <dd>
+                      {formatDate(d.submission.submittedAt, true)} · {d.submission.versionCount} version
+                      {d.submission.versionCount === 1 ? '' : 's'} kept
+                    </dd>
+                  </div>
+                </dl>
+                {WORK.filter(([k]) => d.submission[k]).map(([k, label]) => (
+                  <section key={k}>
+                    <h3>{label}</h3>
+                    <p style={{ whiteSpace: 'pre-wrap' }}>{d.submission[k]}</p>
+                  </section>
+                ))}
+                <ul>
+                  {[
+                    ['githubUrl', 'GitHub or project URL'],
+                    ['deployedUrl', 'Live demo'],
+                    ['videoUrl', 'Video demonstration'],
+                  ]
+                    .filter(([k]) => d.submission[k])
+                    .map(([k, label]) => (
+                      <li key={k}>
+                        <a href={d.submission[k]} target="_blank" rel="noopener noreferrer">
+                          {label}
+                        </a>
+                      </li>
+                    ))}
+                  {d.submission.file && (
+                    <li>
+                      <a href={`/api/admin/evaluations/${encodeURIComponent(id)}/file`} download>
+                        Supporting document: {d.submission.file.name}
+                      </a>
+                    </li>
+                  )}
+                </ul>
+              </Card>
+              <Card title="Challenge">
+                <p style={{ whiteSpace: 'pre-wrap' }}>{d.challenge?.taskDescription}</p>
+                {d.challenge?.objective && <p>Objective: {d.challenge.objective}</p>}
+                <p>Deliverables: {d.challenge?.expectedDeliverables}</p>
+              </Card>
+              {extra?.(d, state.refresh)}
+            </div>
+            <div>
+              <Card title="OSF scoring">
+                {!d.evaluable && (
+                  <p className="ap-muted" role="status">
+                    Scoring is open from submission until the shortlist decision. The record below is
+                    read-only now.
+                  </p>
+                )}
+                {form && (
+                  <form onSubmit={save} noValidate>
+                    <ErrorSummary errors={mine} />
+                    {d.criteria.map((c) => (
+                      <FormField
+                        key={c.id}
+                        name={c.id}
+                        label={`${c.name} (0 to ${c.maximum})`}
+                        type="number"
+                        inputMode="numeric"
+                        min={0}
+                        step={1}
+                        required
+                        disabled={!d.evaluable}
+                        value={form[c.id]}
+                        error={mine[c.id]}
+                        validate={(v) =>
+                          /^(10|[0-9])$/.test(String(v).trim()) ? '' : `${c.name} must be a whole number from 0 to ${c.maximum}.`
+                        }
+                        onChange={(e) => setForm((f) => ({ ...f, [c.id]: e.target.value }))}
+                      />
+                    ))}
+                    <p className="tabular-nums">
+                      Total:{' '}
+                      {SCORE_KEYS.every((k) => form[k] !== '')
+                        ? SCORE_KEYS.reduce((s, k) => s + Number(form[k]), 0)
+                        : '—'}{' '}
+                      / 30
+                    </p>
+                    <Select
+                      label="Outcome"
+                      value={form.outcome}
+                      disabled={!d.evaluable}
+                      onChange={(e) => setForm((f) => ({ ...f, outcome: e.target.value }))}
+                      options={[['', 'Choose an outcome'], ...d.outcomes.map((o) => [o, OUTCOMES[o]?.[1] || o])]}
+                    />
+                    {mine.outcome && (
+                      <p role="alert" className="osf-inline-error">
+                        {mine.outcome}
+                      </p>
+                    )}
+                    <FormField
+                      name="internalNotes"
+                      label="Internal OSF notes"
+                      as="textarea"
+                      rows={5}
+                      max={5000}
+                      disabled={!d.evaluable}
+                      hint="Never shown to the student or the company."
+                      value={form.internalNotes}
+                      error={mine.internalNotes}
+                      onChange={(e) => setForm((f) => ({ ...f, internalNotes: e.target.value }))}
+                    />
+                    {d.evaluable && (
+                      <button type="submit" className="ap-btn ap-btn-primary" disabled={action.busy}>
+                        {action.busy ? 'Saving…' : 'Save evaluation'}
+                      </button>
+                    )}
+                    {d.evaluation && (
+                      <p className="ap-muted">
+                        Last saved {formatDate(d.evaluation.evaluatedAt, true)}
+                      </p>
+                    )}
+                  </form>
+                )}
+              </Card>
+              <Card title="Status">
+                <p>
+                  Current: <StatusPill kind="application" value={d.application.status} />
+                </p>
+                {d.allowedStatuses.length ? (
+                  <div className="ap-actions">
+                    {d.allowedStatuses.map((s) => (
+                      <button key={s} type="button" className="ap-btn ap-btn-outline" onClick={() => setMoving(s)}>
+                        Move to {stateOf('application', s).text}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="ap-muted">No further OSF status change is available.</p>
+                )}
+              </Card>
+            </div>
+          </div>
+        )}
+      </Region>
+      {moving && (
+        <ConfirmDialog
+          title={`Move to ${stateOf('application', moving).text}?`}
+          busy={action.busy}
+          error={action.error?.message}
+          onCancel={() => setMoving(null)}
+          onConfirm={move}
+        >
+          <p>The student is notified of this status change immediately.</p>
+        </ConfirmDialog>
+      )}
+    </>
+  );
+}

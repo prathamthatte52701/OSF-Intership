@@ -1,0 +1,131 @@
+import express from 'express';
+import { InputError } from './validation.js';
+import { sendSubmissionFile } from './platform.js';
+import { ADMIN_SET_STATUSES, APPLICATION_STATUSES, STATUS_TRANSITIONS } from './applicationStatus.js';
+
+// FRD section 6, decisions D2/D3: OSF (existing admins) evaluates every submission. OSF scores live in
+// their own collection, never in the company-facing `evaluations`, so neither side can leak into the other.
+const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const escaped = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const OSF_CRITERIA = Object.freeze({ solutionQuality: 'Solution quality', relevance: 'Relevance', studentContribution: 'Student contribution' });
+export const OSF_OUTCOMES = Object.freeze(['RECOMMEND_SHORTLIST', 'DO_NOT_SHORTLIST', 'NEEDS_CLARIFICATION']);
+const MAX_SCORE = 10;
+const EVALUABLE = ['SUBMITTED', 'UNDER_REVIEW', 'CROSS_QUESTIONING'];
+const LISTED = APPLICATION_STATUSES.slice(APPLICATION_STATUSES.indexOf('SUBMITTED')).filter(s => !['WITHDRAWN', 'EXPIRED'].includes(s));
+
+const evaluationView = e => e && ({ solutionQuality: e.solution_quality, relevance: e.relevance, studentContribution: e.student_contribution, total: e.total,
+  maximum: MAX_SCORE * 3, internalNotes: e.internal_notes || '', outcome: e.outcome, evaluatedBy: e.evaluated_by, evaluatedAt: e.evaluated_at, revision: e.revision });
+const submissionView = s => s && ({ submissionCode: s.submission_code ?? null, projectTitle: s.project_title ?? null, solutionDescription: s.solution_description ?? null,
+  approach: s.approach ?? null, finalResults: s.final_results ?? null, githubUrl: s.github_url ?? null, deployedUrl: s.deployed_url ?? null, videoUrl: s.video_url ?? null,
+  individualContribution: s.individual_contribution ?? null, supportingInformation: s.supporting_information ?? null, submittedAt: s.submitted_at ?? null, updatedAt: s.updated_at ?? null });
+
+function scoreInput(body) {
+  const fields = {}, out = {};
+  for (const [key, label] of Object.entries(OSF_CRITERIA)) {
+    const v = body?.[key];
+    if (!Number.isInteger(v) || v < 0 || v > MAX_SCORE) fields[key] = `${label} must be a whole number from 0 to ${MAX_SCORE}.`;
+    else out[key] = v;
+  }
+  if (!OSF_OUTCOMES.includes(body?.outcome)) fields.outcome = 'Choose an evaluation outcome.';
+  const notes = body?.internalNotes ?? '';
+  if (typeof notes !== 'string' || notes.trim().length > 5000) fields.internalNotes = 'Internal notes must be 5000 characters or fewer.';
+  if (Object.keys(fields).length) throw new InputError('Fix the highlighted fields and save again.', 400, { fields });
+  return { ...out, outcome: body.outcome, internalNotes: notes.trim() };
+}
+
+export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
+  const r = express.Router(), C = name => conn.db.collection(name);
+  // A signed-in company or student is told plainly that this is OSF-only (PERMISSION_DENIED), not asked to sign in.
+  const osfOnly = (req, _res, next) => {
+    const cookies = req.headers.cookie || '';
+    if (!/(^|;\s*)osf_admin_session=/.test(cookies) && /(^|;\s*)(osf_session|osf_student_session)=/.test(cookies)) return next(new InputError('OSF evaluation is available to OSF administrators only.', 403));
+    next();
+  };
+  const guard = [osfOnly, adminAuth];
+  r.use('/admin/evaluations', (_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
+
+  async function rows(match, offset, limit) {
+    const total = await C('applications').countDocuments(match);
+    const apps = await C('applications').find(match, { projection: { _id: 1, status: 1, challenge_id: 1, student_id: 1, updated_at: 1 } }).sort({ updated_at: -1, _id: 1 }).skip(offset).limit(limit).toArray();
+    const ids = apps.map(a => a._id), byId = (list, key = '_id') => new Map(list.map(x => [x[key], x]));
+    const subs = byId(await C('submissions').find({ application_id: { $in: ids } }, { projection: { application_id: 1, submission_code: 1, submitted_at: 1 } }).toArray(), 'application_id');
+    const evs = byId(await C('osf_evaluations').find({ application_id: { $in: ids } }, { projection: { application_id: 1, total: 1, outcome: 1, evaluated_at: 1 } }).toArray(), 'application_id');
+    const challenges = byId(await C('challenges').find({ _id: { $in: [...new Set(apps.map(a => a.challenge_id))] } }, { projection: { role_title: 1, company_id: 1 } }).toArray());
+    const companies = byId(await C('companies').find({ _id: { $in: [...new Set([...challenges.values()].map(c => c.company_id))] } }, { projection: { company_name: 1 } }).toArray());
+    const students = byId(await C('students').find({ _id: { $in: apps.map(a => a.student_id) } }, { projection: { full_name: 1 } }).toArray());
+    return { total, rows: apps.map(a => {
+      const c = challenges.get(a.challenge_id), s = subs.get(a._id), e = evs.get(a._id);
+      return { id: a._id, status: a.status, submissionCode: s?.submission_code ?? null, submittedAt: s?.submitted_at ?? null,
+        challenge: { id: a.challenge_id, title: c?.role_title ?? null }, company: { id: c?.company_id ?? null, name: companies.get(c?.company_id)?.company_name ?? null },
+        student: { id: a.student_id, fullName: students.get(a.student_id)?.full_name ?? null },
+        evaluation: e ? { total: e.total, maximum: MAX_SCORE * 3, outcome: e.outcome, evaluatedAt: e.evaluated_at } : null };
+    }) };
+  }
+
+  r.get('/admin/evaluations', guard, route(async (req, res) => {
+    const q = req.query, text = k => (typeof q[k] === 'string' ? q[k].trim().slice(0, 150) : '');
+    const page = Math.max(1, Number.parseInt(q.page, 10) || 1), limit = Math.min(100, Math.max(1, Number.parseInt(q.limit, 10) || 25));
+    const status = text('status');
+    if (status && !LISTED.includes(status)) throw new InputError('Choose a valid status filter.', 400, { fields: { status: 'Choose a valid status filter.' } });
+    // Every application with submitted work is listed automatically; nothing has to be forwarded by hand.
+    const submittedIds = await C('submissions').distinct('application_id', { submitted_at: { $ne: null } });
+    const match = { _id: { $in: submittedIds }, status: status || { $in: LISTED } };
+    if (text('challengeId')) match.challenge_id = text('challengeId');
+    if (text('search')) match.student_id = { $in: await C('students').distinct('_id', { full_name: { $regex: escaped(text('search')), $options: 'i' } }) };
+    if (['true', 'false'].includes(q.evaluated)) {
+      const done = await C('osf_evaluations').distinct('application_id', {});
+      match._id = q.evaluated === 'true' ? { $in: submittedIds.filter(id => done.includes(id)) } : { $in: submittedIds.filter(id => !done.includes(id)) };
+    }
+    const result = await rows(match, (page - 1) * limit, limit);
+    res.json({ evaluations: result.rows, total: result.total, page, limit });
+  }));
+
+  r.get('/admin/evaluations/:id', guard, route(async (req, res) => {
+    const a = await C('applications').findOne({ _id: req.params.id });
+    const sub = a && await C('submissions').findOne({ application_id: a._id, submitted_at: { $ne: null } });
+    if (!a || !sub) throw new InputError('Submission not found.', 404);
+    const [c, student, e, file, versions] = await Promise.all([
+      C('challenges').findOne({ _id: a.challenge_id }), C('students').findOne({ _id: a.student_id }, { projection: { full_name: 1 } }),
+      C('osf_evaluations').findOne({ application_id: a._id }),
+      sub.file_reference ? C('submission_files').findOne({ _id: sub.file_reference, application_id: a._id }, { projection: { original_name: 1, mime_type: 1, size_bytes: 1, created_at: 1 } }) : null,
+      C('submission_versions').countDocuments({ application_id: a._id }),
+    ]);
+    const company = c && await C('companies').findOne({ _id: c.company_id }, { projection: { company_name: 1 } });
+    res.json({
+      application: { id: a._id, status: a.status, statusRevision: a.status_revision ?? 0, individualDeadline: a.individual_deadline ?? null, startedAt: a.started_at ?? null },
+      challenge: c ? { id: c._id, title: c.role_title, domain: c.domain ?? null, taskDescription: c.task_description, objective: c.objective ?? null, expectedDeliverables: c.expected_deliverables ?? null, allowsTeam: Boolean(c.allows_team) } : null,
+      company: { id: c?.company_id ?? null, name: company?.company_name ?? null },
+      student: { id: a.student_id, fullName: student?.full_name ?? null },
+      submission: { ...submissionView(sub), versionCount: versions, file: file ? { id: file._id, name: file.original_name, mimeType: file.mime_type, sizeBytes: file.size_bytes, uploadedAt: file.created_at } : null },
+      evaluation: evaluationView(e) || null,
+      criteria: Object.entries(OSF_CRITERIA).map(([id, name]) => ({ id, name, maximum: MAX_SCORE })), outcomes: OSF_OUTCOMES,
+      evaluable: EVALUABLE.includes(a.status),
+      allowedStatuses: (STATUS_TRANSITIONS[a.status] || []).filter(s => ADMIN_SET_STATUSES.includes(s)),
+    });
+  }));
+
+  // Evaluators read the submitted supporting document (same storage checks as the company and student downloads).
+  r.get('/admin/evaluations/:id/file', guard, route(async (req, res) => {
+    const sub = await C('submissions').findOne({ application_id: req.params.id, submitted_at: { $ne: null }, file_reference: { $ne: null } });
+    sendSubmissionFile(res, sub && await C('submission_files').findOne({ _id: sub.file_reference, application_id: req.params.id }));
+  }));
+
+  r.put('/admin/evaluations/:id', guard, route(async (req, res) => {
+    const input = scoreInput(req.body);
+    const saved = await g.transaction(async opts => {
+      const a = await C('applications').findOne({ _id: req.params.id }, opts);
+      if (!a || !await C('submissions').findOne({ application_id: a._id, submitted_at: { $ne: null } }, opts)) throw new InputError('Submission not found.', 404);
+      if (!EVALUABLE.includes(a.status)) throw new InputError('OSF evaluation is open from submission until the shortlist decision.', 409);
+      const ts = new Date().toISOString(), total = input.solutionQuality + input.relevance + input.studentContribution;
+      const doc = await C('osf_evaluations').findOneAndUpdate({ application_id: a._id }, {
+        $set: { challenge_id: a.challenge_id, solution_quality: input.solutionQuality, relevance: input.relevance, student_contribution: input.studentContribution, total,
+          internal_notes: input.internalNotes, outcome: input.outcome, evaluated_by: req.admin.id, evaluated_at: ts },
+        $inc: { revision: 1 }, $setOnInsert: { _id: a._id, created_at: ts },
+      }, { upsert: true, returnDocument: 'after', ...opts });
+      await g.audit({ role: 'admin', id: req.admin.id }, 'osf_evaluation.save', a._id, { total, outcome: input.outcome }, opts);
+      return doc;
+    });
+    res.json({ evaluation: evaluationView(saved) });
+  }));
+  return r;
+}

@@ -164,3 +164,14 @@ Application dates include applied/accepted/started/submitted/decided/shortlisted
 GET `/policies` returns `{versions:{terms:"2026-12-06",privacy:"2026-12-06"},content}` with full text from docs/POLICIES.md; the old pre-release flag is removed. GET `/registration-options` exposes the same versions. Registration requires both literal true acceptance values and both current version strings; obsolete versions are rejected. The server records both versions and its own acceptance timestamp, ignoring a client-supplied time. Historical database acceptance records are not migrated or rewritten. Existing dynamic consumers (company review, fixture generator and test inputs) inherit POLICIES; the fixture installer is tested only within its existing throwaway test database.
 
 Public `/terms` and `/privacy` show the release date from versions, 14/13 numbered sections and matching anchored TOCs. Full texts are2196/2070 words respectively, with scoped reading/print styles. Account-moderation visibility is distinguished from the restricted read-only application oversight DTOs; no new data visibility is introduced. No fixed unenforced retention period, invented office location, named officer or registration number is stated.
+
+
+## OSF evaluation (FRD section 6, decisions D2/D3; `server/osfEvaluation.js`)
+
+Admin session only. A signed-in company or student gets 403 `PERMISSION_DENIED`; no session gets 401.
+OSF scores live in `osf_evaluations` (unique `application_id`), separate from the company `evaluations`, so neither record can reach the other side.
+
+- GET `/admin/evaluations?page&limit(≤100)&search&status&challengeId&evaluated=true|false` — every application with a submitted submission (statuses SUBMITTED onward, not WITHDRAWN/EXPIRED), newest first: `{evaluations:[{id,status,submissionCode,submittedAt,challenge{id,title},company{id,name},student{id,fullName},evaluation{total,maximum,outcome,evaluatedAt}|null}],total,page,limit}`. Unknown status 400.
+- GET `/admin/evaluations/:applicationId` — application, challenge, student name, all nine submission fields + file metadata (no storage key) + version count, OSF evaluation, criteria, outcomes, `evaluable`, `allowedStatuses`. Never includes company `internal_notes` or `candidate_notes`.
+- GET `/admin/evaluations/:applicationId/file` — the submitted supporting document.
+- PUT `/admin/evaluations/:applicationId` `{solutionQuality, relevance, studentContribution: integer 0–10, outcome: RECOMMEND_SHORTLIST|DO_NOT_SHORTLIST|NEEDS_CLARIFICATION, internalNotes?: ≤5000}` — open while SUBMITTED, UNDER_REVIEW or CROSS_QUESTIONING (else 409); upsert, total out of 30, one audit row `osf_evaluation.save` (total + outcome, never notes). Not a status change, so no student notification. Status moves use POST `/admin/applications/:id/status`.

@@ -137,3 +137,8 @@ Item 3: POST `/api/student/applications/:id/start` now requires literal `{accept
 Item1 admin session only: POST `/api/admin/challenges/:id/close` (required reason, transactional PUBLISHED/PAUSED -> CLOSED); GET `/api/admin/applications` (filters/pagination); GET `/api/admin/applications/:id` (safe detail + submission metadata); GET `/api/admin/export/applications.csv`; GET `/api/admin/export/challenges.csv` (filtered5000-row cap, formula-safe, audited). Live GET `/api/admin/challenges` moved from governance.js to adminControls.js and retains legacy rows with filters/pagination/closure metadata. Company challenge DTOs add closedBy/closedReason/closedAt where present. See API_CONTRACT.md for precise privacy and error shapes.
 
 Item6: GET `/api/policies` reads docs/POLICIES.md and returns current release versions/content without the obsolete pre-release flag. GET `/api/registration-options` and POST `/api/registrations` use the same POLICIES constants. Both current versions and explicit acceptances are required; acceptance time is server-generated. Public policy pages provide date, numbered sections and anchored TOCs.
+
+| GET | `/api/admin/evaluations` | `server/osfEvaluation.js` |
+| GET | `/api/admin/evaluations/:id` | `server/osfEvaluation.js` |
+| GET | `/api/admin/evaluations/:id/file` | `server/osfEvaluation.js` |
+| PUT | `/api/admin/evaluations/:id` | `server/osfEvaluation.js` |

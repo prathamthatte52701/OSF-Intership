@@ -12,6 +12,7 @@ export const NAV = [
       { title: 'Overview', path: '/admin', icon: 'grid' },
       { title: 'Challenge monitor', path: '/admin/challenges', icon: 'flag' },
       { title: 'Applications', path: '/admin/applications', icon: 'file' },
+      { title: 'OSF evaluation', path: '/admin/evaluations', icon: 'check' },
       { title: 'Audit trail', path: '/admin/audit', icon: 'list' },
     ],
   },

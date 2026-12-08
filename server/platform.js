@@ -160,7 +160,7 @@ async function publicFileMetadata(applications, applicationId, fileId) {
   return file ? { id: file.id, name: file.original_name, mimeType: file.mime_type, sizeBytes: file.size_bytes, uploadedAt: file.created_at } : null;
 }
 
-function sendSubmissionFile(res, file) {
+export function sendSubmissionFile(res, file) {
   if (!file || !/^[a-f0-9]{32}\.[a-z0-9]{1,8}$/.test(file.storage_key)) throw new InputError('Submission file not found.', 404);
   const path = resolve(uploadDir, file.storage_key);
   if (dirname(path) !== uploadDir) throw new InputError('Submission file not found.', 404);
