@@ -118,20 +118,18 @@ test('students cannot reach admin evaluation records nor change their own status
 
 test('every route-reachable application status write goes through the guarded helper', () => {
   // Any write that sets an application status outside the helper would skip the notification and audit
-  // FRD section 11 requires. The two legacy repository writers below are not reachable from any route.
+  // FRD section 11 requires. Legacy repository writers have been removed; no exemptions remain.
   const root = fileURLToPath(new URL('..', import.meta.url));
   const files = [];
   const walk = dir => { for (const e of readdirSync(dir, { withFileTypes: true })) { if (['test', 'testSupport', 'scripts', 'node_modules', 'uploads', 'data'].includes(e.name)) continue; const p = join(dir, e.name); if (e.isDirectory()) walk(p); else if (p.endsWith('.js')) files.push(p); } };
   walk(root);
   const allowed = [/applicationStatus\.js$/, /companyStage\.js$/];
-  const legacy = ["async markInProgress(id, ts)", "status: 'PENDING', created_at: appliedAt"];
   const offenders = [];
   for (const file of files) {
     if (allowed.some(r => r.test(file))) continue;
     readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
       if (!/applications'\)|\bapps\./.test(line) || !/(updateOne|updateMany|findOneAndUpdate|insertOne)\(/.test(line)) return;
       if (!/\$set:\s*\{[^}]*\bstatus\s*:/.test(line) && !/insertOne\([^)]*\bstatus\s*:/.test(line)) return;
-      if (legacy.some(l => line.includes(l))) return;
       offenders.push(`${file}:${i + 1}`);
     });
   }

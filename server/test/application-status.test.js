@@ -6,7 +6,8 @@ import { workflowFixture } from '../testSupport/workflowFixture.js';
 import { APPLICATION_STATUSES, LEGACY_APPLICATION_STATUSES } from '../applicationStatus.js';
 import { APPLICATION_STATUSES as CLIENT_STATUSES } from '../../client/src/ui/applicationStatus.js';
 import { migrateApplicationStatus } from '../scripts/migrate-application-status.js';
-import { createApplicationsRepo } from '../repositories/mongo/applications.js';
+import { createWorkflowRepo } from '../repositories/mongo/workflow.js';
+import { createGovernanceRepo } from '../repositories/mongo/governance.js';
 import { newId } from '../security.js';
 process.env.NODE_ENV = 'test';
 process.env.OTP_HMAC_SECRET = 'application-status-test-only-secret-32ch';
@@ -29,12 +30,13 @@ test('one vocabulary: server list has no retired spelling and the client mirror 
 });
 
 test('every application writer uses the canonical status', { skip }, async () => {
-  const f = await workflowFixture(db), student = newId();
-  await db.collection('students').insertOne({ _id: student, account_id: newId(), full_name: 'Second Student' });
-  const result = await createApplicationsRepo({ db }).apply({ id: newId(), challengeId: f.challenge, studentId: student, now: Date.now() });
-  assert.equal(result.status, 'OK');
-  assert.equal(result.application.status, 'PENDING');
-  assert.equal((await db.collection('applications').findOne({ _id: result.application.id })).status, 'PENDING');
+  const f = await workflowFixture(db), student = newId(), account = newId();
+  await db.collection('students').insertOne({ _id: student, account_id: account, full_name: 'Second Student' });
+  await db.collection('student_users').insertOne({ _id: account, email: `${account}@example.test`, email_verified: 1, account_status: 'ACTIVE' });
+  const result = await createWorkflowRepo(mongo, createGovernanceRepo(mongo)).accept(f.challenge, student);
+  assert.equal(result.status, 'ACCEPTED');
+  assert.ok(APPLICATION_STATUSES.includes(result.status));
+  assert.equal((await db.collection('applications').findOne({ _id: result._id })).status, 'ACCEPTED');
 });
 
 test('a fresh application counts on the student dashboard and every status filters correctly for admin', { skip }, async () => {

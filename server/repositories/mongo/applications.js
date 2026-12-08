@@ -76,21 +76,6 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
 
   return {
     async isSuspended(challengeId) { const c=await challenges.findOne({_id:challengeId},{projection:{status:1,company_id:1}});return Boolean(c&&(c.status==='SUSPENDED'||await companies.findOne({_id:c.company_id,$or:[{approval_status:'SUSPENDED'},{suspended_at:{$type:'string'}}]},{projection:{_id:1}}))); },
-    // Atomic via the unique (challenge_id, student_id) index (duplicate-key => DUPLICATE); no transaction needed for a single insert.
-    async apply({ id, challengeId, studentId, now }) {
-      const challenge = await challenges.findOne({ _id: challengeId, status: 'PUBLISHED' });
-      if (!challenge) return { status: 'NOT_AVAILABLE' };
-      if (now < Date.parse(challenge.application_opens_at) || now > Date.parse(challenge.application_closes_at)) return { status: 'WINDOW_CLOSED' };
-      const appliedAt = new Date(now).toISOString();
-      const deadline = new Date(now + challenge.individual_task_duration_days * 86400000).toISOString();
-      try {
-        await apps.insertOne({ _id: id, challenge_id: challengeId, student_id: studentId, applied_at: appliedAt, individual_deadline: deadline, status: 'PENDING', created_at: appliedAt, updated_at: appliedAt });
-      } catch (error) {
-        if (error?.code === DUPLICATE) return { status: 'DUPLICATE' };
-        throw error;
-      }
-      return { status: 'OK', application: { id, challengeId, appliedAt, individualDeadline: deadline, status: 'PENDING' } };
-    },
     async getForStudent(id, studentId) { const a=await apps.findOne({ _id: id, student_id: studentId });return a?withId({...a,individual_deadline:effectiveDeadline(a,await challenges.findOne({_id:a.challenge_id}))}):undefined; },
     async getForCompany(id, companyId) {
       const app = await apps.findOne({ _id: id });
@@ -99,7 +84,6 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
       return owns ? withId({...app,individual_deadline:effectiveDeadline(app,owns)}) : undefined;
     },
     async markExpired(id, ts) { return markExpired(id, Number.isFinite(Date.parse(ts)) ? Date.parse(ts) : Date.now()); },
-    async markInProgress(id, ts) { await apps.updateOne({ _id: id }, { $set: { status: 'IN_PROGRESS', updated_at: ts } }); },
     async hasEvaluation(applicationId) { return Boolean(await evaluations.findOne({ application_id: applicationId }, { projection: { _id: 1 } })); },
     async hasSubmitted(applicationId) { return Boolean(await submissions.findOne({ application_id: applicationId, submitted_at: { $ne: null } }, { projection: { _id: 1 } })); },
 
