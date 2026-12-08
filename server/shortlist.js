@@ -3,6 +3,7 @@ import { InputError } from './validation.js';
 import { COMPANY_STAGE_STATUSES, changeApplicationStatus } from './applicationStatus.js';
 import { osfOnly } from './sessions.js';
 import { requireRole } from './governance.js';
+import { applicationVisibility } from './adminVisibility.js';
 
 // FRD section 8. Selection is always an explicit OSF decision: nothing in the code shortlists on its own
 // (not a submission, an assessment mark or a score). The limit is the challenge's shortlist_size (default 10).
@@ -61,7 +62,7 @@ export function createShortlistRouter({ conn, governance: g, adminAuth }) {
   r.get('/admin/challenges/:id/shortlist', osfOnly, adminAuth, route(async (req, res) => {
     const c = await C('challenges').findOne({ _id: req.params.id });
     if (!c) throw new InputError('Challenge not found.', 404);
-    const apps = await C('applications').find({ challenge_id: c._id, status: { $in: [...DECIDABLE, 'NOT_SHORTLISTED', ...HELD] } }).toArray();
+    const apps = await C('applications').find({ ...applicationVisibility(req.admin), challenge_id: c._id, status: { $in: [...DECIDABLE, 'NOT_SHORTLISTED', ...HELD] } }).toArray();
     const ids = apps.map(a => a._id);
     const evs = new Map((await C('osf_evaluations').find({ application_id: { $in: ids } }).toArray()).map(e => [e.application_id, e]));
     const names = new Map((await C('students').find({ _id: { $in: apps.map(a => a.student_id) } }, { projection: { full_name: 1 } }).toArray()).map(s => [s._id, s.full_name]));
@@ -69,7 +70,8 @@ export function createShortlistRouter({ conn, governance: g, adminAuth }) {
     const candidates = apps.map(a => ({ id: a._id, status: a.status, student: { id: a.student_id, fullName: names.get(a.student_id) ?? null },
       evaluation: evs.get(a._id) ? { total: evs.get(a._id).total, maximum: 30, outcome: evs.get(a._id).outcome } : null, answeredQuestions: answered.has(a._id) }))
       .sort((x, y) => (y.evaluation?.total ?? -1) - (x.evaluation?.total ?? -1));
-    res.json({ challenge: { id: c._id, title: c.role_title, shortlistSize: c.shortlist_size ?? DEFAULT_SHORTLIST_SIZE }, shortlistedCount: apps.filter(a => HELD.includes(a.status)).length, candidates });
+    const shortlistedCount = await C('applications').countDocuments({ challenge_id: c._id, status: { $in: HELD } });
+    res.json({ challenge: { id: c._id, title: c.role_title, shortlistSize: c.shortlist_size ?? DEFAULT_SHORTLIST_SIZE }, shortlistedCount, candidates });
   }));
   r.post('/admin/challenges/:id/shortlist', osfOnly, adminAuth, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (req, res) => {
     if (!await C('challenges').findOne({ _id: req.params.id }, { projection: { _id: 1 } })) throw new InputError('Challenge not found.', 404);

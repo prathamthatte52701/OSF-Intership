@@ -5,6 +5,7 @@ import { roundView } from './crossQuestions.js';
 import { ADMIN_SET_STATUSES, STATUS_TRANSITIONS } from './applicationStatus.js';
 import { osfOnly } from './sessions.js';
 import { ADMIN_ROLES, requireRole } from './governance.js';
+import { applicationVisibility, lockVisibleApplication } from './adminVisibility.js';
 
 // FRD section 6, decisions D2/D3: OSF (existing admins) evaluates every submission. OSF scores live in
 // their own collection, never in the company-facing `evaluations`, so neither side can leak into the other.
@@ -95,7 +96,7 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
     const status = text('status');
     if (status && !LISTED.includes(status)) throw new InputError('Choose a valid status filter.', 400, { fields: { status: 'Choose a valid status filter.' } });
     // Every application with submitted work is listed automatically; nothing has to be forwarded by hand.
-    const match = { status: status || { $in: LISTED } };
+    const match = { ...applicationVisibility(req.admin), status: status || { $in: LISTED } };
     if (text('challengeId')) match.challenge_id = text('challengeId');
     if (text('evaluatorId')) match.assigned_evaluator_id = text('evaluatorId') === 'unassigned' ? null : text('evaluatorId');
     const stages = [{ $match: match }, { $project: { _id: 1, status: 1, challenge_id: 1, student_id: 1, updated_at: 1, assigned_evaluator_id: 1 } },
@@ -116,7 +117,7 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
   }));
 
   r.get('/admin/evaluations/:id', guard, route(async (req, res) => {
-    const a = await C('applications').findOne({ _id: req.params.id });
+    const a = await C('applications').findOne({ _id: req.params.id, ...applicationVisibility(req.admin) });
     const sub = a && await C('submissions').findOne({ application_id: a._id, submitted_at: { $ne: null } });
     if (!a || !sub) throw new InputError('Submission not found.', 404);
     const [c, student, e, file, versions, rounds] = await Promise.all([
@@ -146,6 +147,8 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
 
   // Evaluators read the submitted supporting document (same storage checks as the company and student downloads).
   r.get('/admin/evaluations/:id/file', guard, route(async (req, res) => {
+    const a = await C('applications').findOne({ _id: req.params.id, ...applicationVisibility(req.admin) }, { projection: { _id: 1 } });
+    if (!a) throw new InputError('Submission not found.', 404);
     const sub = await C('submissions').findOne({ application_id: req.params.id, submitted_at: { $ne: null }, file_reference: { $ne: null } });
     sendSubmissionFile(res, sub && await C('submission_files').findOne({ _id: sub.file_reference, application_id: req.params.id }));
   }));
@@ -153,7 +156,7 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
   r.put('/admin/evaluations/:id', guard, route(async (req, res) => {
     const input = scoreInput(req.body);
     const saved = await g.transaction(async opts => {
-      const a = await C('applications').findOne({ _id: req.params.id }, opts);
+      const a = await lockVisibleApplication(conn.db, req.params.id, req.admin, opts);
       if (!a || !await C('submissions').findOne({ application_id: a._id, submitted_at: { $ne: null } }, opts)) throw new InputError('Submission not found.', 404);
       if (!EVALUABLE.includes(a.status)) throw new InputError('OSF evaluation is open from submission until the shortlist decision.', 409);
       const ts = new Date().toISOString(), total = input.solutionQuality + input.relevance + input.studentContribution;

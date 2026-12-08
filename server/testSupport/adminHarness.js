@@ -12,8 +12,8 @@ export async function adminHarness() {
   const server = createServer(app); await new Promise(r => server.listen(0, '127.0.0.1', r));
   test.after(async () => { server.closeAllConnections(); await new Promise(r => server.close(r)); await closeDatabase(); await conn.drop(); });
   let ip = 0;
-  async function api(path, { method = 'GET', cookie, body } = {}) {
-    const res = await fetch(`http://127.0.0.1:${server.address().port}/api${path}`, { method, headers: { 'content-type': 'application/json', 'x-forwarded-for': `198.51.100.${++ip % 240 + 1}`, ...(cookie ? { cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  async function api(path, { method = 'GET', cookie, body, rawBody, headers = {} } = {}) {
+    const res = await fetch(`http://127.0.0.1:${server.address().port}/api${path}`, { method, headers: { 'content-type': 'application/json', 'x-forwarded-for': `198.51.100.${++ip % 240 + 1}`, ...(cookie ? { cookie } : {}), ...headers }, ...(rawBody !== undefined ? { body: rawBody } : body === undefined ? {} : { body: JSON.stringify(body) }) });
     const text = await res.text(); let parsed; try { parsed = JSON.parse(text); } catch { parsed = text; }
     return { status: res.status, body: parsed, text };
   }

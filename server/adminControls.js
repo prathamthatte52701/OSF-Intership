@@ -6,6 +6,7 @@ import { effectiveDeadline, isActiveChallenge, isExpiredChallenge } from './work
 import { ADMIN_SET_STATUSES, changeApplicationStatus } from './applicationStatus.js';
 import { assertShortlistRoom } from './shortlist.js';
 import { ADMIN_ROLES, requireRole } from './governance.js';
+import { applicationVisibility, lockVisibleApplication } from './adminVisibility.js';
 
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const EXPORT_LIMIT = 5000;
@@ -39,8 +40,8 @@ const join = (from, localField, fields, as) => ({ $lookup: { from, localField, f
 export function createAdminControlsRouter({ conn, governance: g, adminAuth }) {
   const r = express.Router(), C = name => conn.db.collection(name);
   r.use('/admin', (_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
-  async function applications(f, offset, limit, id) {
-    const match = { ...dateFilter(f, 'applied_at'), ...(id ? { _id: id } : {}), ...(f.challengeId ? { challenge_id: f.challengeId } : {}), ...(f.status ? { status: f.status } : {}), ...(f.outcome ? { candidate_outcome: f.outcome } : {}) };
+  async function applications(f, offset, limit, id, admin) {
+    const match = { ...applicationVisibility(admin), ...dateFilter(f, 'applied_at'), ...(id ? { _id: id } : {}), ...(f.challengeId ? { challenge_id: f.challengeId } : {}), ...(f.status ? { status: f.status } : {}), ...(f.outcome ? { candidate_outcome: f.outcome } : {}) };
     const pipeline = [
       { $match: match },
       join('challenges', 'challenge_id', { _id: 1, company_id: 1, role_title: 1, status: 1, overall_deadline: 1 }, 'ch'),
@@ -100,9 +101,9 @@ export function createAdminControlsRouter({ conn, governance: g, adminAuth }) {
     res.json({ challenge: closed });
   }));
   r.get('/admin/challenges', adminAuth, route(async (req, res) => { const p = pagination(req.query, 100), result = await challenges(filters(req.query), p.offset, p.limit); res.json({ challenges: result.rows, total: result.total, page: p.page, limit: p.limit }); }));
-  r.get('/admin/applications', adminAuth, route(async (req, res) => { const p = pagination(req.query), result = await applications(filters(req.query), p.offset, p.limit); res.json({ applications: result.rows, total: result.total, page: p.page, limit: p.limit }); }));
+  r.get('/admin/applications', adminAuth, route(async (req, res) => { const p = pagination(req.query), result = await applications(filters(req.query), p.offset, p.limit, undefined, req.admin); res.json({ applications: result.rows, total: result.total, page: p.page, limit: p.limit }); }));
   r.get('/admin/applications/:id', adminAuth, route(async (req, res) => {
-    const result = await applications({}, 0, 1, req.params.id), a = result.rows[0];
+    const result = await applications({}, 0, 1, req.params.id, req.admin), a = result.rows[0];
     if (!a) throw new InputError('Application not found.', 404);
     const s = await C('submissions').findOne({ application_id: a.id, submitted_at: { $ne: null } }, { projection: { _id: 1, submitted_at: 1, updated_at: 1, file_reference: 1 } });
     const file = s?.file_reference && await C('submission_files').findOne({ _id: s.file_reference, application_id: a.id }, { projection: { _id: 1, mime_type: 1, size_bytes: 1, created_at: 1 } });
@@ -113,7 +114,8 @@ export function createAdminControlsRouter({ conn, governance: g, adminAuth }) {
     const to = req.body?.status;
     if (!ADMIN_SET_STATUSES.includes(to)) throw new InputError('Choose a status OSF sets.', 400, { fields: { status: 'Choose a status OSF sets.' } });
     const a = await g.transaction(async opts => {
-      if (to === 'SHORTLISTED') { const app = await C('applications').findOne({ _id: req.params.id }, opts); if (app && app.status !== 'SHORTLISTED') await assertShortlistRoom(conn.db, app.challenge_id, 1, opts); }
+      const app = await lockVisibleApplication(conn.db, req.params.id, req.admin, opts);
+      if (to === 'SHORTLISTED' && app.status !== 'SHORTLISTED') await assertShortlistRoom(conn.db, app.challenge_id, 1, opts);
       return changeApplicationStatus({ db: conn.db, g }, req.params.id, to, { role: 'admin', id: req.admin.id }, opts);
     });
     res.json({ application: { id: a._id, status: a.status, statusRevision: a.status_revision, statusChangedAt: a.status_changed_at } });

@@ -4,6 +4,7 @@ import { InputError } from './validation.js';
 import { changeApplicationStatus } from './applicationStatus.js';
 import { newId } from './security.js';
 import { osfOnly } from './sessions.js';
+import { lockVisibleApplication } from './adminVisibility.js';
 
 // FRD section 7: conditional cross-questioning. Only OSF admins ask; the student answers their own
 // questions until the response deadline; answers then stand as recorded. Every round is retained.
@@ -33,7 +34,7 @@ export function createCrossQuestionRouter({ conn, governance: g, adminAuth, stud
   r.post('/admin/evaluations/:id/questions', osfOnly, adminAuth, route(async (req, res) => {
     const input = questionInput(req.body);
     const round = await g.transaction(async opts => {
-      const a = await C('applications').findOne({ _id: req.params.id }, opts);
+      const a = await lockVisibleApplication(conn.db, req.params.id, req.admin, opts);
       if (!a) throw new InputError('Application not found.', 404);
       if (a.status !== 'UNDER_REVIEW') throw new InputError('Questions can be sent while the submission is under review.', 409);
       const last = await C('cross_questions').find({ application_id: a._id }, opts).sort({ round: -1 }).limit(1).next();
