@@ -9,7 +9,6 @@ import {
   SkillVerificationPage,
   AssessmentPage,
   MyApplicationsPage,
-  StudentOverviewPage,
   StudentProfilePage,
 } from './StudentPages.jsx';
 import StudentChallengeDetail from './StudentChallengeDetail.jsx';

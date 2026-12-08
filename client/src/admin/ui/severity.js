@@ -28,12 +28,13 @@ const STATES = {
   },
   student: { ACTIVE: ['success', 'Active'], SUSPENDED: ['critical', 'Suspended'] },
   application: {
-    APPLIED: ['info', 'Applied'],
+    PENDING: ['info', 'Pending'],
     ACCEPTED: ['partial', 'Accepted'],
     IN_PROGRESS: ['info', 'In progress'],
     SUBMITTED: ['success', 'Submitted'],
     WITHDRAWN: ['warning', 'Withdrawn'],
     REJECTED: ['high', 'Rejected'],
+    EXPIRED: ['warning', 'Expired'],
   },
   request: {
     PENDING_ADMIN: ['warning', 'Pending admin'],

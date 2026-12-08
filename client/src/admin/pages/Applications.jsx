@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { useResource, formatDate } from '../../workspace/api.js';
 import { Field, Select } from '../../workspace/UI.jsx';
 import ExportCsv from '../ui/ExportCsv.jsx';
+import { APPLICATION_STATUSES } from '../../ui/applicationStatus.js';
 import {
   Card,
   DataTable,
@@ -12,7 +13,7 @@ import {
   StatusPill,
 } from '../ui/kit.jsx';
 
-const STATUSES = ['PENDING', 'APPLIED', 'ACCEPTED', 'IN_PROGRESS', 'SUBMITTED', 'WITHDRAWN', 'REJECTED'];
+const STATUSES = APPLICATION_STATUSES;
 const OUTCOMES = ['SHORTLISTED', 'SELECTED', 'NOT_SELECTED'];
 
 function buildQuery(params) {

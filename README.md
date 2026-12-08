@@ -128,6 +128,12 @@ node server/scripts/development-data.js
 node server/scripts/development-data.js --database=osf_dev_local --execute
 ```
 
+Application statuses use one vocabulary (`server/applicationStatus.js`). Older data may still hold the retired `APPLIED` spelling; rewrite it to `PENDING` with the idempotent migration (safe to run twice, touches no other status), against the database named in the process environment:
+
+```powershell
+node server/scripts/migrate-application-status.js
+```
+
 A named `osf_dev_*`, `osf_demo_*` or `osf_test_*` target is explicit development context. The default database named `test` is accepted only with the exact known legacy OSF demo fingerprint or its OSF development marker. An arbitrary database marker does not authorize production cleanup. Backups are kept under ignored `server/data/backups/`; credentials only in ignored `server/data/development-credentials.json`, never terminal output or Git. Verify the manifest/database name before any manual restore and restore only to an isolated development database.
 
 ## Code and handoff

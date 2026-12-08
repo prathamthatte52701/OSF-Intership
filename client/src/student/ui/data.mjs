@@ -39,7 +39,6 @@ export const severity = {
 };
 export const statusMap = {
   PENDING: ['warning', 'Pending'],
-  APPLIED: ['warning', 'Applied'],
   ACCEPTED: ['success', 'Accepted'],
   IN_PROGRESS: ['info', 'In progress'],
   SUBMITTED: ['info', 'Submitted'],

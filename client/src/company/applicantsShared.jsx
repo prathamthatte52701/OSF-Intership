@@ -2,10 +2,13 @@ import React from 'react';
 import './applicants.css';
 
 export const STATUS = {
-  APPLIED: { label: 'Applied', tone: 'neutral' },
+  PENDING: { label: 'Pending', tone: 'neutral' },
+  ACCEPTED: { label: 'Accepted', tone: 'success' },
   IN_PROGRESS: { label: 'In progress', tone: 'warning' },
   SUBMITTED: { label: 'Submitted', tone: 'success' },
   EXPIRED: { label: 'Expired', tone: 'neutral' },
+  REJECTED: { label: 'Rejected', tone: 'warning' },
+  WITHDRAWN: { label: 'Withdrawn', tone: 'neutral' },
 };
 
 export function StatusPill({ status }) {

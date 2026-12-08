@@ -61,7 +61,7 @@ test('talent discovery: ranking, pagination, visibility, saved note', { skip }, 
   const ids = body => body.students.map(s => s.id).sort();
   const t0 = now();
   await db.collection('challenges').insertOne({ _id: 'ch1', company_id: 'c1', role_title: 'Role', task_description: 'Task', required_skills: [], application_opens_at: t0, application_closes_at: t0, individual_task_duration_days: 1, status: 'PUBLISHED', created_at: t0, updated_at: t0 });
-  await db.collection('applications').insertOne({ _id: 'a1', challenge_id: 'ch1', student_id: 'hiddenApplied', applied_at: t0, individual_deadline: t0, status: 'APPLIED', created_at: t0, updated_at: t0 });
+  await db.collection('applications').insertOne({ _id: 'a1', challenge_id: 'ch1', student_id: 'hiddenApplied', applied_at: t0, individual_deadline: t0, status: 'PENDING', created_at: t0, updated_at: t0 });
   assert.deepEqual(ids((await call('/api/company/talent?skills=Rust', c1)).body), ['hiddenApplied', 'shown']); // visible shown, hidden excluded, applied included
   assert.deepEqual(ids((await call('/api/company/talent?skills=Rust', c2)).body), ['shown']); // different company: applied student stays hidden
   assert.equal((await call('/api/company/talent/hidden', c1)).status, 404);

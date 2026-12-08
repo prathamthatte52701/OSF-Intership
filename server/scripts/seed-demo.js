@@ -109,7 +109,7 @@ export async function seed(repos, { password, now = Date.now(), hashPassword, ne
   };
   const submission = (application_id, extra) => ins('submissions', { _id: newId(), application_id, github_url: null, deployed_url: null, file_reference: null, supporting_information: null, ...extra });
   const submit = (a, extra) => submission(a, { submitted_at: at(now - DAY), created_at: at(now - DAY), updated_at: ts, ...extra });
-  apply(0, 0, 'APPLIED', 1, 6);
+  apply(0, 0, 'PENDING', 1, 6);
   const draft = apply(0, 1, 'IN_PROGRESS', 2, 5);
   submission(draft, { github_url: 'https://github.com/rahuldeshmukh/dashboard-wip', supporting_information: 'Draft: layout done, filters pending.', submitted_at: null, created_at: ts, updated_at: ts });
   submit(apply(0, 2, 'SUBMITTED', 4, 3), { deployed_url: 'https://sneha-dashboard.example.test', supporting_information: 'Deployed on a static host; notes in README.' });
@@ -117,8 +117,8 @@ export async function seed(repos, { password, now = Date.now(), hashPassword, ne
   submit(good, { github_url: 'https://github.com/ananyaverma/order-tracker', deployed_url: 'https://order-tracker.example.test', supporting_information: 'Includes tests and setup notes.' });
   ins('evaluations', { _id: newId(), application_id: good, rating: 5, feedback: 'Clean code, great UI polish. Shortlisted for interview.', is_shortlisted: 1, evaluated_by: hrUsers[1], evaluated_at: ts, created_at: ts, updated_at: ts });
   apply(3, 3, 'EXPIRED', 20, -2);
-  apply(6, 1, 'APPLIED', 1, 9);
-  apply(8, 2, 'APPLIED', 2, 4);
+  apply(6, 1, 'PENDING', 1, 9);
+  apply(8, 2, 'PENDING', 2, 4);
   submit(apply(10, 4, 'SUBMITTED', 3, 6), { supporting_information: 'Approach: layered Spring Boot service with validation; endpoints documented in the write-up.' });
 
   ins('saved_students', { _id: newId(), company_id: co[0], student_id: st[0], note: 'Strong React fundamentals; follow up for internship.', created_at: ts });

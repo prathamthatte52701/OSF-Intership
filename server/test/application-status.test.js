@@ -1,0 +1,76 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { skip, useThrowawayDb } from '../testSupport/mongo.js';
+import { workflowFixture } from '../testSupport/workflowFixture.js';
+import { APPLICATION_STATUSES, LEGACY_APPLICATION_STATUSES } from '../applicationStatus.js';
+import { APPLICATION_STATUSES as CLIENT_STATUSES } from '../../client/src/ui/applicationStatus.js';
+import { migrateApplicationStatus } from '../scripts/migrate-application-status.js';
+import { createApplicationsRepo } from '../repositories/mongo/applications.js';
+import { newId } from '../security.js';
+process.env.NODE_ENV = 'test';
+process.env.OTP_HMAC_SECRET = 'application-status-test-only-secret-32ch';
+const mongo = await useThrowawayDb(), db = mongo?.db;
+const { app, closeDatabase } = mongo ? await import('../index.js') : {};
+const server = app && createServer(app);
+if (server) { app.set('trust proxy', 'loopback'); await new Promise(r => server.listen(0, '127.0.0.1', r)); }
+const base = server && `http://127.0.0.1:${server.address().port}/api`; let ip = 0;
+async function api(path, { method = 'GET', cookie, body } = {}) {
+  const res = await fetch(base + path, { method, headers: { 'content-type': 'application/json', 'x-forwarded-for': `198.51.100.${++ip % 240 + 1}`, ...(cookie ? { cookie } : {}) }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null };
+}
+test.after(async () => { if (server) { server.closeAllConnections(); await new Promise(r => server.close(r)); } await closeDatabase?.(); await mongo?.drop(); });
+
+test('one vocabulary: server list has no retired spelling and the client mirror matches it exactly', () => {
+  for (const legacy of Object.keys(LEGACY_APPLICATION_STATUSES)) assert.ok(!APPLICATION_STATUSES.includes(legacy), legacy);
+  assert.ok(APPLICATION_STATUSES.includes('PENDING'));
+  assert.deepEqual([...CLIENT_STATUSES], [...APPLICATION_STATUSES]);
+});
+
+test('every application writer uses the canonical status', { skip }, async () => {
+  const f = await workflowFixture(db), student = newId();
+  await db.collection('students').insertOne({ _id: student, account_id: newId(), full_name: 'Second Student' });
+  const result = await createApplicationsRepo({ db }).apply({ id: newId(), challengeId: f.challenge, studentId: student, now: Date.now() });
+  assert.equal(result.status, 'OK');
+  assert.equal(result.application.status, 'PENDING');
+  assert.equal((await db.collection('applications').findOne({ _id: result.application.id })).status, 'PENDING');
+  const viaRoute = await api(`/student/challenges/${f.challenge}/applications`, { method: 'POST', cookie: f.studentCookie });
+  assert.notEqual(viaRoute.body?.application?.status, 'APPLIED');
+});
+
+test('a fresh application counts on the student dashboard and every status filters correctly for admin', { skip }, async () => {
+  const f = await workflowFixture(db), ts = new Date().toISOString();
+  await db.collection('applications').deleteOne({ _id: f.application });
+  const created = await api(`/student/challenges/${f.challenge}/applications`, { method: 'POST', cookie: f.studentCookie });
+  assert.equal(created.status, 201);
+  assert.equal(created.body.application.status, 'PENDING');
+  const dash = await api('/student/dashboard', { cookie: f.studentCookie });
+  assert.equal(dash.status, 200);
+  assert.equal(dash.body.applied, 1, 'fresh application is counted');
+  const ids = {};
+  for (const status of APPLICATION_STATUSES.filter(s => s !== 'PENDING')) {
+    ids[status] = newId();
+    await db.collection('applications').insertOne({ _id: ids[status], challenge_id: f.challenge, student_id: newId(), status, applied_at: ts, created_at: ts, updated_at: ts });
+  }
+  ids.PENDING = created.body.application.id;
+  for (const status of APPLICATION_STATUSES) {
+    const res = await api(`/admin/applications?challengeId=${f.challenge}&status=${status}`, { cookie: f.adminCookie });
+    assert.equal(res.status, 200, status);
+    assert.deepEqual(res.body.applications.map(a => a.id ?? a._id), [ids[status]], status);
+  }
+});
+
+test('legacy APPLIED rows are stuck until migrated; migration is idempotent and touches nothing else', { skip }, async () => {
+  const f = await workflowFixture(db), legacy = newId(), other = newId(), ts = new Date().toISOString();
+  await db.collection('applications').insertOne({ _id: legacy, challenge_id: f.challenge, student_id: newId(), status: 'APPLIED', applied_at: ts, created_at: ts, updated_at: ts });
+  await db.collection('applications').insertOne({ _id: other, challenge_id: f.challenge, student_id: newId(), status: 'WITHDRAWN', applied_at: ts, created_at: ts, updated_at: ts });
+  assert.equal((await api(`/company/applications/${legacy}/accept`, { method: 'POST', cookie: f.companyCookie, body: {} })).status, 409, 'APPLIED cannot be decided');
+  const before = await db.collection('applications').find({ _id: { $in: [f.application, other] } }).sort({ _id: 1 }).toArray();
+  assert.ok((await migrateApplicationStatus(db)).APPLIED >= 1);
+  assert.equal((await db.collection('applications').findOne({ _id: legacy })).status, 'PENDING');
+  assert.deepEqual(await migrateApplicationStatus(db), { APPLIED: 0 }, 'second run changes nothing');
+  assert.deepEqual(await db.collection('applications').find({ _id: { $in: [f.application, other] } }).sort({ _id: 1 }).toArray(), before);
+  assert.equal(await db.collection('applications').countDocuments({ status: 'APPLIED' }), 0);
+  assert.equal((await api(`/company/applications/${legacy}/accept`, { method: 'POST', cookie: f.companyCookie, body: {} })).status, 200, 'migrated row is decidable');
+});

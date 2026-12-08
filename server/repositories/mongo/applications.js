@@ -61,12 +61,12 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
       const appliedAt = new Date(now).toISOString();
       const deadline = new Date(now + challenge.individual_task_duration_days * 86400000).toISOString();
       try {
-        await apps.insertOne({ _id: id, challenge_id: challengeId, student_id: studentId, applied_at: appliedAt, individual_deadline: deadline, status: 'APPLIED', created_at: appliedAt, updated_at: appliedAt });
+        await apps.insertOne({ _id: id, challenge_id: challengeId, student_id: studentId, applied_at: appliedAt, individual_deadline: deadline, status: 'PENDING', created_at: appliedAt, updated_at: appliedAt });
       } catch (error) {
         if (error?.code === DUPLICATE) return { status: 'DUPLICATE' };
         throw error;
       }
-      return { status: 'OK', application: { id, challengeId, appliedAt, individualDeadline: deadline, status: 'APPLIED' } };
+      return { status: 'OK', application: { id, challengeId, appliedAt, individualDeadline: deadline, status: 'PENDING' } };
     },
     async getForStudent(id, studentId) { const a=await apps.findOne({ _id: id, student_id: studentId });return a?withId({...a,individual_deadline:effectiveDeadline(a,await challenges.findOne({_id:a.challenge_id}))}):undefined; },
     async getForCompany(id, companyId) {
