@@ -51,6 +51,51 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
     await g.transaction(async opts => { const changed=await collection('admin_users').updateOne({ _id: u._id,password_hash:u.password_hash }, { $set: { password_hash: await hashPassword(req.body.newPassword) } }, opts);if(!changed.matchedCount)throw new InputError('Credentials changed. Sign in again.',409);await collection('admin_sessions').deleteMany({ admin_id: u._id }, opts); });
     res.setHeader('Set-Cookie', sessionCookie('admin', '', false, true)); res.json({ changed: true });
   }));
+  const adminView = u => ({ id: u._id, email: u.email, name: u.full_name || u.name || 'OSF Admin', role: adminRole(u), accountStatus: u.account_status, createdAt: u.created_at });
+  // Serialize account-management transactions, including the last-super-admin check.
+  const manageAdmins = (req, fn) => g.transaction(async opts => {
+    await collection('bootstrap_locks').updateOne({ _id: 'admin-management' }, { $inc: { revision: 1 } }, { ...opts, upsert: true });
+    const actor = await collection('admin_users').findOne({ _id: req.admin.id, account_status: 'ACTIVE' }, opts);
+    requireRole('SUPER_ADMIN')({ admin: actor && { role: adminRole(actor) } }, null, error => { if (error) throw error; });
+    return fn(opts);
+  });
+  r.get('/admin/users', adminAuth, requireRole('SUPER_ADMIN'), route(async (_req, res) => {
+    const users = await collection('admin_users').find({}, { projection: { password_hash: 0 } }).sort({ created_at: -1, _id: 1 }).toArray();
+    res.json({ users: users.map(adminView) });
+  }));
+  r.post('/admin/users', adminAuth, requireRole('SUPER_ADMIN'), route(async (req, res) => {
+    const email = field(req.body?.email, 'Email', 3, 254).toLowerCase();
+    const name = field(req.body?.name, 'Name', 1, 100), role = req.body?.role;
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !ADMIN_ROLES.includes(role)) throw new InputError('Supply a valid email and admin role.');
+    if (!validatePassword(req.body?.password)) throw new InputError('Supply a strong password.');
+    const user = { _id: newId(), email, full_name: name, role, account_status: 'ACTIVE', password_hash: await hashPassword(req.body.password), created_at: new Date().toISOString() };
+    try {
+      await manageAdmins(req, async opts => {
+        await collection('admin_users').insertOne(user, opts);
+        await g.audit({ role: 'admin', id: req.admin.id }, 'admin.create', user._id, { new_value: adminView(user) }, opts);
+      });
+    } catch (error) { if (error.code === 11000) throw new InputError('An admin with this email already exists.', 409); throw error; }
+    res.status(201).json({ user: adminView(user) });
+  }));
+  const updateAdmin = (req, deactivate) => manageAdmins(req, async opts => {
+    if (req.params.id === req.admin.id) throw new InputError('You cannot deactivate yourself or change your own role.', 409);
+    const user = await collection('admin_users').findOne({ _id: req.params.id }, opts);
+    if (!user) throw new InputError('Admin not found.', 404);
+    const role = deactivate ? adminRole(user) : req.body?.role;
+    if (!deactivate && !ADMIN_ROLES.includes(role)) throw new InputError('Invalid admin role.');
+    if (user.account_status === 'ACTIVE' && adminRole(user) === 'SUPER_ADMIN' && (deactivate || role !== 'SUPER_ADMIN')) {
+      const count = await collection('admin_users').countDocuments({ account_status: 'ACTIVE', $or: [{ role: 'SUPER_ADMIN' }, { role: { $exists: false } }] }, opts);
+      if (count <= 1) throw new InputError('At least one active Super Admin is required.', 409);
+    }
+    const patch = deactivate ? { account_status: 'INACTIVE' } : { role };
+    await collection('admin_users').updateOne({ _id: user._id }, { $set: patch }, opts);
+    if (deactivate) await collection('admin_sessions').deleteMany({ admin_id: user._id }, opts);
+    const changed = { ...user, ...patch };
+    await g.audit({ role: 'admin', id: req.admin.id }, deactivate ? 'admin.deactivate' : 'admin.role', user._id, { previous_value: adminView(user), new_value: adminView(changed) }, opts);
+    return adminView(changed);
+  });
+  r.post('/admin/users/:id/deactivate', adminAuth, requireRole('SUPER_ADMIN'), route(async (req, res) => res.json({ user: await updateAdmin(req, true) })));
+  r.put('/admin/users/:id/role', adminAuth, requireRole('SUPER_ADMIN'), route(async (req, res) => res.json({ user: await updateAdmin(req, false) })));
   r.get('/company/approval', requireCompanyAuth, route(async (req, res) => {
     const c = await collection('companies').findOne({ _id: req.session.company_id });
     const history = await collection('approval_history').find({ company_id: c._id }).sort({ created_at: -1 }).limit(100).toArray();
