@@ -91,7 +91,9 @@ export function createCrossQuestionRouter({ conn, governance: g, adminAuth, stud
       const revision = (doc.answer_revision ?? 0) + 1;
       const updated = await C('cross_questions').findOneAndUpdate({ _id: doc._id, answer_revision: doc.answer_revision ?? null, response_deadline: { $gt: ts } }, { $set: { answers: clean, answer_revision: revision, updated_at: ts, submitted_at: doc.submitted_at || ts } }, { ...opts, returnDocument: 'after' });
       if (!updated) throw new InputError('The response deadline has passed. Your recorded answers stand.', 409);
-      await g.audit({ role: 'student', id: req.student.student_id }, 'cross_questions.answer', a._id, { round: doc.round, answer_revision: revision }, opts);
+      await g.audit({ role: 'student', id: req.student.student_id }, 'cross_questions.answer', a._id, { round: doc.round, answer_revision: revision,
+        previous_value: { answer_revision: doc.answer_revision ?? 0, submitted_at: doc.submitted_at ?? null, updated_at: doc.updated_at ?? null },
+        new_value: { answer_revision: revision, submitted_at: updated.submitted_at, updated_at: updated.updated_at } }, opts);
       await g.admins('CROSS_QUESTIONS_ANSWERED', `${doc._id}:answers:${revision}`, doc.submitted_at ? 'A student updated their answers to OSF questions.' : 'A student answered OSF questions.', opts, `/admin/evaluations/${a._id}`);
       return roundView(updated, current, last.round);
     });

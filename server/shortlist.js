@@ -53,7 +53,10 @@ export async function decideShortlist({ db, g }, challengeId, body, actor) {
     for (const [id] of plan) if (!DECIDABLE.includes(byId.get(id).status)) throw new InputError('Only submissions under OSF review can be shortlisted or declined.', 409);
     await assertShortlistRoom(db, challengeId, plan.filter(([, to]) => to === 'SHORTLISTED').length, opts);
     for (const [id, to] of plan) await changeApplicationStatus({ db, g }, id, to, actor, opts);
-    await g.audit(actor, 'shortlist.decide', challengeId, { shortlisted: input.shortlisted, not_shortlisted: input.notShortlisted, changed: plan.length }, opts);
+    const counts = statuses => statuses.reduce((out, status) => ({ ...out, [status]: (out[status] || 0) + 1 }), {});
+    await g.audit(actor, 'shortlist.decide', challengeId, { shortlisted: input.shortlisted, not_shortlisted: input.notShortlisted, changed: plan.length,
+      scope: 'affected_applications', previous_value: { status_counts: counts(plan.map(([id]) => byId.get(id).status)) },
+      new_value: { status_counts: counts(plan.map(([, to]) => to)) } }, opts);
     return { changed: plan.length };
   });
 }

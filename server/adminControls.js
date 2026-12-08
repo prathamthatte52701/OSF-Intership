@@ -92,7 +92,8 @@ export function createAdminControlsRouter({ conn, governance: g, adminAuth }) {
       if (!company.matchedCount) throw new InputError('Company not found.', 404);
       const ts = new Date().toISOString(), fields = { status: 'CLOSED', closed_by: 'ADMIN', closed_reason: reason.trim(), closed_at: ts, closed_by_admin_id: req.admin.id, updated_at: ts };
       await C('challenges').updateOne({ _id: c._id }, { $set: fields, $inc: { status_revision: 1 } }, opts);
-      await g.audit({ role: 'admin', id: req.admin.id }, 'challenge.admin_close', c._id, { reason: fields.closed_reason }, opts);
+      await g.audit({ role: 'admin', id: req.admin.id }, 'challenge.admin_close', c._id, { reason: fields.closed_reason,
+        previous_value: Object.fromEntries(Object.keys(fields).map(key => [key, c[key] ?? null])), new_value: fields }, opts);
       const message = `Challenge closed by OSF administration: ${fields.closed_reason}`;
       await g.notify('company', c.company_id, 'CHALLENGE_ADMIN_CLOSED', c._id, message, '/dashboard/challenges', opts);
       for (const a of await C('applications').find({ challenge_id: c._id }, { ...opts, projection: { student_id: 1 } }).toArray()) await g.notify('student', a.student_id, 'CHALLENGE_ADMIN_CLOSED', c._id, message, `/student/applications/${a._id}`, opts);

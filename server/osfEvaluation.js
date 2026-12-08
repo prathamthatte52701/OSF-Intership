@@ -178,7 +178,9 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
         $inc: { score_revision: 1 }, $setOnInsert: { _id: a._id, created_at: ts },
       }, { upsert: true, returnDocument: 'after', ...opts });
       await appendScoreRevision(conn.db, doc, snapshot, opts);
-      await g.audit({ role: 'admin', id: req.admin.id }, 'osf_evaluation.save', a._id, { total, outcome: input.outcome }, opts);
+      await g.audit({ role: 'admin', id: req.admin.id }, 'osf_evaluation.save', a._id, { total, outcome: input.outcome, score_revision: doc.score_revision,
+        previous_value: previous ? { total: osfScoreSummary(previous).total, outcome: previous.outcome } : null,
+        new_value: { total, outcome: input.outcome } }, opts);
       return doc;
     });
     res.json({ evaluation: osfEvaluationView(saved) });

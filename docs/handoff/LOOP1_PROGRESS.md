@@ -15,7 +15,7 @@ Tests use the isolated local MongoMemoryReplSet, never a live database. No brows
 | 6 | Separate OSF rubric | DONE |
 | 7 | Rubric scoring and legacy migration | DONE |
 | 8 | Immutable score revisions | DONE |
-| 9 | Audit old/new values | PENDING |
+| 9 | Audit old/new values | DONE |
 | 10 | Explicit idempotent review open | PENDING |
 
 Item 1 commit verified and pushed: `73229fb39a8ab580c66c9301aa2dfa9deebf6e42`.
@@ -25,11 +25,16 @@ Item 4 commit verified and pushed: `c767d2fe833cc72aafa486d4a21cfe461915e81e`.
 Item 5 commit verified and pushed: `f9ef97bf8333f2053ff8a32c223661cc233bdedc`.
 Item 6 commit verified and pushed: `95be15fad367a30241410c96977e07f08baeabaf`.
 Item 7 commit verified and pushed: `ee20a9162d58729f105385eccad348f68c8a08e7`.
-Next: Item 9 after verifying the Item 8 commit.
+Item 8 commit verified and pushed: `f5fdeff28a930f7062a7e9d0cf5519534bf060c6`.
+Next: Item 10 after verifying the Item 9 commit.
 
 Item 8 DONE: append-only osf_score_revisions, immutable rubric snapshots, latest-row snapshot, scoped detail scoreHistory and guarded idempotent backfill. Files: osfScoreHistory.js, osfScores.js, osfEvaluation.js, repositories/mongo/ensureIndexes.js, scripts/backfill-osf-score-history.js, test/osf-score-history.test.js. Full suite: 209 passed, zero failed/skipped; both builds passed. The score/edit-rubric/score test proves criterion ID reuse cannot change earlier labels, maximum marks, rationale, notes, total, outcome, actor or time. Concurrent saves retain each revision once; no revision mutation endpoint exists.
 
 Item 8 INTERPRETATION: §3 retention includes preserving available pre-feature scores before the next overwrite. Backfill can recover earlier weighted-rubric definitions from immutable configuration audits; if unavailable, save fails safely rather than guessing. Already-overwritten pre-feature revisions and missing historical actor/time cannot be reconstructed; no fabricated records or metadata. Run only on a verified development/test target: `node server/scripts/backfill-osf-score-history.js --database=osf_dev_<name> --execute`. Tested repeat execution leaves current scores, application metadata and revisions identical. No live backfill performed. History-tab rendering remains Loop 2. Detail API: `scoreHistory` (newest first), each record has scores, total/maximum, notes/outcome, savedBy/savedAt and rubricSnapshot; current evaluation also carries rubricSnapshot.
+
+Item 9 DONE: consistent previous_value/new_value at mutation audit calls, including previous OSF total/outcome; reserved identity/time fields protected, aliases retained, old rows unchanged/readable, no edit/delete endpoint. Files: adminControls.js, applicationStatus.js, companyStage.js, consent.js, crossQuestions.js, governance.js, osfEvaluation.js, shortlist.js, repositories/mongo/governance.js, repositories/mongo/workflow.js, test/audit-values.test.js, docs/handoff/LOOP1_AUDIT_REVIEW.md. Full suite: 212 passed, zero failed/skipped; both builds passed. Every audit call and creation/read/export exemption is listed in the audit review.
+
+Item 9 INTERPRETATION: §5 old/new audit values do not override §2's assignment scope or privacy rules. Answer/note content remains scoped; audits use old/new revision metadata or totals/outcomes. Bulk parent events use bounded affected-status counts; individual application status audits retain full old/new fields. Existing Audit UI code tolerates missing old/new fields; no UI/browser changes. g.admins() and notification dedup remain unchanged.
 
 Item 7 DONE: weighted per-criterion marks/rationales, resolved rubric detail, totals out of 100 across queue/detail/shortlist, shared live-total engine and additive legacy migration. Files: osfEvaluation.js, osfScores.js, shortlist.js, workflowRules.js, shared/weightedScore.js, scripts/migrate-osf-scores.js, client/src/admin/pages/Evaluations.jsx, testSupport/osfScore.js, updated OSF assertions in nine existing test files, new test/osf-weighted-scoring.test.js. Full suite: **203 before, 206 after**, zero failed/skipped; 87.679 seconds. Both builds passed. Company tests final-directive, company-applicants, v2-integration and workflow-rules remain unchanged and pass. No tests removed, skipped or weakened.
 

@@ -92,7 +92,8 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
     await collection('admin_users').updateOne({ _id: user._id }, { $set: patch }, opts);
     if (deactivate) await collection('admin_sessions').deleteMany({ admin_id: user._id }, opts);
     const changed = { ...user, ...patch };
-    await g.audit({ role: 'admin', id: req.admin.id }, deactivate ? 'admin.deactivate' : 'admin.role', user._id, { previous_value: adminView(user), new_value: adminView(changed) }, opts);
+    await g.audit({ role: 'admin', id: req.admin.id }, deactivate ? 'admin.deactivate' : 'admin.role', user._id,
+      { previous_value: Object.fromEntries(Object.keys(patch).map(key => [key, key === 'role' ? adminRole(user) : user[key] ?? null])), new_value: patch }, opts);
     return adminView(changed);
   });
   r.post('/admin/users/:id/deactivate', adminAuth, requireRole('SUPER_ADMIN'), route(async (req, res) => res.json({ user: await updateAdmin(req, true) })));
@@ -115,7 +116,7 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
       if(major&&c.approval_status==='APPROVED'){
         patch.approval_status='PENDING_APPROVAL';await g.holdCompany(c._id,new Date().toISOString(),opts);await collection('approval_history').insertOne({_id:newId(),company_id:c._id,actor_id:req.session.account_id,actor_role:'company',previous_status:'APPROVED',new_status:'PENDING_APPROVAL',reason:'Major identity change',created_at:new Date().toISOString()},opts);await g.admins('IDENTITY_REAPPROVAL',`${c._id}:${new Date().toISOString()}`,'Company identity changed; review required.',opts,`/admin/companies/${c._id}`);
       }
-      await collection('companies').updateOne({_id:c._id},{$set:patch},opts);await g.audit({role:'company',id:req.session.account_id},'company.registration.update',c._id,{major},opts);return {updated:true,requiresReapproval:major&&c.approval_status==='APPROVED'};
+      await collection('companies').updateOne({_id:c._id},{$set:patch},opts);await g.audit({role:'company',id:req.session.account_id},'company.registration.update',c._id,{major,previous_value:Object.fromEntries(Object.keys(patch).map(key=>[key,c[key]??null])),new_value:patch},opts);return {updated:true,requiresReapproval:major&&c.approval_status==='APPROVED'};
     });res.json(result);
   }));
   r.get('/admin/companies', adminAuth, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (req, res) => {
@@ -145,7 +146,7 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
         if(a.individual_deadline&&Date.parse(a.individual_deadline)>Date.parse(ch.suspended_at))await collection('applications').updateOne({_id:a._id},{$set:{individual_deadline:shifted(a.individual_deadline)}},opts);
         await g.notify('student',a.student_id,'CHALLENGE_RESUMED',`${ch._id}:${ch.suspended_at}`,'Challenge resumed. Active task deadlines were extended by the suspension duration.',`/student/applications/${a._id}`,opts);
       }
-      await g.audit({role:'admin',id:req.admin.id},'challenge.resume',ch._id,{reason},opts);return {id:ch._id,status:ch.suspended_from};
+      await g.audit({role:'admin',id:req.admin.id},'challenge.resume',ch._id,{reason,previous_value:{status:ch.status,overall_deadline:ch.overall_deadline,application_closes_at:ch.application_closes_at},new_value:{status:ch.suspended_from,overall_deadline:shifted(ch.overall_deadline),application_closes_at:shifted(ch.application_closes_at)}},opts);return {id:ch._id,status:ch.suspended_from};
     });res.json({challenge:c});
   }));
   r.get('/admin/students', adminAuth, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (_req, res) => { res.json({ students: await collection('student_users').find({}, { projection: { _id: 1, email: 1, account_status: 1, created_at: 1 } }).limit(100).toArray() }); }));
@@ -153,9 +154,11 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
     if (!['ACTIVE', 'SUSPENDED'].includes(req.body?.status)) throw new InputError('Invalid account status.');
     const reason = field(req.body.reason, 'Reason', 2, 2000);
     await g.transaction(async opts => {
+      const student = await collection('student_users').findOne({ _id: req.params.id }, opts);
+      if (!student) throw new InputError('Student not found.', 404);
       const hit = await collection('student_users').updateOne({ _id: req.params.id }, { $set: { account_status: req.body.status } }, opts); if (!hit.matchedCount) throw new InputError('Student not found.', 404);
       await collection('student_sessions').deleteMany({ student_user_id: req.params.id }, opts);
-      await g.audit({ role: 'admin', id: req.admin.id }, 'student.status', req.params.id, { status: req.body.status, reason }, opts);
+      await g.audit({ role: 'admin', id: req.admin.id }, 'student.status', req.params.id, { status: req.body.status, reason, previous_value: { account_status: student.account_status ?? null }, new_value: { account_status: req.body.status } }, opts);
     }); res.json({ updated: true });
   }));
   r.get('/admin/audit-logs', adminAuth, route(async (_req, res) => res.json({ entries: await collection('audit_logs').find({}).sort({ created_at: -1 }).limit(100).toArray() })));

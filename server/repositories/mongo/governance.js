@@ -27,7 +27,9 @@ export function createGovernanceRepo(conn) {
     for (const a of list) await notify('admin', a._id, event, resource, message, destination || (event.includes('CONSENT') || event.includes('PRIVATE_DATA') ? `/admin/privacy/requests/${resource}` : `/admin/companies/${resource}`), opts);
   }
   async function audit(actor, action, resource, details = {}, opts = {}) {
-    await db.collection('audit_logs').insertOne({ _id: newId(), actor_id: actor.id, actor_role: actor.role, action, resource_id: resource, ...details, created_at: new Date().toISOString() }, opts);
+    // Changes use previous_value/new_value; creation, read and export events may have only metadata.
+    // Reserved identity/time fields always come from this append-only logger, never details.
+    await db.collection('audit_logs').insertOne({ ...details, _id: newId(), actor_id: actor.id, actor_role: actor.role, action, resource_id: resource, created_at: new Date().toISOString() }, opts);
   }
   async function holdCompany(id,ts,opts){
     await db.collection('companies').updateOne({_id:id},{$set:{suspended_at:ts}},opts);
@@ -51,7 +53,7 @@ export function createGovernanceRepo(conn) {
       if (from === 'REJECTED') update.$inc = { reapplication_count: 1 };
       await companies.updateOne({ _id: id }, update, opts);
       await db.collection('approval_history').insertOne({ _id: newId(), company_id: id, actor_id: actor.id, actor_role: actor.role, previous_status: from, new_status: to, reason, created_at: ts }, opts);
-      await audit(actor, 'company.approval', id, { previous_status: from, new_status: to }, opts);
+      await audit(actor, 'company.approval', id, { previous_status: from, new_status: to, previous_value: { approval_status: from, approval_reason: c.approval_reason ?? null }, new_value: { approval_status: to, approval_reason: reason } }, opts);
       await notify('company', id, 'APPROVAL', ts, `Company status: ${to}${reason ? ` — ${reason}` : ''}`, '/dashboard/approval', opts);
       if(to==='SUSPENDED')await holdCompany(id,ts,opts);
       if(to==='APPROVED'&&c.suspended_at){

@@ -50,7 +50,8 @@ export function createCompanyStageRouter({ conn, governance: g, adminAuth }) {
       const rev = updated.company_stage_revision, link = `/student/applications/${a._id}`;
       if (disclose) await g.notify('student', a.student_id, 'COMPANY_DISCLOSED', `${a._id}:${rev}`, 'OSF has shared the name of the company evaluating your work.', link, opts);
       if (discuss) await g.notify('student', a.student_id, 'COMPANY_DISCUSSION', `${a._id}:${rev}`, 'The company would like a discussion. Open your application for the details from OSF.', link, opts);
-      await g.audit(actor, 'company_stage.update', a._id, { changed: Object.keys(input) }, opts);
+      await g.audit(actor, 'company_stage.update', a._id, { changed: Object.keys(input),
+        previous_value: Object.fromEntries(Object.keys(input).map(key => [key, a[key] ?? null])), new_value: input }, opts);
       const c = await C('challenges').findOne({ _id: a.challenge_id }, { ...opts, projection: { company_id: 1 } });
       const company = c && await C('companies').findOne({ _id: c.company_id }, { ...opts, projection: { company_name: 1 } });
       return companyEvaluationView(updated, company?.company_name);

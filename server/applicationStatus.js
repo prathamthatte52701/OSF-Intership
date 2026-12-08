@@ -79,7 +79,8 @@ export async function changeApplicationStatus({ db, g }, id, to, actor, opts = {
   if (SEAT_HOLDING_STATUSES.includes(a.status) && ['WITHDRAWN', 'EXPIRED'].includes(to)) {
     await db.collection('challenges').updateOne({ _id: a.challenge_id, accepted_count: { $gt: 0 } }, { $inc: { accepted_count: -1 } }, opts);
   }
-  await g.audit(actor, 'application.status', id, { from: a.status, to }, opts);
+  await g.audit(actor, 'application.status', id, { from: a.status, to,
+    previous_value: Object.fromEntries(Object.keys(set).map(key => [key, a[key] ?? null])), new_value: set }, opts);
   await g.notify('student', a.student_id, 'APPLICATION_STATUS', `${id}:status:${revision}`, MESSAGES[to], `/student/applications/${id}`, opts);
   return { ...a, ...set };
 }
