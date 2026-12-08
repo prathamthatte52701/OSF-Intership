@@ -195,3 +195,13 @@ Challenge setting `shortlistSize` (`shortlist_size`, whole number 1–1000, defa
 - POST `/admin/applications/:id/status` to SHORTLISTED applies the same limit.
 
 No code path shortlists automatically: the only writers of SHORTLISTED are these two explicit admin actions (verified by `rg "'SHORTLISTED'" server` and by `server/test/shortlisting.test.js`).
+
+## Company evaluation stage (FRD section 9; `server/companyStage.js`)
+
+Only SHORTLISTED → PENDING_COMPANY_EVALUATION enters the stage (transition map); the five statuses move through POST `/admin/applications/:id/status`, one notification each.
+
+- PUT `/company/applications/:id/evaluation` and POST `.../evaluation/publish` now return 403 `PERMISSION_DENIED` (decision D2: the company view is read-only). GET `/company/applications/:id/evaluation` still shows any earlier company record.
+- POST `/admin/applications/:id/company-stage` `{companyDisclosed?: boolean, discussionDetails?: ≤2000, opportunityDetails?: ≤2000}` — admin only (company/student 403, anonymous 401); only while the application is in the company stage (409); unknown keys or empty body 400. Guarded by `company_stage_revision`; one audit row `company_stage.update` per call; the student is notified once per real change: `COMPANY_DISCLOSED` when the name is first shared, `COMPANY_DISCUSSION` when discussion details change.
+- `/student/applications` items gain `companyEvaluation` (null outside the stage): `{status, companyDisclosed, companyName (null until disclosed), discussion, opportunity (only when SELECTED)}`.
+
+Disclosure scope (recorded decision): challenge listings and the top-level `companyName` on student applications are public today and asserted by existing tests; the disclosure flag governs the company-evaluation section. Hiding company identity everywhere is an owner decision.

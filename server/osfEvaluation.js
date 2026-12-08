@@ -94,7 +94,8 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
     ]);
     const company = c && await C('companies').findOne({ _id: c.company_id }, { projection: { company_name: 1 } });
     res.json({
-      application: { id: a._id, status: a.status, statusRevision: a.status_revision ?? 0, individualDeadline: a.individual_deadline ?? null, startedAt: a.started_at ?? null },
+      application: { id: a._id, status: a.status, statusRevision: a.status_revision ?? 0, individualDeadline: a.individual_deadline ?? null, startedAt: a.started_at ?? null,
+        companyDisclosed: a.company_disclosed === true, discussionDetails: a.discussion_details ?? null, opportunityDetails: a.opportunity_details ?? null },
       challenge: c ? { id: c._id, title: c.role_title, domain: c.domain ?? null, taskDescription: c.task_description, objective: c.objective ?? null, expectedDeliverables: c.expected_deliverables ?? null, allowsTeam: Boolean(c.allows_team) } : null,
       company: { id: c?.company_id ?? null, name: company?.company_name ?? null },
       student: { id: a.student_id, fullName: student?.full_name ?? null },

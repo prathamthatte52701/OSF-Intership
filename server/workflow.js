@@ -25,8 +25,8 @@ export function createWorkflowRouter({workflow:w,companyAuth,studentAuth,db}) {
   r.post('/student/challenges/:id/accept',studentAuth,route(async(req,res)=>res.status(201).json({application:appResponse(await w.accept(req.params.id,req.student.student_id))})));
   r.post('/student/applications/:id/start',studentAuth,route(async(req,res)=>res.json({application:appResponse(await w.start(req.params.id,req.student.student_id,req.body?.acceptShortenedWindow))})));
   r.post('/student/applications/:id/withdraw',studentAuth,route(async(req,res)=>res.json(await w.withdraw(req.params.id,req.student.student_id))));
-  r.put('/company/applications/:id/evaluation',companyAuth,route(async(req,res)=>res.json({evaluation:await w.evaluate(req.params.id,req.session.company_id,req.body,false)})));
-  r.post('/company/applications/:id/evaluation/publish',companyAuth,route(async(req,res)=>res.json({evaluation:await w.evaluate(req.params.id,req.session.company_id,req.body,true)})));
+  // Decision D2: OSF scores and records outcomes; the company's evaluation view is read-only.
+  for(const path of ['/company/applications/:id/evaluation','/company/applications/:id/evaluation/publish'])r[path.endsWith('publish')?'post':'put'](path,companyAuth,route(async()=>{throw new InputError('OSF evaluates submissions and records outcomes. The company view is read-only.',403);}));
   // Decision D2: OSF records every candidate outcome; the company can no longer set one.
   r.post('/company/applications/:id/decision',companyAuth,route(async()=>{throw new InputError('OSF records candidate outcomes. Companies can view them but cannot change them.',403);}));
   r.get('/company/challenges/:id/rankings',companyAuth,route(async(req,res)=>res.json({rankings:await w.ranking(req.params.id,req.session.company_id)})));

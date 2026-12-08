@@ -2,7 +2,7 @@ import { newId } from '../../security.js';
 import { InputError } from '../../validation.js';
 import { challengeEligibility, ELIGIBILITY_REASONS } from '../../eligibility.js';
 import { changeApplicationStatus } from '../../applicationStatus.js';
-import { CHALLENGE_TRANSITIONS, challengeInput, startDeadline, effectiveDeadline, weightedScore, ranks } from '../../workflowRules.js';
+import { CHALLENGE_TRANSITIONS, challengeInput, startDeadline, effectiveDeadline, ranks } from '../../workflowRules.js';
 export function createWorkflowRepo(conn, g) {
   const { db } = conn; const co = n=>db.collection(n);
   async function company(id, opts) {
@@ -58,13 +58,6 @@ export function createWorkflowRepo(conn, g) {
       const window={normalDurationDays:c.individual_task_duration_days,grantedHours:grantedMs/3600000};
       if(deadlineShortened && acceptShortenedWindow!==true)throw new InputError('Confirm the shortened task window before starting.',409,{code:'LATE_START_CONFIRMATION_REQUIRED',next:'Review the remaining time and explicitly accept the shortened window.',details:{...window,grantedDeadline:deadline,overallDeadline:c.overall_deadline}});
       const moved=await changeApplicationStatus({db,g},id,'IN_PROGRESS',{role:'student',id:studentId},opts,{started_at:startedAt,individual_deadline:deadline});return {...moved,started_at:startedAt,individual_deadline:deadline,deadlineShortened,...deadlineShortened?window:{}};});},
-    async evaluate(id,companyId,body,publish) {return g.transaction(async opts=>{const a=await co('applications').findOne({_id:id},opts);if(!a)throw new InputError('Application not found.',404);const c=await owned(a.challenge_id,companyId,opts);if(c.status==='SUSPENDED'||a.status!=='SUBMITTED'||(!effectiveDeadline(a,c)||Date.now()<Date.parse(effectiveDeadline(a,c))))throw new InputError('Evaluate submitted work only after the individual deadline.',409);
-      if(!await co('submissions').findOne({application_id:id,submitted_at:{$ne:null}},opts))throw new InputError('No submitted work.',409);
-      const old=await co('evaluations').findOne({application_id:id},opts);if(old?.publication_status==='PUBLISHED')throw new InputError('Published evaluations are immutable.',409);
-      const scores=body.scores??[];const total=weightedScore(c.evaluation_criteria,scores,publish);
-      const feedback=typeof body.feedback==='string'?body.feedback.trim():'';const notes=typeof body.internalNotes==='string'?body.internalNotes.trim():'';if(feedback.length>5000||notes.length>5000)throw new InputError('Feedback/notes maximum 5000 characters.');
-      const e={scores:scores.map(s=>({criterionId:s.criterionId,marks:s.marks})),weighted_total:total,feedback,internal_notes:notes,publication_status:publish?'PUBLISHED':'DRAFT',evaluated_at:new Date().toISOString(),challenge_id:c._id,company_id:companyId};
-      await co('evaluations').updateOne({application_id:id},{$set:e,$setOnInsert:{_id:newId()}},{upsert:true,...opts});if(publish)await g.notify('student',a.student_id,'EVALUATION_PUBLISHED',id,'Your evaluation is available.',`/student/applications/${id}`,opts);return e;});},
     async ranking(id,companyId){const c=await co('challenges').findOne({_id:id,company_id:companyId});if(!c)throw new InputError('Challenge not found.',404);return ranks(await co('evaluations').find({challenge_id:id,publication_status:'PUBLISHED'}).project({application_id:1,weighted_total:1}).toArray());},
   };
   async function participantAccount(studentId,opts){const p=await co('students').findOne({_id:studentId},opts);if(!p||!await co('student_users').findOne({_id:p.account_id,account_status:'ACTIVE'},opts))throw new InputError('Active student profile required.',403);}

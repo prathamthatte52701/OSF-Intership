@@ -42,14 +42,14 @@ test('applicant evaluation requires submission; student profile is scoped to own
   await db.collection('applications').insertOne({ _id: appId, challenge_id: chId, student_id: sid, applied_at: ts, individual_deadline: future, status: 'IN_PROGRESS', created_at: ts, updated_at: ts });
 
   const evalBody = { scores: [{criterionId:'1',marks:8}], feedback: 'ok' };
-  assert.equal((await request(`/api/company/applications/${appId}/evaluation`, { method: 'PUT', cookie: one, body: evalBody })).status, 409);
+  assert.equal((await request(`/api/company/applications/${appId}/evaluation`, { method: 'PUT', cookie: one, body: evalBody })).status, 403, 'decision D2: company scoring is read-only');
   await db.collection('submissions').insertOne({ _id: newId(), application_id: appId, created_at: ts, updated_at: ts });
-  assert.equal((await request(`/api/company/applications/${appId}/evaluation`, { method: 'PUT', cookie: one, body: evalBody })).status, 409);
+  assert.equal((await request(`/api/company/applications/${appId}/evaluation`, { method: 'PUT', cookie: one, body: evalBody })).status, 403, 'decision D2: company scoring is read-only');
   await db.collection('submissions').updateOne({ application_id: appId }, { $set: { submitted_at: ts } });
   await db.collection('applications').updateOne({ _id: appId }, { $set: { status: 'SUBMITTED' } });
   await db.collection('applications').updateOne({_id:appId},{$set:{individual_deadline:new Date(Date.now()-1000).toISOString()}});
   await db.collection('challenges').updateOne({_id:chId},{$set:{evaluation_criteria:[{id:'1',name:'Quality',maximumMarks:10,weightage:100}]}});
-  assert.equal((await request(`/api/company/applications/${appId}/evaluation`, { method: 'PUT', cookie: one, body: evalBody })).status, 200);
+  assert.equal((await request(`/api/company/applications/${appId}/evaluation`, { method: 'PUT', cookie: one, body: evalBody })).status, 403, 'decision D2: company scoring is read-only');
 
   const ok = await request(`/api/company/applications/${appId}/student`, { cookie: one });
   assert.equal(ok.status, 200);

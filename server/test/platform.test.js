@@ -5,6 +5,7 @@ import { createServer } from 'node:http';
 import { skip, useThrowawayDb } from '../testSupport/mongo.js';
 import { challengeFields } from '../testSupport/v2-fixtures.js';
 import { frdWork } from '../testSupport/frdWork.js';
+import { companyEvaluationRecord } from '../testSupport/companyEvaluation.js';
 
 process.env.NODE_ENV = 'test';
 process.env.OTP_HMAC_SECRET = 'platform-test-only-otp-pepper-32-characters-long';
@@ -187,7 +188,8 @@ test('schema indexes and student/company flows preserve ownership and answer-key
   assert.equal((await request(`/api/student/applications/${application.id}/submission`, { cookie: studentCookie })).body.submission.file.name, 'notes.txt');
   assert.equal((await request(`/api/student/applications/${application.id}/submission`, { method: 'PUT', cookie: studentCookie, body: { ...frdWork, githubUrl: 'https://github.com/aarav/updated', fileReference: upload.body.file.id } })).status, 200);
   await db.collection('applications').updateOne({_id:application.id},{$set:{individual_deadline:new Date(Date.now()-1000).toISOString()}});
-  assert.equal((await request(`/api/company/applications/${application.id}/evaluation/publish`, { method: 'POST', cookie: company.cookie, body: { scores:[{criterionId:'1',marks:10}], feedback: 'Clear work.' } })).status, 200);
+  assert.equal((await request(`/api/company/applications/${application.id}/evaluation/publish`, { method: 'POST', cookie: company.cookie, body: { scores:[{criterionId:'1',marks:10}], feedback: 'Clear work.' } })).status, 403, 'decision D2: company scoring is read-only');
+  await companyEvaluationRecord(db, { application: application.id, challenge: challengeId, company: 'company-one', total: 100 });
   assert.equal((await request('/api/student/applications', { cookie: studentCookie })).body.applications[0].evaluation.weightedTotal,100);
   assert.equal((await request(`/api/company/applications/${application.id}/file`, { cookie: otherCompany.cookie })).status, 404);
 

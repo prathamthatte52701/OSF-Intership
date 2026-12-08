@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { skip, useThrowawayDb } from '../testSupport/mongo.js';
 import { challengeFields } from '../testSupport/v2-fixtures.js';
 import { frdWork } from '../testSupport/frdWork.js';
+import { companyEvaluationRecord } from '../testSupport/companyEvaluation.js';
 
 process.env.NODE_ENV = 'test';
 process.env.OTP_HMAC_SECRET = 'platform-test-only-otp-pepper-32-characters-long';
@@ -120,7 +121,8 @@ test('T14 audit fixes: edit lock, public window, assessment privacy, drafts, upl
   assert.equal((await request(draftPath, { method: 'PUT', cookie: student.cookie, body: { supportingInformation: 'late' } })).status, 409);
 
   await db.collection('applications').updateOne({_id:applicationId},{$set:{individual_deadline:new Date(Date.now()-1000).toISOString()}});
-  assert.equal((await request(`/api/company/applications/${applicationId}/evaluation/publish`, { method: 'POST', cookie: company.cookie, body: { scores:[{criterionId:'1',marks:8}] } })).status, 200);
+  assert.equal((await request(`/api/company/applications/${applicationId}/evaluation/publish`, { method: 'POST', cookie: company.cookie, body: { scores:[{criterionId:'1',marks:8}] } })).status, 403, 'decision D2: company scoring is read-only');
+  await companyEvaluationRecord(db, { application: applicationId, challenge: challengeId, company: 'audit-company' });
   assert.equal((await upload('three')).status, 409);
   assert.equal((await request(`/api/student/applications/${applicationId}/submission`, { method: 'PUT', cookie: student.cookie, body: { ...frdWork, githubUrl: 'https://github.com/a/c' } })).status, 409);
   assert.equal((await request(draftPath, { method: 'PUT', cookie: student.cookie, body: { supportingInformation: 'after eval' } })).status, 409);

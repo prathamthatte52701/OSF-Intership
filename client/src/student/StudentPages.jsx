@@ -35,9 +35,25 @@ const statusTone = (status) =>
     SUBMITTED: 'success',
     IN_PROGRESS: 'info',
     EXPIRED: 'warning',
+    UNDER_REVIEW: 'info',
+    CROSS_QUESTIONING: 'warning',
+    SHORTLISTED: 'success',
+    NOT_SHORTLISTED: 'neutral',
+    PENDING_COMPANY_EVALUATION: 'info',
+    UNDER_COMPANY_REVIEW: 'info',
+    FURTHER_DISCUSSION_REQUIRED: 'warning',
+    SELECTED: 'success',
+    NOT_SELECTED: 'neutral',
     REVIEWED: 'success',
     IN_PROGRESS_ASSESSMENT: 'info',
   })[status] || 'neutral';
+const COMPANY_STAGE_LABELS = {
+  PENDING_COMPANY_EVALUATION: 'With the company',
+  UNDER_COMPANY_REVIEW: 'Company reviewing',
+  FURTHER_DISCUSSION_REQUIRED: 'Discussion needed',
+  SELECTED: 'Selected',
+  NOT_SELECTED: 'Not selected',
+};
 const isShortlisted = (evaluation) =>
   evaluation?.isShortlisted === true || evaluation?.isShortlisted === 1;
 const matchEmail = (value) => /^\S+@\S+\.\S+$/.test(value);
@@ -1103,6 +1119,38 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
               ? 'Open the challenge and accept it to unlock your workspace.'
               : 'You can follow the current application status above.'}
         </StateBlock>
+      )}
+      {application.companyEvaluation && (
+        <section className="sp-panel" aria-labelledby="company-evaluation-title">
+          <span className="sp-eyebrow">COMPANY EVALUATION</span>
+          <h2 id="company-evaluation-title">Company evaluation status</h2>
+          <p>
+            <StatusPill tone={statusTone(application.companyEvaluation.status)}>
+              {COMPANY_STAGE_LABELS[application.companyEvaluation.status] ||
+                prettyStatus(application.companyEvaluation.status)}
+            </StatusPill>
+          </p>
+          <p>
+            <strong>Company: </strong>
+            {application.companyEvaluation.companyDisclosed
+              ? application.companyEvaluation.companyName
+              : 'OSF shares the company name once it is authorised for disclosure.'}
+          </p>
+          {application.companyEvaluation.discussion && (
+            <div className="student-alert" role="status">
+              <strong>Interview or discussion: </strong>
+              {application.companyEvaluation.discussion}
+            </div>
+          )}
+          {application.companyEvaluation.status === 'SELECTED' && (
+            <p>
+              <strong>Opportunity: </strong>
+              {application.companyEvaluation.opportunity ||
+                'OSF will share the opportunity details with you.'}
+            </p>
+          )}
+          <p className="sp-muted">OSF manages every status in this stage.</p>
+        </section>
       )}
       <CrossQuestions applicationId={application.id} notify={notify} />
       {confirm && (

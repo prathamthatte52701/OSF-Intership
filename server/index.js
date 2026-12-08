@@ -24,6 +24,7 @@ import { createAdminControlsRouter } from './adminControls.js';
 import { createOsfEvaluationRouter } from './osfEvaluation.js';
 import { createCrossQuestionRouter } from './crossQuestions.js';
 import { createShortlistRouter } from './shortlist.js';
+import { createCompanyStageRouter } from './companyStage.js';
 
 // MongoDB is the only database (MONGODB_URI). See server/README.md and repositories/index.js.
 const { conn, auth, challenges, student, applications, assessments, governance } = await createRepositories();
@@ -326,6 +327,7 @@ app.use('/api', governanceRoutes.router);
 app.use('/api', createAdminControlsRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth }));
 app.use('/api', createOsfEvaluationRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth }));
 app.use('/api', createShortlistRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth }));
+app.use('/api', createCompanyStageRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth }));
 app.use('/api', createCrossQuestionRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth, studentAuth: requireStudent(student) }));
 app.use('/api', createCompanyRecoveryRouter({conn,governance}));
 const workflow = createWorkflowRepo(conn, governance);

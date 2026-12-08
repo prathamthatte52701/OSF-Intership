@@ -332,6 +332,7 @@ export function EvaluationDetail({ id, go }) {
                 <p>Deliverables: {d.challenge?.expectedDeliverables}</p>
               </Card>
               <CrossQuestionsCard id={id} d={d} refresh={state.refresh} />
+              <CompanyStageCard id={id} d={d} refresh={state.refresh} />
             </div>
             <div>
               <Card title="OSF scoring">
@@ -652,5 +653,78 @@ export function ShortlistPage({ challengeId, go }) {
         </ConfirmDialog>
       )}
     </>
+  );
+}
+
+// FRD section 9: OSF records the company stage. The company name reaches the student only after this
+// disclosure switch is turned on (default off).
+const COMPANY_STAGE = ['PENDING_COMPANY_EVALUATION', 'UNDER_COMPANY_REVIEW', 'FURTHER_DISCUSSION_REQUIRED', 'SELECTED', 'NOT_SELECTED'];
+function CompanyStageCard({ id, d, refresh }) {
+  const action = useAction();
+  const a = d.application;
+  const [form, setForm] = useState({ discussionDetails: '', opportunityDetails: '' });
+  useEffect(() => {
+    setForm({ discussionDetails: a.discussionDetails || '', opportunityDetails: a.opportunityDetails || '' });
+  }, [a.discussionDetails, a.opportunityDetails]);
+  const { mine } = fieldErrors(action.error, ['companyDisclosed', 'discussionDetails', 'opportunityDetails']);
+  if (!COMPANY_STAGE.includes(a.status)) return null;
+  const save = (body, message) =>
+    action.run(async () => {
+      await mutate(`/admin/applications/${encodeURIComponent(id)}/company-stage`, body);
+      refresh();
+    }, message);
+  return (
+    <Card title="Company evaluation stage">
+      <p>
+        Company name shown to the student: <strong>{a.companyDisclosed ? 'Yes' : 'No'}</strong>
+      </p>
+      <button
+        type="button"
+        className="ap-btn ap-btn-outline"
+        disabled={action.busy}
+        onClick={() =>
+          save(
+            { companyDisclosed: !a.companyDisclosed },
+            a.companyDisclosed ? 'Company name hidden from the student.' : 'Company name shared with the student.',
+          )
+        }
+      >
+        {a.companyDisclosed ? 'Hide company name' : 'Share company name with the student'}
+      </button>
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          save(form, 'Company-stage details saved.');
+        }}
+        noValidate
+      >
+        <ErrorSummary errors={mine} />
+        <FormField
+          name="discussionDetails"
+          label="Interview or discussion details for the student"
+          as="textarea"
+          rows={3}
+          max={2000}
+          value={form.discussionDetails}
+          error={mine.discussionDetails}
+          onChange={(e) => setForm((f) => ({ ...f, discussionDetails: e.target.value }))}
+        />
+        <FormField
+          name="opportunityDetails"
+          label="Opportunity details (shown once Selected)"
+          as="textarea"
+          rows={3}
+          max={2000}
+          value={form.opportunityDetails}
+          error={mine.opportunityDetails}
+          onChange={(e) => setForm((f) => ({ ...f, opportunityDetails: e.target.value }))}
+        />
+        <button type="submit" className="ap-btn ap-btn-primary" disabled={action.busy}>
+          Save details
+        </button>
+        {action.error && !Object.keys(mine).length && <p role="alert">{action.error.message}</p>}
+        {action.message && <p role="status">{action.message}</p>}
+      </form>
+    </Card>
   );
 }

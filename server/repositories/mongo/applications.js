@@ -5,6 +5,7 @@ import { effectiveDeadline } from '../../workflowRules.js';
 import { NOCASE } from './ensureIndexes.js';
 import { createGovernanceRepo } from './governance.js';
 import { changeApplicationStatus } from '../../applicationStatus.js';
+import { companyEvaluationView } from '../../companyStage.js';
 import { randomBytes } from 'node:crypto';
 import { newId } from '../../security.js';
 
@@ -119,6 +120,7 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
           taskDescription:c.task_description,objective:c.objective??null,allowsTeam:Boolean(c.allows_team),expectedDeliverables:c.expected_deliverables,allowedSubmissionFormats:c.allowed_submission_formats||[],evaluationCriteria:c.evaluation_criteria||[],overallDeadline:c.overall_deadline,startedAt:a.started_at,rejectionReason:a.rejection_reason??null,
           submission: sub ? { submittedAt: sub.submitted_at ?? null } : null,
           evaluation: evalView(ev) || null, outcome: a.candidate_outcome ?? null,
+          companyEvaluation: companyEvaluationView(a, coById.get(c.company_id)?.company_name),
         });
       }
       return out;

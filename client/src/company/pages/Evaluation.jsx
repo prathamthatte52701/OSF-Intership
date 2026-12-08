@@ -1,14 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { useResource, mutate, request, formatDate, label } from '../../workspace/api.js';
-import { Field, useAction } from '../../workspace/UI.jsx';
+import { useResource, request, formatDate, label } from '../../workspace/api.js';
+import { Field } from '../../workspace/UI.jsx';
 import {
-  ConfirmDialog,
   EmptyState,
   Icon,
   PageStrip,
   Region,
   SeverityBadge,
-  Toast,
 } from '../ui/kit.jsx';
 
 const STATUS = {
@@ -19,6 +17,12 @@ const STATUS = {
   REJECTED: 'high',
   WITHDRAWN: 'partial',
   EXPIRED: 'warning',
+  UNDER_REVIEW: 'info',
+  CROSS_QUESTIONING: 'warning',
+  NOT_SHORTLISTED: 'partial',
+  PENDING_COMPANY_EVALUATION: 'info',
+  UNDER_COMPANY_REVIEW: 'info',
+  FURTHER_DISCUSSION_REQUIRED: 'warning',
   SHORTLISTED: 'success',
   SELECTED: 'success',
   NOT_SELECTED: 'partial',
@@ -39,15 +43,11 @@ const Audience = ({ kind }) =>
 
 export default function Evaluation({ id, go }) {
   const state = useResource(`/company/applications/${id}`),
-    review = useResource(`/company/applications/${id}/evaluation`),
-    action = useAction();
+    review = useResource(`/company/applications/${id}/evaluation`);
   const [challenge, setChallenge] = useState(null),
     [scores, setScores] = useState({}),
     [feedback, setFeedback] = useState(''),
-    [notes, setNotes] = useState(''),
-    [confirm, setConfirm] = useState(null),
-    [saved, setSaved] = useState(null),
-    [now, setNow] = useState(Date.now());
+    [notes, setNotes] = useState('');
   useEffect(() => {
     let active = true;
     const c = state.data?.application.challengeId;
@@ -67,44 +67,17 @@ export default function Evaluation({ id, go }) {
       setNotes(e.internal_notes || '');
     }
   }, [review.data]);
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(t);
-  }, []);
   const rubric = challenge?.evaluationCriteria || [],
     published = review.data?.evaluation?.publication_status === 'PUBLISHED';
   const total = rubric.reduce(
     (s, c) => s + ((Number(scores[c.id]) || 0) / c.maximumMarks) * c.weightage,
     0,
   );
-  const body = () => ({
-    scores: Object.entries(scores)
-      .filter(([, v]) => v !== '')
-      .map(([criterionId, marks]) => ({ criterionId, marks: Number(marks) })),
-    feedback,
-    internalNotes: notes,
-  });
-  async function save(final) {
-    await action.run(
-      async () => {
-        await mutate(
-          `/company/applications/${id}/evaluation${final ? '/publish' : ''}`,
-          body(),
-          final ? 'POST' : 'PUT',
-        );
-        state.refresh();
-        review.refresh();
-        setConfirm(null);
-        setSaved(final ? 'published' : 'saved');
-      },
-      final ? 'Evaluation published. It can no longer be changed.' : 'Evaluation draft saved.',
-    );
-  }
   return (
     <>
       <PageStrip
         title={state.data?.application.student.fullName || 'Application review'}
-        description="Evaluate the work with the criteria students saw before they applied."
+        description="Review the forwarded work. OSF evaluates it and records the outcome."
         accent="#2e7d5b"
         counters={[['Weighted total', `${Math.round(total * 100) / 100} / 100`]]}
         action={
@@ -123,15 +96,9 @@ export default function Evaluation({ id, go }) {
           </button>
         }
       />
-      <Toast error={!confirm && action.error} message={action.message} clear={action.clear} />
       <Region state={state} rows={8}>
         {(d) => {
-          const a = d.application,
-            canEvaluate =
-              challenge?.status !== 'SUSPENDED' &&
-              a.status === 'SUBMITTED' &&
-              a.submission?.submittedAt &&
-              Date.parse(a.individualDeadline) <= now;
+          const a = d.application;
           return (
             <div className="cp-split">
               <div className="cp-stack">
@@ -224,18 +191,11 @@ export default function Evaluation({ id, go }) {
                     <h2>Criteria evaluation</h2>
                     {published && <SeverityBadge level="success" text="Published" />}
                   </div>
-                  {!canEvaluate && !published && (
-                    <p className="cp-notice">
-                      Evaluation opens only after the individual deadline, once the participant has
-                      submitted work.
-                    </p>
-                  )}
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      save(false);
-                    }}
-                  >
+                  <p className="cp-notice">
+                    OSF evaluates every submission and records the outcome. This view is read-only;
+                    any evaluation your company recorded earlier is shown below.
+                  </p>
+                  <form onSubmit={(e) => e.preventDefault()}>
                     {rubric.map((c) => (
                       <div className="cp-criterion" key={c.id}>
                         <Field
@@ -244,7 +204,7 @@ export default function Evaluation({ id, go }) {
                           min={0}
                           max={c.maximumMarks}
                           step="any"
-                          disabled={!canEvaluate || published}
+                          disabled
                           value={scores[c.id] ?? ''}
                           onChange={(e) => setScores((s) => ({ ...s, [c.id]: e.target.value }))}
                         />
@@ -258,7 +218,7 @@ export default function Evaluation({ id, go }) {
                       <Audience kind="student" />
                       <Field label="Student-visible feedback">
                         <textarea
-                          disabled={!canEvaluate || published}
+                          disabled
                           maxLength={5000}
                           value={feedback}
                           onChange={(e) => setFeedback(e.target.value)}
@@ -270,7 +230,7 @@ export default function Evaluation({ id, go }) {
                       <Audience kind="private" />
                       <Field label="Company-only internal evaluation notes">
                         <textarea
-                          disabled={!canEvaluate || published}
+                          disabled
                           maxLength={5000}
                           value={notes}
                           onChange={(e) => setNotes(e.target.value)}
@@ -278,37 +238,6 @@ export default function Evaluation({ id, go }) {
                       </Field>
                       <small className="cp-hint">{notes.length} / 5000</small>
                     </div>
-                    {!published && (
-                      <div className="cp-actions">
-                        <button
-                          type="submit"
-                          className="cp-btn cp-btn-secondary"
-                          disabled={!canEvaluate || action.busy}
-                        >
-                          Save evaluation draft
-                        </button>
-                        <button
-                          type="button"
-                          className="cp-btn cp-btn-primary"
-                          disabled={
-                            !canEvaluate ||
-                            action.busy ||
-                            rubric.some((c) => scores[c.id] == null || scores[c.id] === '')
-                          }
-                          onClick={() => setConfirm('evaluation')}
-                        >
-                          Publish final evaluation
-                        </button>
-                      </div>
-                    )}
-                    {saved && (
-                      <p className="cp-saved" role="status">
-                        <Icon name="check" size={16} />{' '}
-                        {saved === 'published'
-                          ? 'Published. The student now sees the score and the student-visible feedback. Internal notes stay private to your company.'
-                          : 'Draft saved. Only your company can see it until you publish.'}
-                      </p>
-                    )}
                   </form>
                 </section>
                 <section className="cp-card">
@@ -340,20 +269,6 @@ export default function Evaluation({ id, go }) {
           );
         }}
       </Region>
-      {confirm && (
-        <ConfirmDialog
-          title="Publish immutable evaluation?"
-          busy={action.busy}
-          onCancel={() => setConfirm(null)}
-          onConfirm={() => save(true)}
-        >
-          <p>
-            The student will see the published score and the student-visible feedback. Internal
-            notes remain private to your company. Published evaluations cannot be edited.
-          </p>
-          {action.error && <p role="alert">{action.error.message}</p>}
-        </ConfirmDialog>
-      )}
     </>
   );
 }

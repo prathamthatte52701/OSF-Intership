@@ -8,6 +8,7 @@ import { sweepReminders } from '../notifications.js';
 import { createGovernanceRepo } from '../repositories/mongo/governance.js';
 import { createWorkflowRepo } from '../repositories/mongo/workflow.js';
 import { frdWork } from '../testSupport/frdWork.js';
+import { companyEvaluationRecord } from '../testSupport/companyEvaluation.js';
 process.env.NODE_ENV='test';process.env.OTP_HMAC_SECRET='integration-only-pepper-32-characters-long';process.env.APP_ORIGIN='http://localhost:3000';
 const mongo=await useThrowawayDb(),db=mongo?.db;
 const {app,closeDatabase}=mongo?await import('../index.js'):{};
@@ -77,14 +78,14 @@ test('acceptance, withdrawal, start timer, submission, evaluation immutability, 
   assert.equal((await api(`/company/challenges/${id}`,{method:'PUT',cookie:f.companyCookie,body:{expectedDeliverables:'Changed material requirements'}})).status,409);
   assert.equal((await api(`/student/applications/${aid}/draft`,{method:'PUT',cookie:f.studentCookie,body:{githubUrl:'https://example.test/work'}})).status,200);
   assert.equal((await api(`/student/applications/${aid}/submission`,{method:'PUT',cookie:f.studentCookie,body:{ ...frdWork,githubUrl:'https://example.test/work'}})).status,200);
-  assert.equal((await api(`/company/applications/${aid}/evaluation/publish`,{method:'POST',cookie:f.companyCookie,body:{scores:[{criterionId:'1',marks:8}]}})).status,409);
+  assert.equal((await api(`/company/applications/${aid}/evaluation/publish`,{method:'POST',cookie:f.companyCookie,body:{scores:[{criterionId:'1',marks:8}]}})).status,403,'decision D2: company scoring is read-only');
   await db.collection('applications').updateOne({_id:aid},{$set:{individual_deadline:new Date(Date.now()-1000).toISOString()}});
   assert.equal((await api(`/student/applications/${aid}/submission`,{method:'PUT',cookie:f.studentCookie,body:{ ...frdWork,githubUrl:'https://example.test/late'}})).status,409);
-  assert.equal((await api(`/company/applications/${aid}/evaluation`,{method:'PUT',cookie:f.companyCookie,body:{scores:[],internalNotes:'PRIVATE COMPANY NOTES'}})).status,200);
+  assert.equal((await api(`/company/applications/${aid}/evaluation`,{method:'PUT',cookie:f.companyCookie,body:{scores:[],internalNotes:'PRIVATE COMPANY NOTES'}})).status,403,'decision D2: company scoring is read-only');
+  await companyEvaluationRecord(db,{application:aid,challenge:id,company:f.company,publish:false,internalNotes:'PRIVATE COMPANY NOTES'});
   const privateStudent=await api('/student/applications',{cookie:f.studentCookie});assert.ok(!JSON.stringify(privateStudent.body).includes('PRIVATE COMPANY NOTES'));assert.equal(privateStudent.body.applications.find(a=>a.id===aid).evaluation,null);
-  assert.equal((await api(`/company/applications/${aid}/evaluation/publish`,{method:'POST',cookie:f.companyCookie,body:{scores:[{criterionId:'1',marks:11}]}})).status,400);
-  assert.equal((await api(`/company/applications/${aid}/evaluation/publish`,{method:'POST',cookie:f.companyCookie,body:{scores:[{criterionId:'1',marks:8}],feedback:'Good work'}})).status,200);
-  assert.equal((await api(`/company/applications/${aid}/evaluation`,{method:'PUT',cookie:f.companyCookie,body:{scores:[]}})).status,409);
+  assert.equal((await api(`/company/applications/${aid}/evaluation/publish`,{method:'POST',cookie:f.companyCookie,body:{scores:[{criterionId:'1',marks:8}],feedback:'Good work'}})).status,403,'decision D2: company scoring is read-only');
+  await companyEvaluationRecord(db,{application:aid,challenge:id,company:f.company,internalNotes:'PRIVATE COMPANY NOTES'});
   assert.equal((await api(`/company/challenges/${id}/rankings`,{cookie:f.companyCookie})).body.rankings[0].rank,1);
   // Decision D2: OSF records the outcome through the admin status path.
   for(const status of ['UNDER_REVIEW','SHORTLISTED','PENDING_COMPANY_EVALUATION','SELECTED'])assert.equal((await api(`/admin/applications/${aid}/status`,{method:'POST',cookie:f.adminCookie,body:{status}})).status,200,status);

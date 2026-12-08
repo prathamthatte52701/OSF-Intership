@@ -45,13 +45,13 @@ test('Bug 02: late starts, effective deadlines and published-evaluation decision
  const submit=()=>api(`/student/applications/${f.application}/submission`,{method:'PUT',cookie:f.studentCookie,body:{ ...frdWork,githubUrl:'https://example.test/work'}});
  assert.equal((await submit()).status,200);assert.equal((await submit()).status,200,'early submission remains editable');
  const evaluation={scores:[{criterionId:'1',marks:8}],feedback:'Useful work.'};
- for(const suffix of ['', '/publish'])assert.equal((await api(`/company/applications/${f.application}/evaluation${suffix}`,{method:suffix?'POST':'PUT',cookie:f.companyCookie,body:evaluation})).status,409);
+ for(const suffix of ['', '/publish'])assert.equal((await api(`/company/applications/${f.application}/evaluation${suffix}`,{method:suffix?'POST':'PUT',cookie:f.companyCookie,body:evaluation})).status,403,'decision D2: company scoring is read-only');
  for(const outcome of ['SHORTLISTED','SELECTED','NOT_SELECTED'])assert.equal((await api(`/company/applications/${f.application}/decision`,{method:'POST',cookie:f.companyCookie,body:{outcome}})).status,403,'decision D2: OSF records outcomes');
  await db.collection('challenges').updateOne({_id:f.challenge},{$set:{status:'CLOSED'}});assert.equal((await submit()).status,200,'manual closure does not remove existing window');
  await db.collection('applications').updateOne({_id:f.application},{$set:{individual_deadline:new Date(Date.now()-1).toISOString()}});
- assert.equal((await api(`/company/applications/${f.application}/evaluation`,{method:'PUT',cookie:f.companyCookie,body:evaluation})).status,200);
+ assert.equal((await api(`/company/applications/${f.application}/evaluation`,{method:'PUT',cookie:f.companyCookie,body:evaluation})).status,403,'decision D2: company scoring is read-only');
  assert.equal((await api(`/company/applications/${f.application}/decision`,{method:'POST',cookie:f.companyCookie,body:{outcome:'SELECTED'}})).status,403,'decision D2: OSF records outcomes');
- assert.equal((await api(`/company/applications/${f.application}/evaluation/publish`,{method:'POST',cookie:f.companyCookie,body:evaluation})).status,200);
+ assert.equal((await api(`/company/applications/${f.application}/evaluation/publish`,{method:'POST',cookie:f.companyCookie,body:evaluation})).status,403,'decision D2: company scoring is read-only');
  for(const outcome of ['SHORTLISTED','SELECTED','NOT_SELECTED'])assert.equal((await api(`/company/applications/${f.application}/decision`,{method:'POST',cookie:f.companyCookie,body:{outcome}})).status,403,'decision D2: even after publication the company cannot set outcomes');
  assert.equal((await submit()).status,409);
  const other=await fixture();await db.collection('applications').updateOne({_id:other.application},{$set:{status:'IN_PROGRESS',started_at:new Date().toISOString(),individual_deadline:new Date(Date.now()+86400000).toISOString()}});await db.collection('challenges').updateOne({_id:other.challenge},{$set:{overall_deadline:new Date(Date.now()-1).toISOString()}});
