@@ -89,9 +89,9 @@ test('answers save, survive a reload, stay editable until the deadline, then loc
   assert.equal(ok.status, 200);
   round = (await mine(f)).body.rounds[0];
   assert.equal(round.answers[q1], 'With integration tests.'); assert.ok(round.submittedAt);
-  assert.equal(await db.collection('notifications').countDocuments({ role: 'admin', account_id: f.admin, event: 'CROSS_QUESTIONS_ANSWERED', resource_id: round.id }), 1);
+  assert.equal(await db.collection('notifications').countDocuments({ role: 'admin', account_id: f.admin, event: 'CROSS_QUESTIONS_ANSWERED', resource_id: { $regex: `^${round.id}:answers:` } }), 1);
   assert.equal((await answer(f, round, { [q1]: 'With integration and unit tests.', [q2]: 'Concurrency.' })).status, 200, 'editable before deadline');
-  assert.equal(await db.collection('notifications').countDocuments({ role: 'admin', account_id: f.admin, event: 'CROSS_QUESTIONS_ANSWERED', resource_id: round.id }), 1, 'admins told once per round');
+  assert.equal(await db.collection('notifications').countDocuments({ role: 'admin', account_id: f.admin, event: 'CROSS_QUESTIONS_ANSWERED', resource_id: { $regex: `^${round.id}:answers:` } }), 2, 'admins told once per distinct answer revision');
   const detail = await api(`/admin/evaluations/${f.application}`, { cookie: f.adminCookie });
   assert.equal(detail.body.crossQuestions[0].answers[q1], 'With integration and unit tests.');
   await db.collection('cross_questions').updateOne({ _id: round.id }, { $set: { response_deadline: new Date(Date.now() - 1000).toISOString() } });

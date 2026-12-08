@@ -83,11 +83,19 @@ export function createCrossQuestionRouter({ conn, governance: g, adminAuth, stud
         }
       }
       if (Object.keys(fields).length) throw new InputError('Fix the highlighted answers and submit again.', 400, { fields });
+      // Canonical replay is a read: no revision, timestamp, audit or notification changes.
+      if (doc.submitted_at && Object.keys(doc.answers || {}).length === doc.questions.length && doc.questions.every(q => doc.answers?.[q.id] === clean[q.id])) return roundView(doc, current, last.round);
+      // The status helper also writes this application, so a concurrent OSF decision cannot
+      // commit alongside an answer based on an older CROSS_QUESTIONING snapshot.
+      const held = await C('applications').findOneAndUpdate({ _id: a._id, student_id: req.student.student_id, status: 'CROSS_QUESTIONING', status_revision: current.status_revision ?? null },
+        { $inc: { operation_revision: 1 } }, { ...opts, returnDocument: 'after' });
+      if (!held) throw new InputError('OSF has completed this review. Your recorded answers stand.', 409);
       const ts = new Date().toISOString();
-      const updated = await C('cross_questions').findOneAndUpdate({ _id: doc._id, response_deadline: { $gt: ts } }, { $set: { answers: clean, updated_at: ts, submitted_at: doc.submitted_at || ts } }, { ...opts, returnDocument: 'after' });
+      const revision = (doc.answer_revision ?? 0) + 1;
+      const updated = await C('cross_questions').findOneAndUpdate({ _id: doc._id, answer_revision: doc.answer_revision ?? null, response_deadline: { $gt: ts } }, { $set: { answers: clean, answer_revision: revision, updated_at: ts, submitted_at: doc.submitted_at || ts } }, { ...opts, returnDocument: 'after' });
       if (!updated) throw new InputError('The response deadline has passed. Your recorded answers stand.', 409);
-      await g.audit({ role: 'student', id: req.student.student_id }, 'cross_questions.answer', a._id, { round: doc.round }, opts);
-      await g.admins('CROSS_QUESTIONS_ANSWERED', doc._id, 'A student answered OSF questions.', opts, `/admin/evaluations/${a._id}`);
+      await g.audit({ role: 'student', id: req.student.student_id }, 'cross_questions.answer', a._id, { round: doc.round, answer_revision: revision }, opts);
+      await g.admins('CROSS_QUESTIONS_ANSWERED', `${doc._id}:answers:${revision}`, doc.submitted_at ? 'A student updated their answers to OSF questions.' : 'A student answered OSF questions.', opts, `/admin/evaluations/${a._id}`);
       return roundView(updated, current, last.round);
     });
     res.json({ round: saved });
