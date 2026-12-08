@@ -14,7 +14,7 @@ Tests use the isolated local MongoMemoryReplSet, never a live database. No brows
 | 5 | Assigned/unassigned visibility | DONE |
 | 6 | Separate OSF rubric | DONE |
 | 7 | Rubric scoring and legacy migration | DONE |
-| 8 | Immutable score revisions | PENDING |
+| 8 | Immutable score revisions | DONE |
 | 9 | Audit old/new values | PENDING |
 | 10 | Explicit idempotent review open | PENDING |
 
@@ -24,7 +24,12 @@ Item 3 commit verified and pushed: `50040e44dc949d6e3e846619294ce6f847c6bd1e`.
 Item 4 commit verified and pushed: `c767d2fe833cc72aafa486d4a21cfe461915e81e`.
 Item 5 commit verified and pushed: `f9ef97bf8333f2053ff8a32c223661cc233bdedc`.
 Item 6 commit verified and pushed: `95be15fad367a30241410c96977e07f08baeabaf`.
-Next: Item 8 after verifying the Item 7 commit.
+Item 7 commit verified and pushed: `ee20a9162d58729f105385eccad348f68c8a08e7`.
+Next: Item 9 after verifying the Item 8 commit.
+
+Item 8 DONE: append-only osf_score_revisions, immutable rubric snapshots, latest-row snapshot, scoped detail scoreHistory and guarded idempotent backfill. Files: osfScoreHistory.js, osfScores.js, osfEvaluation.js, repositories/mongo/ensureIndexes.js, scripts/backfill-osf-score-history.js, test/osf-score-history.test.js. Full suite: 209 passed, zero failed/skipped; both builds passed. The score/edit-rubric/score test proves criterion ID reuse cannot change earlier labels, maximum marks, rationale, notes, total, outcome, actor or time. Concurrent saves retain each revision once; no revision mutation endpoint exists.
+
+Item 8 INTERPRETATION: §3 retention includes preserving available pre-feature scores before the next overwrite. Backfill can recover earlier weighted-rubric definitions from immutable configuration audits; if unavailable, save fails safely rather than guessing. Already-overwritten pre-feature revisions and missing historical actor/time cannot be reconstructed; no fabricated records or metadata. Run only on a verified development/test target: `node server/scripts/backfill-osf-score-history.js --database=osf_dev_<name> --execute`. Tested repeat execution leaves current scores, application metadata and revisions identical. No live backfill performed. History-tab rendering remains Loop 2. Detail API: `scoreHistory` (newest first), each record has scores, total/maximum, notes/outcome, savedBy/savedAt and rubricSnapshot; current evaluation also carries rubricSnapshot.
 
 Item 7 DONE: weighted per-criterion marks/rationales, resolved rubric detail, totals out of 100 across queue/detail/shortlist, shared live-total engine and additive legacy migration. Files: osfEvaluation.js, osfScores.js, shortlist.js, workflowRules.js, shared/weightedScore.js, scripts/migrate-osf-scores.js, client/src/admin/pages/Evaluations.jsx, testSupport/osfScore.js, updated OSF assertions in nine existing test files, new test/osf-weighted-scoring.test.js. Full suite: **203 before, 206 after**, zero failed/skipped; 87.679 seconds. Both builds passed. Company tests final-directive, company-applicants, v2-integration and workflow-rules remain unchanged and pass. No tests removed, skipped or weakened.
 

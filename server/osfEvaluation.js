@@ -9,6 +9,7 @@ import { applicationVisibility, lockVisibleApplication } from './adminVisibility
 import { createOsfRubricRouter, resolveOsfRubric } from './osfRubric.js';
 import { weightedScore } from './workflowRules.js';
 import { OSF_SCORE_MAXIMUM, osfEvaluationView, osfScoreSummary, upgradeLegacyOsfScore } from './osfScores.js';
+import { appendScoreRevision, retainExistingScoreRevisions, scoredRubricSnapshot, scoreRevisionView } from './osfScoreHistory.js';
 
 // FRD section 6, decisions D2/D3: OSF (existing admins) evaluates every submission. OSF scores live in
 // their own collection, never in the company-facing `evaluations`, so neither side can leak into the other.
@@ -131,6 +132,8 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
     const company = c && await C('companies').findOne({ _id: c.company_id }, { projection: { company_name: 1 } });
     const evaluator = a.assigned_evaluator_id && await C('admin_users').findOne({ _id: a.assigned_evaluator_id }, { projection: { full_name: 1, name: 1 } });
     const rubric = await resolveOsfRubric(conn.db, a.challenge_id);
+    const snapshot = e && await scoredRubricSnapshot(conn.db, e);
+    const history = await C('osf_score_revisions').find({ application_id: a._id }).sort({ revision: -1 }).toArray();
     res.json({
       assignedEvaluator: assigneeView(evaluator),
       application: { id: a._id, status: a.status, statusRevision: a.status_revision ?? 0, individualDeadline: a.individual_deadline ?? null, startedAt: a.started_at ?? null,
@@ -139,7 +142,8 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
       company: { id: c?.company_id ?? null, name: company?.company_name ?? null },
       student: { id: a.student_id, fullName: student?.full_name ?? null },
       submission: { ...submissionView(sub), versionCount: versions, file: file ? { id: file._id, name: file.original_name, mimeType: file.mime_type, sizeBytes: file.size_bytes, uploadedAt: file.created_at } : null },
-      evaluation: osfEvaluationView(e),
+      evaluation: osfEvaluationView(e && { ...e, rubric_snapshot: snapshot }),
+      scoreHistory: history.map(scoreRevisionView),
       crossQuestions: rounds.map(x => roundView(x, a, rounds.at(-1).round)),
       rubric, criteria: rubric.criteria, maximum: OSF_SCORE_MAXIMUM, outcomes: OSF_OUTCOMES,
       evaluable: EVALUABLE.includes(a.status),
@@ -162,13 +166,18 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
       if (!EVALUABLE.includes(a.status)) throw new InputError('OSF evaluation is open from submission until the shortlist decision.', 409);
       const rubric = await resolveOsfRubric(conn.db, a.challenge_id, opts), input = scoreInput(req.body, rubric);
       const previous = await C('osf_evaluations').findOne({ application_id: a._id }, opts);
-      if (previous) await upgradeLegacyOsfScore(conn.db, previous._id, opts);
+      if (previous) {
+        const upgraded = await upgradeLegacyOsfScore(conn.db, previous._id, opts);
+        await retainExistingScoreRevisions(conn.db, upgraded, opts);
+      }
+      const snapshot = { criteria: rubric.criteria, revision: rubric.revision };
       const ts = new Date().toISOString(), total = input.total;
       const doc = await C('osf_evaluations').findOneAndUpdate({ application_id: a._id }, {
-        $set: { challenge_id: a.challenge_id, criterion_scores: input.scores, weighted_total: total, rubric_revision: rubric.revision, score_schema_version: 2,
+        $set: { challenge_id: a.challenge_id, criterion_scores: input.scores, weighted_total: total, rubric_revision: rubric.revision, rubric_snapshot: snapshot, score_schema_version: 2,
           internal_notes: input.internalNotes, outcome: input.outcome, evaluated_by: req.admin.id, evaluated_at: ts },
         $inc: { score_revision: 1 }, $setOnInsert: { _id: a._id, created_at: ts },
       }, { upsert: true, returnDocument: 'after', ...opts });
+      await appendScoreRevision(conn.db, doc, snapshot, opts);
       await g.audit({ role: 'admin', id: req.admin.id }, 'osf_evaluation.save', a._id, { total, outcome: input.outcome }, opts);
       return doc;
     });

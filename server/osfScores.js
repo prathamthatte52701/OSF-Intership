@@ -17,7 +17,7 @@ export const osfScoreSummary = e => {
 export const osfEvaluationView = e => {
   const state = currentOsfScore(e);
   return state ? { ...osfScoreSummary(state), scores: state.criterion_scores.map(s => ({ criterionId: s.criterion_id, marks: s.marks, rationale: s.rationale })),
-    rubricRevision: state.rubric_revision, internalNotes: state.internal_notes || '', evaluatedBy: state.evaluated_by, revision: state.score_revision } : null;
+    rubricRevision: state.rubric_revision, rubricSnapshot: state.rubric_snapshot ?? null, internalNotes: state.internal_notes || '', evaluatedBy: state.evaluated_by, revision: state.score_revision } : null;
 };
 
 // Additive upgrade: retain every original column and a complete original-document archive.
