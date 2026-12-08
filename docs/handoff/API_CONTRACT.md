@@ -194,6 +194,8 @@ Challenge setting `shortlistSize` (`shortlist_size`, whole number 1–1000, defa
 - POST `/admin/challenges/:id/shortlist` `{shortlisted:[applicationIds], notShortlisted:[applicationIds]}` — admin only (company/student 403 PERMISSION_DENIED, anonymous 401). One transaction: every id must belong to the challenge (409), no duplicates or empty decision (400), each changed student must be UNDER_REVIEW or CROSS_QUESTIONING (409), already-held places + new SHORTLISTED ≤ `shortlistSize` (409 with the numbers). Changes go through the status helper (one notification each: SHORTLISTED tells the student their profile and submission were forwarded to the company), plus one `shortlist.decide` audit row. Students already at the target status are skipped, so a replay sends nothing new. Any failure rolls the whole decision back.
 - POST `/admin/applications/:id/status` to SHORTLISTED applies the same limit.
 
+Batch decisions, single-status shortlist moves and reductions of `shortlistSize` serialize on the challenge's internal `shortlist_revision` in the same transaction. The held count is derived from applications, never a separate counter. A company cannot lower the setting below already-held places. An identical replay performs no writes, including no extra audit row; failed decisions roll back the revision, status changes and notifications together.
+
 No code path shortlists automatically: the only writers of SHORTLISTED are these two explicit admin actions (verified by `rg "'SHORTLISTED'" server` and by `server/test/shortlisting.test.js`).
 
 ## Company evaluation stage (FRD section 9; `server/companyStage.js`)

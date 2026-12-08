@@ -9,9 +9,16 @@ export const DEFAULT_SHORTLIST_SIZE = 10;
 const HELD = ['SHORTLISTED', ...COMPANY_STAGE_STATUSES];
 const DECIDABLE = ['UNDER_REVIEW', 'CROSS_QUESTIONING'];
 
-export async function assertShortlistRoom(db, challengeId, adding, opts = {}) {
+export async function assertShortlistRoom(db, challengeId, adding, opts = {}, sizeOverride) {
+  if (adding === 0 && sizeOverride === undefined) return;
   const c = await db.collection('challenges').findOne({ _id: challengeId }, opts);
-  const size = c?.shortlist_size ?? DEFAULT_SHORTLIST_SIZE;
+  if (!c) throw new InputError('Challenge not found.', 404);
+  // All entry paths (batch, single status and lowering the setting) write this same document.
+  // A snapshot race therefore conflicts and withTransaction retries against the committed count.
+  const locked = await db.collection('challenges').findOneAndUpdate({ _id: challengeId, shortlist_revision: c.shortlist_revision ?? null },
+    { $set: { shortlist_revision: (c.shortlist_revision ?? 0) + 1 } }, { ...opts, returnDocument: 'after' });
+  if (!locked) throw new InputError('This shortlist changed while you were working. Reload and try again.', 409);
+  const size = sizeOverride ?? locked.shortlist_size ?? DEFAULT_SHORTLIST_SIZE;
   const held = await db.collection('applications').countDocuments({ challenge_id: challengeId, status: { $in: HELD } }, opts);
   if (held + adding > size) throw new InputError(`The shortlist for this challenge is limited to ${size}; ${held} already selected, so at most ${Math.max(0, size - held)} more can be added.`, 409);
 }
@@ -38,6 +45,7 @@ export async function decideShortlist({ db, g }, challengeId, body, actor) {
     }
     // Replaying the same decision is harmless: students already at the target status are left alone.
     const plan = [...input.shortlisted.map(id => [id, 'SHORTLISTED']), ...input.notShortlisted.map(id => [id, 'NOT_SHORTLISTED'])].filter(([id, to]) => byId.get(id).status !== to);
+    if (!plan.length) return { changed: 0 };
     for (const [id] of plan) if (!DECIDABLE.includes(byId.get(id).status)) throw new InputError('Only submissions under OSF review can be shortlisted or declined.', 409);
     await assertShortlistRoom(db, challengeId, plan.filter(([, to]) => to === 'SHORTLISTED').length, opts);
     for (const [id, to] of plan) await changeApplicationStatus({ db, g }, id, to, actor, opts);

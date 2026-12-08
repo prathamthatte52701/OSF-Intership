@@ -2,6 +2,7 @@ import { newId } from '../../security.js';
 import { InputError } from '../../validation.js';
 import { challengeEligibility, ELIGIBILITY_REASONS } from '../../eligibility.js';
 import { changeApplicationStatus } from '../../applicationStatus.js';
+import { assertShortlistRoom, DEFAULT_SHORTLIST_SIZE } from '../../shortlist.js';
 import { CHALLENGE_TRANSITIONS, challengeInput, startDeadline, effectiveDeadline, ranks } from '../../workflowRules.js';
 export function createWorkflowRepo(conn, g) {
   const { db } = conn; const co = n=>db.collection(n);
@@ -26,6 +27,7 @@ export function createWorkflowRepo(conn, g) {
     async create(body, companyId) {return g.transaction(async opts=>{await company(companyId,opts);const ts=new Date().toISOString();const c={_id:newId(),company_id:companyId,...challengeInput(body),status:'DRAFT',created_at:ts,updated_at:ts,accepted_count:0};await co('challenges').insertOne(c,opts);return c;});},
     async edit(id,body,companyId) {return g.transaction(async opts=>{const c=await owned(id,companyId,opts); if(!['DRAFT','PUBLISHED','PAUSED'].includes(c.status))throw new InputError('Challenge is not editable.',409);
       const input=challengeInput(body,c);
+      if(input.shortlist_size<(c.shortlist_size??DEFAULT_SHORTLIST_SIZE))await assertShortlistRoom(db,id,0,opts,input.shortlist_size);
       if(c.status!=='DRAFT') {
         const material=['challenge_type','required_skills','task_description','expected_deliverables','evaluation_criteria','individual_task_duration_days','candidate_count','allowed_submission_formats','difficulty','opportunity_type','is_paid','compensation_details','application_opens_at'];
         if(await co('applications').countDocuments({challenge_id:id},opts) && material.some(k=>JSON.stringify(input[k])!==JSON.stringify(c[k])))throw new InputError('Material requirements are locked after applications exist.',409);
