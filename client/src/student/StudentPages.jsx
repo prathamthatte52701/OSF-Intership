@@ -914,7 +914,7 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
       </StateBlock>
     );
   const suspended = application.challengeStatus === 'SUSPENDED' || application.companySuspended,
-    started = ['IN_PROGRESS', 'SUBMITTED', 'EXPIRED'].includes(application.status),
+    started = !['PENDING', 'ACCEPTED', 'WITHDRAWN', 'REJECTED'].includes(application.status),
     deadline = Date.parse(application.individualDeadline),
     deadlinePassed = Number.isFinite(deadline) && deadline <= now;
   const canStart =
@@ -947,6 +947,7 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
           </StatusPill>
         }
       />
+      <StatusFlow status={application.status} />
       {error && (
         <div className="student-alert student-alert-error" role="alert">
           {error}
@@ -1174,6 +1175,78 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
         </Confirm>
       )}
     </>
+  );
+}
+
+// FRD section 10: where the student is in the flow. Colour, an icon and a text state mark every step,
+// so colour is never the only signal.
+const FLOW = [
+  'Available',
+  'Accepted',
+  'In progress',
+  'Submitted',
+  'Under review',
+  'Cross-questioning (if required)',
+  'Shortlisted / not shortlisted',
+  'Company evaluation',
+  'Final outcome',
+];
+const FLOW_AT = {
+  PENDING: 0,
+  ACCEPTED: 1,
+  WITHDRAWN: 1,
+  IN_PROGRESS: 2,
+  EXPIRED: 2,
+  SUBMITTED: 3,
+  UNDER_REVIEW: 4,
+  CROSS_QUESTIONING: 5,
+  SHORTLISTED: 6,
+  NOT_SHORTLISTED: 6,
+  PENDING_COMPANY_EVALUATION: 7,
+  UNDER_COMPANY_REVIEW: 7,
+  FURTHER_DISCUSSION_REQUIRED: 7,
+  SELECTED: 8,
+  NOT_SELECTED: 8,
+};
+const FLOW_STOPPED = ['WITHDRAWN', 'EXPIRED', 'REJECTED', 'NOT_SHORTLISTED', 'NOT_SELECTED'];
+function StatusFlow({ status }) {
+  const at = FLOW_AT[status] ?? 0,
+    stopped = FLOW_STOPPED.includes(status),
+    finished = status === 'SELECTED';
+  return (
+    <nav className="sp-flow" aria-label="Challenge status flow">
+      <ol>
+        {FLOW.map((name, i) => {
+          const state =
+            i < at || (i === at && finished)
+              ? 'done'
+              : i === at
+                ? stopped
+                  ? 'stopped'
+                  : 'current'
+                : 'upcoming';
+          const text = {
+            done: 'Done',
+            current: 'Current stage',
+            stopped: prettyStatus(status),
+            upcoming: 'Upcoming',
+          }[state];
+          return (
+            <li
+              key={name}
+              className={`sp-flow-step is-${state}`}
+              aria-current={state === 'current' || state === 'stopped' ? 'step' : undefined}
+            >
+              <span className="sp-flow-mark" aria-hidden="true">
+                {state === 'done' ? '✓' : state === 'stopped' ? '!' : i + 1}
+              </span>
+              <span className="sp-flow-name">{name}</span>
+              <span className="sp-flow-state">{text}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
   );
 }
 
@@ -1574,10 +1647,16 @@ function SubmissionPanel({ application, submission, canEdit, isSubmitted, onSave
       {!canEdit ? (
         <StateBlock
           title={
-            isSubmitted ? 'Your task deadline has passed' : 'This task can no longer be submitted'
+            !['IN_PROGRESS', 'SUBMITTED', 'EXPIRED'].includes(application.status)
+              ? 'Your submission is with OSF'
+              : isSubmitted
+                ? 'Your task deadline has passed'
+                : 'This task can no longer be submitted'
           }
         >
-          Existing submission and company review details remain available above.
+          {!['IN_PROGRESS', 'SUBMITTED', 'EXPIRED'].includes(application.status)
+            ? 'OSF is evaluating your work, so it is locked. Earlier versions are kept.'
+            : 'Existing submission and review details remain available above.'}
         </StateBlock>
       ) : (
         <form className="sp-submission-form" onSubmit={submit}>
