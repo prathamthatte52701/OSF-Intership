@@ -6,6 +6,7 @@ import { ADMIN_SET_STATUSES, STATUS_TRANSITIONS } from './applicationStatus.js';
 import { osfOnly } from './sessions.js';
 import { ADMIN_ROLES, requireRole } from './governance.js';
 import { applicationVisibility, lockVisibleApplication } from './adminVisibility.js';
+import { createOsfRubricRouter } from './osfRubric.js';
 
 // FRD section 6, decisions D2/D3: OSF (existing admins) evaluates every submission. OSF scores live in
 // their own collection, never in the company-facing `evaluations`, so neither side can leak into the other.
@@ -40,6 +41,7 @@ function scoreInput(body) {
 
 export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
   const r = express.Router(), C = name => conn.db.collection(name);
+  r.use(createOsfRubricRouter({ conn, governance: g, adminAuth }));
   const guard = [osfOnly, adminAuth];
   r.use('/admin/evaluations', (_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
   const assigneeView = u => u ? { id: u._id, name: u.full_name || u.name || 'OSF Admin' } : null;

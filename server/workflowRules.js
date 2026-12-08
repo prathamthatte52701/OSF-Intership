@@ -6,7 +6,7 @@ export const isActiveChallenge = (challenge, now = Date.now()) => challenge.stat
 export const isExpiredChallenge = (challenge, now = Date.now()) => Number.isFinite(Date.parse(challenge.overall_deadline)) && Date.parse(challenge.overall_deadline)<=now;
 export const CHALLENGE_TRANSITIONS = Object.freeze({ DRAFT: ['PUBLISHED','ARCHIVED'], PUBLISHED: ['PAUSED','CLOSED','ARCHIVED'], PAUSED: ['PUBLISHED','CLOSED','ARCHIVED'], CLOSED: ['ARCHIVED'], SUSPENDED: [], ARCHIVED: [] });
 export function criteria(input) {
-  if (!Array.isArray(input) || !input.length || input.length > 30) throw new InputError('Provide 1–30 evaluation criteria.');
+  if (!Array.isArray(input) || !input.length || input.length > 30 || input.some(c => !c || typeof c !== 'object' || Array.isArray(c))) throw new InputError('Provide 1–30 valid evaluation criteria.');
   const list = input.map((c,i) => ({ id: String(i + 1), name: field(c.name, 'Criterion name', 1,100), description: c.description ? field(c.description, 'Criterion description',1,1000) : '', maximumMarks: c.maximumMarks, weightage: c.weightage }));
   if (list.some(c => typeof c.maximumMarks !== 'number' || !Number.isFinite(c.maximumMarks) || c.maximumMarks <= 0 || c.maximumMarks > 10000 || typeof c.weightage !== 'number' || !Number.isFinite(c.weightage) || c.weightage <= 0 || c.weightage > 100) || Math.abs(list.reduce((s,c) => s+c.weightage,0)-100) > 0.000001) throw new InputError('Criterion marks must be positive and total weightage must equal 100%.');
   return list;
