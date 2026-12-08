@@ -1,3 +1,4 @@
+import { osfScoreDocument } from '../testSupport/osfScore.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -106,7 +107,7 @@ test('privacy: company notes never reach student or admin views; OSF data never 
   const f = await reach(toCompany);
   await db.collection('applications').updateOne({ _id: f.application }, { $set: { candidate_notes: 'COMPANY CANDIDATE 4410' } });
   await db.collection('evaluations').insertOne({ _id: `ce-${f.application}`, application_id: f.application, challenge_id: f.challenge, company_id: f.company, internal_notes: 'COMPANY PRIVATE 4411', scores: [], publication_status: 'DRAFT' });
-  await db.collection('osf_evaluations').insertOne({ _id: f.application, application_id: f.application, challenge_id: f.challenge, solution_quality: 9, relevance: 9, student_contribution: 9, total: 27, internal_notes: 'OSF INTERNAL 4412', outcome: 'RECOMMEND_SHORTLIST' });
+  await db.collection('osf_evaluations').insertOne({ _id: f.application, application_id: f.application, challenge_id: f.challenge, ...osfScoreDocument([9, 9, 9], 90), internal_notes: 'OSF INTERNAL 4412', outcome: 'RECOMMEND_SHORTLIST' });
   assert.equal((await stage(f, { companyDisclosed: true, discussionDetails: 'Short call next week.' })).status, 200);
   for (const path of ['/student/applications', `/student/applications/${f.application}/submission`, '/student/notifications', '/student/dashboard']) {
     const res = await api(path, { cookie: f.studentCookie });

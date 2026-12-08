@@ -1,3 +1,4 @@
+import { defaultOsfScore } from '../testSupport/osfScore.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -36,7 +37,7 @@ test('all transaction-dependent endpoints return actionable503 without partial w
   const f = await workflowFixture(mongo.db);
   const paths = [
     [`/student/challenges/${f.challenge}/accept`, 'POST', f.studentCookie, {}],
-    [`/admin/evaluations/${f.application}`, 'PUT', f.adminCookie, { solutionQuality: 5, relevance: 5, studentContribution: 5, outcome: 'RECOMMEND_SHORTLIST' }],
+    [`/admin/evaluations/${f.application}`, 'PUT', f.adminCookie, defaultOsfScore([5, 5, 5])],
     [`/admin/evaluations/${f.application}/questions`, 'POST', f.adminCookie, { questions: ['Explain how you tested this.'], responseDeadline: new Date(Date.now() + 3600000).toISOString() }],
     [`/student/applications/${f.application}/questions/round`, 'PUT', f.studentCookie, { answers: {} }],
     [`/admin/challenges/${f.challenge}/shortlist`, 'POST', f.adminCookie, { shortlisted: [f.application] }],

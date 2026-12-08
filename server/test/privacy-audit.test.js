@@ -1,3 +1,4 @@
+import { defaultOsfScore, osfScoreDocument } from '../testSupport/osfScore.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -42,8 +43,8 @@ test('final gate privacy audit on real responses: company sees only name, skills
   assert.equal((await api(`/student/applications/${f.application}/start`, { method: 'POST', cookie: S })).status, 200);
   assert.equal((await api(`/student/applications/${f.application}/submission`, { method: 'PUT', cookie: S, body: frdWork })).status, 200);
   for (const status of ['UNDER_REVIEW', 'SHORTLISTED', 'PENDING_COMPANY_EVALUATION', 'SELECTED']) assert.equal((await api(`/admin/applications/${f.application}/status`, { method: 'POST', cookie: A, body: { status } })).status, 200, status);
-  assert.equal((await api(`/admin/evaluations/${f.application}`, { method: 'PUT', cookie: A, body: { solutionQuality: 5, relevance: 5, studentContribution: 5, outcome: 'RECOMMEND_SHORTLIST', internalNotes: 'OSF-INTERNAL-AUDIT' } })).status, 409, 'scoring closed after the shortlist decision');
-  await db.collection('osf_evaluations').insertOne({ _id: f.application, application_id: f.application, challenge_id: f.challenge, solution_quality: 5, relevance: 5, student_contribution: 5, total: 15, internal_notes: 'OSF-INTERNAL-AUDIT', outcome: 'RECOMMEND_SHORTLIST' });
+  assert.equal((await api(`/admin/evaluations/${f.application}`, { method: 'PUT', cookie: A, body: defaultOsfScore([5, 5, 5], { internalNotes: 'OSF-INTERNAL-AUDIT' }) })).status, 409, 'scoring closed after the shortlist decision');
+  await db.collection('osf_evaluations').insertOne({ _id: f.application, application_id: f.application, challenge_id: f.challenge, ...osfScoreDocument([5, 5, 5], 50), internal_notes: 'OSF-INTERNAL-AUDIT', outcome: 'RECOMMEND_SHORTLIST' });
   await db.collection('applications').updateOne({ _id: f.application }, { $set: { candidate_notes: 'COMPANY-NOTE-AUDIT' } });
   await db.collection('evaluations').insertOne({ _id: newId(), application_id: f.application, challenge_id: f.challenge, company_id: f.company, internal_notes: 'COMPANY-EVAL-NOTE-AUDIT', scores: [], publication_status: 'DRAFT' });
   assert.equal((await api(`/company/saved-students/${f.student}`, { method: 'POST', cookie: C, body: { note: 'COMPANY-SAVED-NOTE-AUDIT' } })).status, 201);

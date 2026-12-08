@@ -1,3 +1,4 @@
+import { defaultOsfScore } from '../testSupport/osfScore.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -52,7 +53,7 @@ test('FRD section 12: the whole student journey, with the right status and exact
   const round = asked.body.round;
   await step('student answers', () => api(`/student/applications/${id}/questions/${round.id}`, { method: 'PUT', cookie: S, body: { answers: { [round.questions[0].id]: 'Server-side checks on every field.' } } }), 'CROSS_QUESTIONING', 0);
   await step('OSF resumes review', () => api(`/admin/applications/${id}/status`, { method: 'POST', cookie: A, body: { status: 'UNDER_REVIEW' } }), 'UNDER_REVIEW');
-  await step('OSF scores', () => api(`/admin/evaluations/${id}`, { method: 'PUT', cookie: A, body: { solutionQuality: 9, relevance: 8, studentContribution: 9, outcome: 'RECOMMEND_SHORTLIST', internalNotes: 'Strong.' } }), 'UNDER_REVIEW', 0);
+  await step('OSF scores', () => api(`/admin/evaluations/${id}`, { method: 'PUT', cookie: A, body: defaultOsfScore([9, 8, 9], { internalNotes: 'Strong.' }) }), 'UNDER_REVIEW', 0);
   await step('OSF shortlists', () => api(`/admin/challenges/${f.challenge}/shortlist`, { method: 'POST', cookie: A, body: { shortlisted: [id] } }), 'SHORTLISTED');
   await step('forwarded to the company', () => api(`/admin/applications/${id}/status`, { method: 'POST', cookie: A, body: { status: 'PENDING_COMPANY_EVALUATION' } }), 'PENDING_COMPANY_EVALUATION');
   assert.equal((await mine()).companyEvaluation.companyName, null, 'company name hidden before disclosure');
@@ -93,11 +94,11 @@ test('FRD section 12: the whole student journey, with the right status and exact
 test('students cannot reach admin evaluation records nor change their own status or score', { skip }, async () => {
   const f = await workflowFixture(db), S = f.studentCookie;
   assert.equal((await api(`/student/applications/${f.application}/start`, { method: 'POST', cookie: S })).status, 200);
-  const sub = await api(`/student/applications/${f.application}/submission`, { method: 'PUT', cookie: S, body: { ...frdWork, status: 'SELECTED', candidate_outcome: 'SELECTED', total: 30, solutionQuality: 10 } });
+  const sub = await api(`/student/applications/${f.application}/submission`, { method: 'PUT', cookie: S, body: { ...frdWork, status: 'SELECTED', candidate_outcome: 'SELECTED', total: 100, ...defaultOsfScore([10, 10, 10]) } });
   assert.equal(sub.status, 200);
   assert.equal((await db.collection('applications').findOne({ _id: f.application })).status, 'SUBMITTED', 'extra fields are ignored');
   for (const [path, method, body] of [
-    ['/admin/evaluations', 'GET'], [`/admin/evaluations/${f.application}`, 'GET'], [`/admin/evaluations/${f.application}`, 'PUT', { solutionQuality: 10, relevance: 10, studentContribution: 10, outcome: 'RECOMMEND_SHORTLIST' }],
+    ['/admin/evaluations', 'GET'], [`/admin/evaluations/${f.application}`, 'GET'], [`/admin/evaluations/${f.application}`, 'PUT', defaultOsfScore([10, 10, 10])],
     [`/admin/evaluations/${f.application}/file`, 'GET'], [`/admin/evaluations/${f.application}/questions`, 'POST', { questions: ['Is this allowed?'], responseDeadline: new Date(Date.now() + 86400000).toISOString() }],
     [`/admin/challenges/${f.challenge}/shortlist`, 'GET'], [`/admin/challenges/${f.challenge}/shortlist`, 'POST', { shortlisted: [f.application] }],
     [`/admin/applications/${f.application}/company-stage`, 'POST', { companyDisclosed: true }], [`/admin/applications/${f.application}/status`, 'POST', { status: 'UNDER_REVIEW' }],
@@ -107,7 +108,7 @@ test('students cannot reach admin evaluation records nor change their own status
     assert.ok([401, 403].includes(res.status), `${method} ${path} -> ${res.status}`);
   }
   for (const [path, method] of [[`/student/applications/${f.application}/status`, 'POST'], [`/student/applications/${f.application}/evaluation`, 'PUT'], [`/student/applications/${f.application}`, 'PATCH']]) {
-    assert.equal((await api(path, { method, cookie: S, body: { status: 'SELECTED', total: 30 } })).status, 404, `${method} ${path}`);
+    assert.equal((await api(path, { method, cookie: S, body: { status: 'SELECTED', total: 100 } })).status, 404, `${method} ${path}`);
   }
   const a = await db.collection('applications').findOne({ _id: f.application });
   assert.equal(a.status, 'SUBMITTED'); assert.equal(a.candidate_outcome, undefined);

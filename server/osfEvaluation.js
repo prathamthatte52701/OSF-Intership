@@ -6,37 +6,36 @@ import { ADMIN_SET_STATUSES, STATUS_TRANSITIONS } from './applicationStatus.js';
 import { osfOnly } from './sessions.js';
 import { ADMIN_ROLES, requireRole } from './governance.js';
 import { applicationVisibility, lockVisibleApplication } from './adminVisibility.js';
-import { createOsfRubricRouter } from './osfRubric.js';
+import { createOsfRubricRouter, resolveOsfRubric } from './osfRubric.js';
+import { weightedScore } from './workflowRules.js';
+import { OSF_SCORE_MAXIMUM, osfEvaluationView, osfScoreSummary, upgradeLegacyOsfScore } from './osfScores.js';
 
 // FRD section 6, decisions D2/D3: OSF (existing admins) evaluates every submission. OSF scores live in
 // their own collection, never in the company-facing `evaluations`, so neither side can leak into the other.
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const escaped = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-export const OSF_CRITERIA = Object.freeze({ solutionQuality: 'Solution quality', relevance: 'Relevance', studentContribution: 'Student contribution' });
 export const OSF_OUTCOMES = Object.freeze(['RECOMMEND_SHORTLIST', 'DO_NOT_SHORTLIST', 'NEEDS_CLARIFICATION']);
-const MAX_SCORE = 10;
 const EVALUABLE = ['SUBMITTED', 'UNDER_REVIEW', 'CROSS_QUESTIONING'];
 const LISTED = Object.freeze(['SUBMITTED', 'UNDER_REVIEW', 'CROSS_QUESTIONING', 'SHORTLISTED', 'NOT_SHORTLISTED',
   'PENDING_COMPANY_EVALUATION', 'UNDER_COMPANY_REVIEW', 'FURTHER_DISCUSSION_REQUIRED', 'SELECTED', 'NOT_SELECTED']);
 
-const evaluationView = e => e && ({ solutionQuality: e.solution_quality, relevance: e.relevance, studentContribution: e.student_contribution, total: e.total,
-  maximum: MAX_SCORE * 3, internalNotes: e.internal_notes || '', outcome: e.outcome, evaluatedBy: e.evaluated_by, evaluatedAt: e.evaluated_at, revision: e.revision });
 const submissionView = s => s && ({ submissionCode: s.submission_code ?? null, projectTitle: s.project_title ?? null, solutionDescription: s.solution_description ?? null,
   approach: s.approach ?? null, finalResults: s.final_results ?? null, githubUrl: s.github_url ?? null, deployedUrl: s.deployed_url ?? null, videoUrl: s.video_url ?? null,
   individualContribution: s.individual_contribution ?? null, supportingInformation: s.supporting_information ?? null, submittedAt: s.submitted_at ?? null, updatedAt: s.updated_at ?? null });
 
-function scoreInput(body) {
-  const fields = {}, out = {};
-  for (const [key, label] of Object.entries(OSF_CRITERIA)) {
-    const v = body?.[key];
-    if (!Number.isInteger(v) || v < 0 || v > MAX_SCORE) fields[key] = `${label} must be a whole number from 0 to ${MAX_SCORE}.`;
-    else out[key] = v;
+function scoreInput(body, rubric) {
+  if (body?.rubricRevision !== rubric.revision) throw new InputError('The OSF rubric changed. Reload the review and score the current criteria.', 409, { fields: { rubricRevision: 'Reload the current rubric before saving.' } });
+  const fields = {}; let total;
+  try { total = weightedScore(rubric.criteria, body?.scores, true); } catch (error) { if (!(error instanceof InputError)) throw error; fields.scores = error.message; }
+  for (const score of Array.isArray(body?.scores) ? body.scores : []) {
+    if (!score || typeof score !== 'object') continue;
+    if (typeof score.rationale !== 'string' || !score.rationale.trim() || score.rationale.trim().length > 1000) fields[`scores.${score.criterionId}.rationale`] = 'Give a short rationale of 1–1000 characters.';
   }
   if (!OSF_OUTCOMES.includes(body?.outcome)) fields.outcome = 'Choose an evaluation outcome.';
   const notes = body?.internalNotes ?? '';
   if (typeof notes !== 'string' || notes.trim().length > 5000) fields.internalNotes = 'Internal notes must be 5000 characters or fewer.';
   if (Object.keys(fields).length) throw new InputError('Fix the highlighted fields and save again.', 400, { fields });
-  return { ...out, outcome: body.outcome, internalNotes: notes.trim() };
+  return { scores: body.scores.map(s => ({ criterion_id: s.criterionId, marks: s.marks, rationale: s.rationale.trim() })), total, outcome: body.outcome, internalNotes: notes.trim() };
 }
 
 export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
@@ -77,7 +76,7 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
     const total = result.metadata?.[0]?.total ?? 0, apps = result.items || [];
     const ids = apps.map(a => a._id), byId = (list, key = '_id') => new Map(list.map(x => [x[key], x]));
     const subs = byId(await C('submissions').find({ application_id: { $in: ids } }, { projection: { application_id: 1, submission_code: 1, submitted_at: 1 } }).toArray(), 'application_id');
-    const evs = byId(await C('osf_evaluations').find({ application_id: { $in: ids } }, { projection: { application_id: 1, total: 1, outcome: 1, evaluated_at: 1 } }).toArray(), 'application_id');
+    const evs = byId(await C('osf_evaluations').find({ application_id: { $in: ids } }, { projection: { application_id: 1, score_schema_version: 1, weighted_total: 1, solution_quality: 1, relevance: 1, student_contribution: 1, outcome: 1, evaluated_at: 1 } }).toArray(), 'application_id');
     const challenges = byId(await C('challenges').find({ _id: { $in: [...new Set(apps.map(a => a.challenge_id))] } }, { projection: { role_title: 1, company_id: 1 } }).toArray());
     const companies = byId(await C('companies').find({ _id: { $in: [...new Set([...challenges.values()].map(c => c.company_id))] } }, { projection: { company_name: 1 } }).toArray());
     const students = byId(await C('students').find({ _id: { $in: apps.map(a => a.student_id) } }, { projection: { full_name: 1 } }).toArray());
@@ -88,7 +87,7 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
         assignedEvaluator: assigneeView(evaluators.get(a.assigned_evaluator_id)),
         challenge: { id: a.challenge_id, title: c?.role_title ?? null }, company: { id: c?.company_id ?? null, name: companies.get(c?.company_id)?.company_name ?? null },
         student: { id: a.student_id, fullName: students.get(a.student_id)?.full_name ?? null },
-        evaluation: e ? { total: e.total, maximum: MAX_SCORE * 3, outcome: e.outcome, evaluatedAt: e.evaluated_at } : null };
+        evaluation: osfScoreSummary(e) };
     }) };
   }
 
@@ -131,6 +130,7 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
     ]);
     const company = c && await C('companies').findOne({ _id: c.company_id }, { projection: { company_name: 1 } });
     const evaluator = a.assigned_evaluator_id && await C('admin_users').findOne({ _id: a.assigned_evaluator_id }, { projection: { full_name: 1, name: 1 } });
+    const rubric = await resolveOsfRubric(conn.db, a.challenge_id);
     res.json({
       assignedEvaluator: assigneeView(evaluator),
       application: { id: a._id, status: a.status, statusRevision: a.status_revision ?? 0, individualDeadline: a.individual_deadline ?? null, startedAt: a.started_at ?? null,
@@ -139,9 +139,9 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
       company: { id: c?.company_id ?? null, name: company?.company_name ?? null },
       student: { id: a.student_id, fullName: student?.full_name ?? null },
       submission: { ...submissionView(sub), versionCount: versions, file: file ? { id: file._id, name: file.original_name, mimeType: file.mime_type, sizeBytes: file.size_bytes, uploadedAt: file.created_at } : null },
-      evaluation: evaluationView(e) || null,
+      evaluation: osfEvaluationView(e),
       crossQuestions: rounds.map(x => roundView(x, a, rounds.at(-1).round)),
-      criteria: Object.entries(OSF_CRITERIA).map(([id, name]) => ({ id, name, maximum: MAX_SCORE })), outcomes: OSF_OUTCOMES,
+      rubric, criteria: rubric.criteria, maximum: OSF_SCORE_MAXIMUM, outcomes: OSF_OUTCOMES,
       evaluable: EVALUABLE.includes(a.status),
       allowedStatuses: (STATUS_TRANSITIONS[a.status] || []).filter(s => ADMIN_SET_STATUSES.includes(s)),
     });
@@ -156,21 +156,23 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
   }));
 
   r.put('/admin/evaluations/:id', guard, route(async (req, res) => {
-    const input = scoreInput(req.body);
     const saved = await g.transaction(async opts => {
       const a = await lockVisibleApplication(conn.db, req.params.id, req.admin, opts);
       if (!a || !await C('submissions').findOne({ application_id: a._id, submitted_at: { $ne: null } }, opts)) throw new InputError('Submission not found.', 404);
       if (!EVALUABLE.includes(a.status)) throw new InputError('OSF evaluation is open from submission until the shortlist decision.', 409);
-      const ts = new Date().toISOString(), total = input.solutionQuality + input.relevance + input.studentContribution;
+      const rubric = await resolveOsfRubric(conn.db, a.challenge_id, opts), input = scoreInput(req.body, rubric);
+      const previous = await C('osf_evaluations').findOne({ application_id: a._id }, opts);
+      if (previous) await upgradeLegacyOsfScore(conn.db, previous._id, opts);
+      const ts = new Date().toISOString(), total = input.total;
       const doc = await C('osf_evaluations').findOneAndUpdate({ application_id: a._id }, {
-        $set: { challenge_id: a.challenge_id, solution_quality: input.solutionQuality, relevance: input.relevance, student_contribution: input.studentContribution, total,
+        $set: { challenge_id: a.challenge_id, criterion_scores: input.scores, weighted_total: total, rubric_revision: rubric.revision, score_schema_version: 2,
           internal_notes: input.internalNotes, outcome: input.outcome, evaluated_by: req.admin.id, evaluated_at: ts },
-        $inc: { revision: 1 }, $setOnInsert: { _id: a._id, created_at: ts },
+        $inc: { score_revision: 1 }, $setOnInsert: { _id: a._id, created_at: ts },
       }, { upsert: true, returnDocument: 'after', ...opts });
       await g.audit({ role: 'admin', id: req.admin.id }, 'osf_evaluation.save', a._id, { total, outcome: input.outcome }, opts);
       return doc;
     });
-    res.json({ evaluation: evaluationView(saved) });
+    res.json({ evaluation: osfEvaluationView(saved) });
   }));
   return r;
 }

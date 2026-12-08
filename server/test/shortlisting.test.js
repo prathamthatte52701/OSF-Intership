@@ -1,3 +1,4 @@
+import { defaultOsfScore } from '../testSupport/osfScore.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -113,7 +114,7 @@ test('a failure part-way rolls the whole decision back', { skip }, async () => {
 
 test('nothing is ever shortlisted automatically: submissions, scores and reads change no status', { skip }, async () => {
   const f = await cohort(2);
-  for (const id of f.ids) assert.equal((await api(`/admin/evaluations/${id}`, { method: 'PUT', cookie: f.adminCookie, body: { solutionQuality: 10, relevance: 10, studentContribution: 10, outcome: 'RECOMMEND_SHORTLIST' } })).status, 200);
+  for (const id of f.ids) assert.equal((await api(`/admin/evaluations/${id}`, { method: 'PUT', cookie: f.adminCookie, body: defaultOsfScore([10, 10, 10]) })).status, 200);
   await db.collection('skill_assessment_attempts').insertOne({ _id: newId(), student_id: f.student, assessment_id: newId(), status: 'REVIEWED', review_status: 'REVIEWED', manual_score: 100 });
   for (const path of ['/admin/evaluations', `/admin/evaluations/${f.ids[0]}`, `/admin/challenges/${f.challenge}/shortlist`, '/admin/dashboard', '/admin/applications']) await api(path, { cookie: f.adminCookie });
   await api('/student/applications', { cookie: f.people[0].cookie });

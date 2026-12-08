@@ -4,6 +4,7 @@ import { createServer } from 'node:http';
 import { skip, useThrowawayDb } from '../testSupport/mongo.js';
 import { workflowFixture } from '../testSupport/workflowFixture.js';
 import { frdWork } from '../testSupport/frdWork.js';
+import { defaultOsfScore } from '../testSupport/osfScore.js';
 process.env.NODE_ENV = 'test';
 process.env.OTP_HMAC_SECRET = 'osf-evaluation-test-only-secret-32chars-x';
 const mongo = await useThrowawayDb(), db = mongo?.db;
@@ -20,7 +21,7 @@ async function api(path, { method = 'GET', cookie, body } = {}) {
 test.after(async () => { if (server) { server.closeAllConnections(); await new Promise(r => server.close(r)); } await closeDatabase?.(); await mongo?.drop(); });
 
 const OSF_NOTE = 'OSF INTERNAL NOTE 7731';
-const score = (extra = {}) => ({ solutionQuality: 8, relevance: 7, studentContribution: 9, internalNotes: OSF_NOTE, outcome: 'RECOMMEND_SHORTLIST', ...extra });
+const score = ({ marks = [8, 7, 9], ...extra } = {}) => defaultOsfScore(marks, { internalNotes: OSF_NOTE, ...extra });
 async function submitted(name = 'Evaluated Student') {
   const f = await workflowFixture(db);
   await db.collection('students').updateOne({ _id: f.student }, { $set: { full_name: name } });
@@ -50,37 +51,40 @@ test('a new submission appears in the OSF evaluation list automatically, with fi
   assert.equal((await api('/admin/evaluations?status=NOPE', { cookie: f.adminCookie })).status, 400);
 });
 
-test('admin scores the three FRD criteria with notes and an outcome; exactly one audit row per save', { skip }, async () => {
+test('admin scores the resolved rubric with rationales, notes and outcome; exactly one audit row per save', { skip }, async () => {
   const f = await submitted();
   const res = await save(f);
   assert.equal(res.status, 200, JSON.stringify(res.body));
   const e = res.body.evaluation;
-  assert.deepEqual([e.solutionQuality, e.relevance, e.studentContribution, e.total, e.outcome, e.internalNotes], [8, 7, 9, 24, 'RECOMMEND_SHORTLIST', OSF_NOTE]);
+  assert.deepEqual(e.scores, score().scores);
+  assert.deepEqual([e.total, e.maximum, e.rubricRevision, e.outcome, e.internalNotes], [80, 100, 0, 'RECOMMEND_SHORTLIST', OSF_NOTE]);
   assert.equal(await db.collection('audit_logs').countDocuments({ action: 'osf_evaluation.save', resource_id: f.application }), 1);
-  const again = await save(f, score({ relevance: 10, outcome: 'NEEDS_CLARIFICATION' }));
-  assert.equal(again.body.evaluation.total, 27);
+  const again = await save(f, score({ marks: [8, 10, 9], outcome: 'NEEDS_CLARIFICATION' }));
+  assert.equal(again.body.evaluation.total, 90);
   assert.equal(await db.collection('osf_evaluations').countDocuments({ application_id: f.application }), 1);
   assert.equal(await db.collection('audit_logs').countDocuments({ action: 'osf_evaluation.save', resource_id: f.application }), 2);
   const audit = await db.collection('audit_logs').findOne({ action: 'osf_evaluation.save', resource_id: f.application });
   assert.ok(!JSON.stringify(audit).includes(OSF_NOTE), 'notes are not copied into the audit trail');
   const detail = await api(`/admin/evaluations/${f.application}`, { cookie: f.adminCookie });
   assert.equal(detail.status, 200);
-  assert.equal(detail.body.evaluation.total, 27);
+  assert.equal(detail.body.evaluation.total, 90);
   assert.equal(detail.body.submission.projectTitle, 'Challenge work');
   assert.deepEqual(detail.body.allowedStatuses, ['UNDER_REVIEW']);
   const list = await api(`/admin/evaluations?challengeId=${f.challenge}&evaluated=true`, { cookie: f.adminCookie });
-  assert.equal(list.body.total, 1); assert.equal(list.body.evaluations[0].evaluation.total, 27);
+  assert.equal(list.body.total, 1); assert.equal(list.body.evaluations[0].evaluation.total, 90);
   assert.equal(await db.collection('notifications').countDocuments({ account_id: f.student, message: /evaluat/i, event: { $ne: 'APPLICATION_STATUS' } }), 0, 'saving a score is not a status change');
 });
 
-test('validation: each criterion 0-10 integer, outcome from the list, notes at most 5000', { skip }, async () => {
+test('validation: rubric bounds, finite numeric marks, rationale, outcome and note limits', { skip }, async () => {
   const f = await submitted();
-  for (const [bad, field] of [[{ solutionQuality: 11 }, 'solutionQuality'], [{ relevance: -1 }, 'relevance'], [{ studentContribution: 7.5 }, 'studentContribution'], [{ solutionQuality: '8' }, 'solutionQuality'], [{ relevance: undefined }, 'relevance'], [{ outcome: 'SELECTED' }, 'outcome'], [{ internalNotes: 'x'.repeat(5001) }, 'internalNotes']]) {
+  for (const [bad, field] of [[{ marks: [11, 7, 9] }, 'scores'], [{ marks: [8, -1, 9] }, 'scores'], [{ marks: [8, 7, 10.5] }, 'scores'], [{ marks: ['8', 7, 9] }, 'scores'], [{ marks: [8, undefined, 9] }, 'scores'], [{ scores: score().scores.map((s, i) => i === 0 ? { ...s, rationale: '' } : s) }, 'scores.1.rationale'], [{ outcome: 'SELECTED' }, 'outcome'], [{ internalNotes: 'x'.repeat(5001) }, 'internalNotes']]) {
     const res = await save(f, score(bad));
     assert.equal(res.status, 400, JSON.stringify(bad)); assert.ok(res.body.fields?.[field], field);
   }
   assert.equal(await db.collection('osf_evaluations').countDocuments({ application_id: f.application }), 0);
   assert.equal((await save(f, score({ internalNotes: '' }))).status, 200, 'notes are optional');
+  const fractional = await save(f, score({ marks: [8, 7, 7.5] }));
+  assert.equal(fractional.status, 200); assert.equal(fractional.body.evaluation.total, 75, 'rubric scores support fractional marks');
 });
 
 test('evaluation is open only from SUBMITTED to CROSS_QUESTIONING', { skip }, async () => {
@@ -111,7 +115,7 @@ test('privacy: OSF scores and notes never reach a student or company response; c
   await db.collection('evaluations').insertOne({ _id: `ce-${f.application}`, application_id: f.application, challenge_id: f.challenge, company_id: f.company, internal_notes: 'COMPANY PRIVATE 5521', scores: [], publication_status: 'DRAFT' });
   await db.collection('applications').updateOne({ _id: f.application }, { $set: { candidate_notes: 'COMPANY CANDIDATE 8810' } });
   assert.equal((await save(f)).status, 200);
-  const leak = /OSF INTERNAL NOTE 7731|solutionQuality|studentContribution|RECOMMEND_SHORTLIST|osf_evaluation/;
+  const leak = /OSF INTERNAL NOTE 7731|solutionQuality|studentContribution|RECOMMEND_SHORTLIST|osf_evaluation|criterion_scores|rubricRevision|Criterion 1 justification/;
   for (const path of ['/student/applications', `/student/applications/${f.application}/submission`, `/student/applications/${f.application}/submission/versions`, '/student/notifications', '/student/dashboard']) {
     const res = await api(path, { cookie: f.studentCookie });
     assert.equal(res.status, 200, path); assert.doesNotMatch(res.text, leak, path);
@@ -128,7 +132,7 @@ test('privacy: OSF scores and notes never reach a student or company response; c
 
 test('concurrent saves keep one evaluation record', { skip }, async () => {
   const f = await submitted();
-  const results = await Promise.all([save(f, score({ relevance: 1 })), save(f, score({ relevance: 2 })), save(f, score({ relevance: 3 }))]);
+  const results = await Promise.all([save(f, score({ marks: [8, 1, 9] })), save(f, score({ marks: [8, 2, 9] })), save(f, score({ marks: [8, 3, 9] }))]);
   assert.ok(results.every(r => r.status === 200), JSON.stringify(results.map(r => r.status)));
   assert.equal(await db.collection('osf_evaluations').countDocuments({ application_id: f.application }), 1);
   assert.equal(await db.collection('audit_logs').countDocuments({ action: 'osf_evaluation.save', resource_id: f.application }), 3);

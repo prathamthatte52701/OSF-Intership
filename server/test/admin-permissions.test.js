@@ -1,3 +1,4 @@
+import { defaultOsfScore } from '../testSupport/osfScore.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { adminHarness } from '../testSupport/adminHarness.js';
@@ -28,7 +29,7 @@ test('all three roles read the queue, score and ask questions; only OSF Admin+ c
     await db.collection('applications').updateOne({ _id: f.application }, { $set: { status: 'SUBMITTED' } });
     await db.collection('submissions').insertOne({ _id: f.application, application_id: f.application, submitted_at: new Date().toISOString(), submission_code: `OSF-${f.application}` });
     for (const path of ['/admin/auth/session', '/admin/auth/sessions', '/admin/settings', '/admin/dashboard', '/admin/notifications', '/admin/notifications/unread-count', '/admin/challenges', '/admin/applications', `/admin/applications/${f.application}`, '/admin/evaluations', `/admin/evaluations/${f.application}`, `/admin/challenges/${f.challenge}/shortlist`, '/admin/audit-logs']) assert.equal((await api(path, { cookie: u.cookie })).status, 200, `${role} ${path}`);
-    assert.equal((await api(`/admin/evaluations/${f.application}`, { method: 'PUT', cookie: u.cookie, body: { solutionQuality: 8, relevance: 7, studentContribution: 9, outcome: 'RECOMMEND_SHORTLIST' } })).status, 200);
+    assert.equal((await api(`/admin/evaluations/${f.application}`, { method: 'PUT', cookie: u.cookie, body: defaultOsfScore([8, 7, 9]) })).status, 200);
     assert.equal((await api(`/admin/applications/${f.application}/status`, { method: 'POST', cookie: u.cookie, body: { status: 'UNDER_REVIEW' } })).status, 200);
     assert.equal((await api(`/admin/evaluations/${f.application}/questions`, { method: 'POST', cookie: u.cookie, body: { questions: ['Explain your implementation choices.'], responseDeadline: new Date(Date.now() + 3600000).toISOString() } })).status, 201);
     if (role === 'EVALUATOR') {

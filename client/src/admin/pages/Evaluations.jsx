@@ -15,6 +15,7 @@ import {
   Toast,
 } from '../ui/kit.jsx';
 import { stateOf } from '../ui/severity.js';
+import { weightedScore } from '../../../../shared/weightedScore.js';
 
 // FRD section 6 (decisions D2/D3): every submission reaches this dashboard automatically. Scores and notes
 // are OSF-internal: no student or company response ever carries them.
@@ -206,7 +207,6 @@ export default function Evaluations({ go }) {
   );
 }
 
-const SCORE_KEYS = ['solutionQuality', 'relevance', 'studentContribution'];
 const WORK = [
   ['solutionDescription', 'Solution description'],
   ['approach', 'Approach or methodology'],
@@ -225,19 +225,25 @@ export function EvaluationDetail({ id, go }) {
     if (!d) return;
     const e = d.evaluation;
     setForm({
-      solutionQuality: e?.solutionQuality ?? '',
-      relevance: e?.relevance ?? '',
-      studentContribution: e?.studentContribution ?? '',
+      rubricRevision: d.rubric.revision,
+      scores: Object.fromEntries(d.criteria.map(c => {
+        const saved = e?.rubricRevision === d.rubric.revision ? e.scores.find(s => s.criterionId === c.id) : null;
+        return [c.id, { marks: saved?.marks ?? '', rationale: saved?.rationale ?? '' }];
+      })),
       internalNotes: e?.internalNotes ?? '',
       outcome: e?.outcome ?? '',
     });
-  }, [d?.evaluation?.revision, d?.application?.id]);
-  const { mine } = fieldErrors(action.error, [...SCORE_KEYS, 'outcome', 'internalNotes']);
+  }, [d?.evaluation?.revision, d?.application?.id, d?.rubric?.revision]);
+  const { mine } = fieldErrors(action.error, ['scores', 'rubricRevision', ...(d?.criteria || []).flatMap(c => [`scores.${c.id}.marks`, `scores.${c.id}.rationale`]), 'outcome', 'internalNotes']);
+  let total = '—';
+  if (form && d?.criteria.every(c => form.scores[c.id]?.marks !== '')) {
+    try { total = weightedScore(d.criteria, d.criteria.map(c => ({ criterionId: c.id, marks: Number(form.scores[c.id].marks) })), true); } catch { /* Show no total until inputs are valid. */ }
+  }
   const save = (event) => {
     event.preventDefault();
     const body = {
       ...form,
-      ...Object.fromEntries(SCORE_KEYS.map((k) => [k, form[k] === '' ? null : Number(form[k])])),
+      scores: d.criteria.map(c => ({ criterionId: c.id, marks: (form.scores[c.id]?.marks ?? '') === '' ? null : Number(form.scores[c.id].marks), rationale: form.scores[c.id]?.rationale ?? '' })),
     };
     action.run(async () => {
       await mutate(`/admin/evaluations/${encodeURIComponent(id)}`, body, 'PUT');
@@ -254,7 +260,7 @@ export function EvaluationDetail({ id, go }) {
     <>
       <PageHeader
         title="Evaluate submission"
-        description="Score the three FRD criteria, keep internal notes, and record the outcome. Students never see this page or its data."
+        description="Score the challenge's OSF rubric, keep internal notes, and record the outcome. Students never see this page or its data."
         icon="check"
         action={
           <button type="button" className="ap-btn" onClick={() => go('/admin/evaluations')}>
@@ -346,30 +352,39 @@ export function EvaluationDetail({ id, go }) {
                   <form onSubmit={save} noValidate>
                     <ErrorSummary errors={mine} />
                     {d.criteria.map((c) => (
+                      <React.Fragment key={c.id}>
                       <FormField
-                        key={c.id}
-                        name={c.id}
-                        label={`${c.name} (0 to ${c.maximum})`}
+                        name={`scores.${c.id}.marks`}
+                        label={`${c.name} (0 to ${c.maximumMarks})`}
                         type="number"
-                        inputMode="numeric"
+                        inputMode="decimal"
                         min={0}
-                        step={1}
+                        step="any"
                         required
                         disabled={!d.evaluable}
-                        value={form[c.id]}
-                        error={mine[c.id]}
+                        value={form.scores[c.id]?.marks ?? ''}
+                        error={mine[`scores.${c.id}.marks`]}
                         validate={(v) =>
-                          /^(10|[0-9])$/.test(String(v).trim()) ? '' : `${c.name} must be a whole number from 0 to ${c.maximum}.`
+                          String(v).trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= c.maximumMarks ? '' : `${c.name} must be a number from 0 to ${c.maximumMarks}.`
                         }
-                        onChange={(e) => setForm((f) => ({ ...f, [c.id]: e.target.value }))}
+                        onChange={(e) => setForm((f) => ({ ...f, scores: { ...f.scores, [c.id]: { ...f.scores[c.id], marks: e.target.value } } }))}
+                      >
+                        <input min={0} max={c.maximumMarks} />
+                      </FormField>
+                      <FormField
+                        name={`scores.${c.id}.rationale`}
+                        label={`${c.name} rationale`}
+                        required
+                        max={1000}
+                        disabled={!d.evaluable}
+                        value={form.scores[c.id]?.rationale ?? ''}
+                        error={mine[`scores.${c.id}.rationale`]}
+                        onChange={(e) => setForm((f) => ({ ...f, scores: { ...f.scores, [c.id]: { ...f.scores[c.id], rationale: e.target.value } } }))}
                       />
+                      </React.Fragment>
                     ))}
                     <p className="tabular-nums">
-                      Total:{' '}
-                      {SCORE_KEYS.every((k) => form[k] !== '')
-                        ? SCORE_KEYS.reduce((s, k) => s + Number(form[k]), 0)
-                        : '—'}{' '}
-                      / 30
+                      Total: {total} / {d.maximum}
                     </p>
                     <Select
                       label="Outcome"

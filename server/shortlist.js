@@ -4,6 +4,7 @@ import { COMPANY_STAGE_STATUSES, changeApplicationStatus } from './applicationSt
 import { osfOnly } from './sessions.js';
 import { requireRole } from './governance.js';
 import { applicationVisibility } from './adminVisibility.js';
+import { osfScoreSummary } from './osfScores.js';
 
 // FRD section 8. Selection is always an explicit OSF decision: nothing in the code shortlists on its own
 // (not a submission, an assessment mark or a score). The limit is the challenge's shortlist_size (default 10).
@@ -68,7 +69,7 @@ export function createShortlistRouter({ conn, governance: g, adminAuth }) {
     const names = new Map((await C('students').find({ _id: { $in: apps.map(a => a.student_id) } }, { projection: { full_name: 1 } }).toArray()).map(s => [s._id, s.full_name]));
     const answered = new Set(await C('cross_questions').distinct('application_id', { application_id: { $in: ids }, submitted_at: { $ne: null } }));
     const candidates = apps.map(a => ({ id: a._id, status: a.status, student: { id: a.student_id, fullName: names.get(a.student_id) ?? null },
-      evaluation: evs.get(a._id) ? { total: evs.get(a._id).total, maximum: 30, outcome: evs.get(a._id).outcome } : null, answeredQuestions: answered.has(a._id) }))
+      evaluation: osfScoreSummary(evs.get(a._id)), answeredQuestions: answered.has(a._id) }))
       .sort((x, y) => (y.evaluation?.total ?? -1) - (x.evaluation?.total ?? -1));
     const shortlistedCount = await C('applications').countDocuments({ challenge_id: c._id, status: { $in: HELD } });
     res.json({ challenge: { id: c._id, title: c.role_title, shortlistSize: c.shortlist_size ?? DEFAULT_SHORTLIST_SIZE }, shortlistedCount, candidates });

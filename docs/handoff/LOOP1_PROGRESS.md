@@ -13,7 +13,7 @@ Tests use the isolated local MongoMemoryReplSet, never a live database. No brows
 | 4 | Assigned evaluator | DONE |
 | 5 | Assigned/unassigned visibility | DONE |
 | 6 | Separate OSF rubric | DONE |
-| 7 | Rubric scoring and legacy migration | PENDING |
+| 7 | Rubric scoring and legacy migration | DONE |
 | 8 | Immutable score revisions | PENDING |
 | 9 | Audit old/new values | PENDING |
 | 10 | Explicit idempotent review open | PENDING |
@@ -23,7 +23,14 @@ Item 2 commit verified and pushed: `3ec800d53dc01b698f18290f09105a2403ad829e`.
 Item 3 commit verified and pushed: `50040e44dc949d6e3e846619294ce6f847c6bd1e`.
 Item 4 commit verified and pushed: `c767d2fe833cc72aafa486d4a21cfe461915e81e`.
 Item 5 commit verified and pushed: `f9ef97bf8333f2053ff8a32c223661cc233bdedc`.
-Next: Item 7 after verifying the Item 6 commit.
+Item 6 commit verified and pushed: `95be15fad367a30241410c96977e07f08baeabaf`.
+Next: Item 8 after verifying the Item 7 commit.
+
+Item 7 DONE: weighted per-criterion marks/rationales, resolved rubric detail, totals out of 100 across queue/detail/shortlist, shared live-total engine and additive legacy migration. Files: osfEvaluation.js, osfScores.js, shortlist.js, workflowRules.js, shared/weightedScore.js, scripts/migrate-osf-scores.js, client/src/admin/pages/Evaluations.jsx, testSupport/osfScore.js, updated OSF assertions in nine existing test files, new test/osf-weighted-scoring.test.js. Full suite: **203 before, 206 after**, zero failed/skipped; 87.679 seconds. Both builds passed. Company tests final-directive, company-applicants, v2-integration and workflow-rules remain unchanged and pass. No tests removed, skipped or weakened.
+
+Item 7 INTERPRETATION: §5 “short rationale” has no length/optionality detail: require nonempty rationale per criterion, at most the existing description limit (1000). Historical missing rationales remain empty. Editable positional criteria require `rubricRevision` on saves; stale forms receive 409 and old marks are not prefilled under changed labels. Fractional marks follow the existing rubric engine and §5's number input. Latest Mongo fields use criterion_scores, weighted_total and score_revision; the old revision counter and every original column remain, plus the complete immutable original document in legacy_evaluation. Converted legacy state starts at score revision 1. Run only on a verified non-production target: `node server/scripts/migrate-osf-scores.js --database=osf_dev_<name> --execute`; tested twice in isolated MongoDB, never run live.
+
+Item 7 UI note for Loop 2: after a rubric edit, the current form deliberately clears old criterion inputs to avoid presenting old marks under new labels. History presentation belongs to Loop 2; no tabs, CSS or layout redesign were added. Item 8 still needs to retain each save and its rubric snapshot.
 Progress records are included in each item commit; observed commit hashes are recorded with the next item so no history rewrite or artificial state commits are needed.
 
 Item 1 backfill choice: dedicated `server/scripts/backfill-admin-roles.js`, matching the existing guarded repair script pattern. This keeps startup index setup separate from transactional data changes, and keeps standalone startup diagnostics working. Missing roles remain SUPER_ADMIN at read time until an operator deliberately runs the backfill. Run only on an identified development/test database: `node server/scripts/backfill-admin-roles.js --database=osf_dev_<name> --execute`. Tested twice against an isolated replica-set database; never run against live data.

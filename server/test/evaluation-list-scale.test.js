@@ -1,3 +1,4 @@
+import { osfScoreDocument } from '../testSupport/osfScore.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
@@ -29,11 +30,12 @@ test('evaluation list preserves combined filters, escaped search, stable pages, 
   await db.collection('students').updateOne({ _id: other.student }, { $set: { full_name: 'Another student' } });
   await db.collection('applications').updateOne({ _id: other.application }, { $set: { challenge_id: f.challenge, status: 'UNDER_REVIEW', updated_at: new Date(Date.now() - 60000).toISOString() } });
   await db.collection('challenges').updateOne({ _id: f.challenge }, { $set: { accepted_count: 2 } });
-  await db.collection('osf_evaluations').insertOne({ _id: f.application, application_id: f.application, challenge_id: f.challenge, total: 20, outcome: 'RECOMMEND_SHORTLIST', internal_notes: 'OSF_PRIVATE_LIST_SENTINEL' });
+  await db.collection('osf_evaluations').insertOne({ _id: f.application, application_id: f.application, challenge_id: f.challenge, ...osfScoreDocument([7, 7, 6], 66.6667), internal_notes: 'OSF_PRIVATE_LIST_SENTINEL' });
   const page1 = await api(f, { challengeId: f.challenge, limit: 1, page: 1 });
   const page2 = await api(f, { challengeId: f.challenge, limit: 1, page: 2 });
   for (const res of [page1, page2]) { assert.equal(res.status, 200); assert.equal(res.body.total, 2); assert.equal(res.body.evaluations.length, 1); assert.doesNotMatch(res.text, /PRIVATE_LIST_SENTINEL|COMPANY_ONLY_LIST_SENTINEL|PRIVATE_STUDENT_LIST_SENTINEL/); }
   assert.equal(page1.body.evaluations[0].id, f.application);
+  assert.equal(page1.body.evaluations[0].evaluation.total, 66.6667); assert.equal(page1.body.evaluations[0].evaluation.maximum, 100);
   assert.equal(page2.body.evaluations[0].id, other.application);
   for (const [evaluated, id] of [['true', f.application], ['false', other.application]]) {
     const res = await api(f, { challengeId: f.challenge, evaluated });

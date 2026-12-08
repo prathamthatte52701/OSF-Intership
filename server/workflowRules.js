@@ -1,5 +1,6 @@
 import { InputError } from './validation.js';
 import { field } from './registration.js';
+import { weightedScore as computeWeightedScore } from '../shared/weightedScore.js';
 export const DAY = 86400000;
 export const activeChallengeFilter = (now = Date.now()) => ({status:'PUBLISHED',overall_deadline:{$gt:new Date(now).toISOString()}});
 export const isActiveChallenge = (challenge, now = Date.now()) => challenge.status==='PUBLISHED' && Number.isFinite(Date.parse(challenge.overall_deadline)) && Date.parse(challenge.overall_deadline)>now;
@@ -12,15 +13,7 @@ export function criteria(input) {
   return list;
 }
 export function weightedScore(rubric, scores, publish) {
-  if (!Array.isArray(scores) || scores.length > rubric.length) throw new InputError('Invalid criterion scores.');
-  const ids = new Set(); let total = 0;
-  for (const score of scores) {
-    const c = rubric.find(c => c.id === score.criterionId);
-    if (!c || ids.has(c.id) || typeof score.marks !== 'number' || !Number.isFinite(score.marks) || score.marks < 0 || score.marks > c.maximumMarks) throw new InputError('Invalid or duplicate criterion score.');
-    ids.add(c.id); total += score.marks / c.maximumMarks * c.weightage;
-  }
-  if (publish && ids.size !== rubric.length) throw new InputError('Score every criterion before publishing.');
-  return Math.round(total * 10000) / 10000;
+  return computeWeightedScore(rubric, scores, publish, InputError);
 }
 export function ranks(evaluations) {
   const sorted = [...evaluations].sort((a,b) => b.weighted_total-a.weighted_total || a.application_id.localeCompare(b.application_id));

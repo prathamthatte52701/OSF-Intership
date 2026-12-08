@@ -1,10 +1,11 @@
+import { defaultOsfScore } from '../testSupport/osfScore.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { adminHarness } from '../testSupport/adminHarness.js';
 import { workflowFixture } from '../testSupport/workflowFixture.js';
 import { frdWork } from '../testSupport/frdWork.js';
 const { db, api, admin } = await adminHarness();
-const scores = { solutionQuality: 8, relevance: 7, studentContribution: 9, outcome: 'RECOMMEND_SHORTLIST' };
+const scores = defaultOsfScore([8, 7, 9]);
 const questions = { questions: ['Explain how your solution works.'], responseDeadline: new Date(Date.now() + 3600000).toISOString() };
 async function submission() {
   const f = await workflowFixture(db);
