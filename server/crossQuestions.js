@@ -3,6 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { InputError } from './validation.js';
 import { changeApplicationStatus } from './applicationStatus.js';
 import { newId } from './security.js';
+import { osfOnly } from './sessions.js';
 
 // FRD section 7: conditional cross-questioning. Only OSF admins ask; the student answers their own
 // questions until the response deadline; answers then stand as recorded. Every round is retained.
@@ -27,11 +28,6 @@ function questionInput(body) {
 
 export function createCrossQuestionRouter({ conn, governance: g, adminAuth, studentAuth }) {
   const r = express.Router(), C = name => conn.db.collection(name);
-  const osfOnly = (req, _res, next) => {
-    const cookies = req.headers.cookie || '';
-    if (!/(^|;\s*)osf_admin_session=/.test(cookies) && /(^|;\s*)(osf_session|osf_student_session)=/.test(cookies)) return next(new InputError('Only OSF evaluators can assign questions.', 403));
-    next();
-  };
   const rounds = applicationId => C('cross_questions').find({ application_id: applicationId }).sort({ round: 1 }).toArray();
 
   r.post('/admin/evaluations/:id/questions', osfOnly, adminAuth, route(async (req, res) => {

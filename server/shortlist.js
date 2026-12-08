@@ -1,6 +1,7 @@
 import express from 'express';
 import { InputError } from './validation.js';
 import { COMPANY_STAGE_STATUSES, changeApplicationStatus } from './applicationStatus.js';
+import { osfOnly } from './sessions.js';
 
 // FRD section 8. Selection is always an explicit OSF decision: nothing in the code shortlists on its own
 // (not a submission, an assessment mark or a score). The limit is the challenge's shortlist_size (default 10).
@@ -56,11 +57,6 @@ export async function decideShortlist({ db, g }, challengeId, body, actor) {
 
 export function createShortlistRouter({ conn, governance: g, adminAuth }) {
   const r = express.Router(), C = name => conn.db.collection(name);
-  const osfOnly = (req, _res, next) => {
-    const cookies = req.headers.cookie || '';
-    if (!/(^|;\s*)osf_admin_session=/.test(cookies) && /(^|;\s*)(osf_session|osf_student_session)=/.test(cookies)) return next(new InputError('Only OSF evaluators decide the shortlist.', 403));
-    next();
-  };
   r.get('/admin/challenges/:id/shortlist', osfOnly, adminAuth, route(async (req, res) => {
     const c = await C('challenges').findOne({ _id: req.params.id });
     if (!c) throw new InputError('Challenge not found.', 404);

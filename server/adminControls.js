@@ -1,5 +1,6 @@
 import express from 'express';
 import { InputError } from './validation.js';
+import { osfOnly } from './sessions.js';
 import { csvCell, dateFilter } from './analytics.js';
 import { effectiveDeadline, isActiveChallenge, isExpiredChallenge } from './workflowRules.js';
 import { ADMIN_SET_STATUSES, changeApplicationStatus } from './applicationStatus.js';
@@ -107,7 +108,7 @@ export function createAdminControlsRouter({ conn, governance: g, adminAuth }) {
     res.json({ application: { ...a, submission: s ? { id: s._id, submittedAt: s.submitted_at, updatedAt: s.updated_at || null, file: file ? { id: file._id, mimeType: file.mime_type, sizeBytes: file.size_bytes, uploadedAt: file.created_at } : null } : null } });
   }));
   // Decision D2: OSF (admin) sets every status after SUBMITTED, through the one guarded helper.
-  r.post('/admin/applications/:id/status', adminAuth, route(async (req, res) => {
+  r.post('/admin/applications/:id/status', osfOnly, adminAuth, route(async (req, res) => {
     const to = req.body?.status;
     if (!ADMIN_SET_STATUSES.includes(to)) throw new InputError('Choose a status OSF sets.', 400, { fields: { status: 'Choose a status OSF sets.' } });
     const a = await g.transaction(async opts => {

@@ -1,5 +1,15 @@
 import { InputError } from './validation.js';
+import { cookieValue } from './security.js';
 const COOKIE_NAMES = { company: 'osf_session', student: 'osf_student_session', admin: 'osf_admin_session' };
+
+// Role classification only: adminAuth must still validate the admin token and account.
+// Keep cookie parsing in the session layer and give signed-in other roles a consistent403.
+export function osfOnly(req, _res, next) {
+  if (!cookieValue(req, COOKIE_NAMES.admin) && (cookieValue(req, COOKIE_NAMES.company) || cookieValue(req, COOKIE_NAMES.student))) {
+    return next(new InputError('This action is available to OSF administrators only.', 403));
+  }
+  next();
+}
 export function sessionPolicy(role, rememberMe = false) {
   if (typeof rememberMe !== 'boolean') throw new InputError('Remember Me must be true or false.');
   if (role === 'admin' && rememberMe) throw new InputError('Remember Me is not available for admins.');

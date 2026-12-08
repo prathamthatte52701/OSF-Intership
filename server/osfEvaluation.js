@@ -3,6 +3,7 @@ import { InputError } from './validation.js';
 import { sendSubmissionFile } from './platform.js';
 import { roundView } from './crossQuestions.js';
 import { ADMIN_SET_STATUSES, STATUS_TRANSITIONS } from './applicationStatus.js';
+import { osfOnly } from './sessions.js';
 
 // FRD section 6, decisions D2/D3: OSF (existing admins) evaluates every submission. OSF scores live in
 // their own collection, never in the company-facing `evaluations`, so neither side can leak into the other.
@@ -37,12 +38,6 @@ function scoreInput(body) {
 
 export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
   const r = express.Router(), C = name => conn.db.collection(name);
-  // A signed-in company or student is told plainly that this is OSF-only (PERMISSION_DENIED), not asked to sign in.
-  const osfOnly = (req, _res, next) => {
-    const cookies = req.headers.cookie || '';
-    if (!/(^|;\s*)osf_admin_session=/.test(cookies) && /(^|;\s*)(osf_session|osf_student_session)=/.test(cookies)) return next(new InputError('OSF evaluation is available to OSF administrators only.', 403));
-    next();
-  };
   const guard = [osfOnly, adminAuth];
   r.use('/admin/evaluations', (_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
 
