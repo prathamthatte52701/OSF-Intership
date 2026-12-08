@@ -46,9 +46,15 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
   const guard = [osfOnly, adminAuth];
   r.use('/admin/evaluations', (_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
 
-  async function rows(match, offset, limit) {
-    const total = await C('applications').countDocuments(match);
-    const apps = await C('applications').find(match, { projection: { _id: 1, status: 1, challenge_id: 1, student_id: 1, updated_at: 1 } }).sort({ updated_at: -1, _id: 1 }).skip(offset).limit(limit).toArray();
+  async function rows(stages, offset, limit) {
+    // Keep joins and cardinality on MongoDB. Only the bounded page reaches Node; no global
+    // distinct arrays or growing $in query documents. Sort before facet so it may spill to disk.
+    const [result = {}] = await C('applications').aggregate([...stages,
+      { $sort: { updated_at: -1, _id: 1 } },
+      { $facet: { metadata: [{ $count: 'total' }], items: [{ $skip: offset }, { $limit: limit },
+        { $project: { _id: 1, status: 1, challenge_id: 1, student_id: 1, updated_at: 1 } }] } },
+    ], { allowDiskUse: true }).toArray();
+    const total = result.metadata?.[0]?.total ?? 0, apps = result.items || [];
     const ids = apps.map(a => a._id), byId = (list, key = '_id') => new Map(list.map(x => [x[key], x]));
     const subs = byId(await C('submissions').find({ application_id: { $in: ids } }, { projection: { application_id: 1, submission_code: 1, submitted_at: 1 } }).toArray(), 'application_id');
     const evs = byId(await C('osf_evaluations').find({ application_id: { $in: ids } }, { projection: { application_id: 1, total: 1, outcome: 1, evaluated_at: 1 } }).toArray(), 'application_id');
@@ -70,15 +76,22 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
     const status = text('status');
     if (status && !LISTED.includes(status)) throw new InputError('Choose a valid status filter.', 400, { fields: { status: 'Choose a valid status filter.' } });
     // Every application with submitted work is listed automatically; nothing has to be forwarded by hand.
-    const submittedIds = await C('submissions').distinct('application_id', { submitted_at: { $ne: null } });
-    const match = { _id: { $in: submittedIds }, status: status || { $in: LISTED } };
+    const match = { status: status || { $in: LISTED } };
     if (text('challengeId')) match.challenge_id = text('challengeId');
-    if (text('search')) match.student_id = { $in: await C('students').distinct('_id', { full_name: { $regex: escaped(text('search')), $options: 'i' } }) };
+    const stages = [{ $match: match }, { $project: { _id: 1, status: 1, challenge_id: 1, student_id: 1, updated_at: 1 } },
+      { $lookup: { from: 'submissions', let: { app: '$_id' }, pipeline: [
+        { $match: { $expr: { $eq: ['$application_id', '$$app'] }, submitted_at: { $ne: null } } }, { $project: { _id: 1 } },
+      ], as: '_submitted' } }, { $match: { '_submitted.0': { $exists: true } } },
+    ];
+    if (text('search')) stages.push({ $lookup: { from: 'students', let: { student: '$student_id' }, pipeline: [
+      { $match: { $expr: { $eq: ['$_id', '$$student'] }, full_name: { $regex: escaped(text('search')), $options: 'i' } } }, { $project: { _id: 1 } },
+    ], as: '_studentMatch' } }, { $match: { '_studentMatch.0': { $exists: true } } });
     if (['true', 'false'].includes(q.evaluated)) {
-      const done = await C('osf_evaluations').distinct('application_id', {});
-      match._id = q.evaluated === 'true' ? { $in: submittedIds.filter(id => done.includes(id)) } : { $in: submittedIds.filter(id => !done.includes(id)) };
+      stages.push({ $lookup: { from: 'osf_evaluations', let: { app: '$_id' }, pipeline: [
+        { $match: { $expr: { $eq: ['$application_id', '$$app'] } } }, { $project: { _id: 1 } },
+      ], as: '_evaluated' } }, { $match: { '_evaluated.0': { $exists: q.evaluated === 'true' } } });
     }
-    const result = await rows(match, (page - 1) * limit, limit);
+    const result = await rows(stages, (page - 1) * limit, limit);
     res.json({ evaluations: result.rows, total: result.total, page, limit });
   }));
 
