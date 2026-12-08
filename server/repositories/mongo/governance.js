@@ -12,7 +12,7 @@ export function assertTransition(from, to) {
 export function createGovernanceRepo(conn) {
   const { db, client, supportsTransactions } = conn;
   async function transaction(fn) {
-    if (!supportsTransactions) throw new InputError('This operation requires a MongoDB replica set.', 503);
+    if (!supportsTransactions) throw new InputError('This operation requires a MongoDB replica set. Configure a local replica set or use Atlas; see README.md: MongoDB replica-set requirement.', 503);
     const session = client.startSession();
     try { let result; await session.withTransaction(async () => { result = await fn({ session }); }, { maxCommitTimeMS: 15000 }); return result; }
     finally { await session.endSession(); }

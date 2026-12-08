@@ -49,6 +49,12 @@ Admin has its own HTML/React entry, login component and build. The public app ha
 
 ## Company journey
 
+### MongoDB replica-set requirement
+
+Accepting challenges, OSF evaluation, cross-questioning, shortlisting and the company stage require multi-document transactions. A standalone `mongod` cannot perform those operations: startup warns about the affected features and their endpoints return503 with setup guidance. Existing older conditional operations retain their original behaviour.
+
+For local application development, start MongoDB with `mongod --replSet rs0 --bind_ip 127.0.0.1 --dbpath <existing-local-data-directory>`, then run `rs.initiate()` once in `mongosh`. Use the replica-set URI `mongodb://127.0.0.1:27017/?replicaSet=rs0` and an explicit development database name. MongoDB Atlas also supports transactions. For automated tests, the npm test command provisions its own real temporary single-node replica set; it does not initialize or modify an application's MongoDB server.
+
 Registration has four steps: company information, representative, headquarters, review and policy acceptance. Industry, size, description, representative designation and phone are required; Gmail/public email providers are accepted. Optional logo uploads support PNG/JPEG/WebP up to 2 MB with a single-use temporary upload reference. India is currently supported, with centralized country/location validation. PAN and MSME remain optional.
 
 Terms and Privacy use the dated release **2026-12-06**. Both must be actively accepted, and the server records the versions and timestamp. Owner/legal review remains separate; publication does not certify legal compliance.

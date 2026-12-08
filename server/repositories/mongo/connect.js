@@ -18,6 +18,7 @@ export async function connectMongo({ uri = process.env.MONGODB_URI, dbName = pro
   await client.connect();
   const db = client.db(dbName || undefined); // falls back to the database named in the URI, else "test"
   const supportsTransactions = await detectTransactionSupport(client);
-  console.log(`MongoDB connected; atomic operations use ${supportsTransactions ? 'multi-document transactions' : 'conditional findOneAndUpdate fallback (standalone server)'}.`);
+  if (supportsTransactions) console.log('MongoDB connected; atomic operations use multi-document transactions.');
+  else console.warn('MongoDB connected WITHOUT transaction support. A replica set is required: accept a challenge, OSF evaluation, cross-questioning, shortlisting and company stage will fail with503. See README.md: MongoDB replica-set requirement. Only older conditional operations support a standalone server.');
   return { client, db, supportsTransactions, close: () => client.close() };
 }
