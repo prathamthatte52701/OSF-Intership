@@ -27,9 +27,9 @@ MongoDB is the only database. There is no driver switch and no SQL.
 | `MONGODB_DB` | database in the URI, else `test` | Optional database name override |
 
 Code lives in `server/repositories/mongo/`, one repository per route group (`auth`, `challenges`, `student`, `applications`,
-`assessments`), plus `maintenance` (used only by the seed script). `ensureIndexes.js` is the single source of truth for the
-schema (there are no migrations); it runs at startup and is idempotent. Documents keep snake_case field names and use the
-string id as `_id`.
+`assessments`), plus `maintenance` (used only by the seed script). `ensureIndexes.js` defines the collection indexes and
+runs idempotently at startup. Legacy-status migration and seat-counter repair are separate operator scripts documented
+in the root README; they are not automatic startup work. Documents keep snake_case field names and use string `_id` values.
 
 ### Demo data
 
@@ -40,13 +40,15 @@ Point it at a development database only.
 
 ### Transactions
 
-At connect time `connectMongo` sends `hello`: a replica set (`setName`) or `mongos` uses multi-document transactions; a
-standalone server uses the fallback path (atomic conditional `updateOne`/`findOneAndUpdate` plus compensating deletes on
-failure). The chosen path is logged once at startup.
+At connect time `connectMongo` sends `hello` to detect replica-set or `mongos` support. Accepting challenges, OSF
+evaluation, cross-questioning, shortlisting, company-stage changes and transactional expiry/release require that support.
+A standalone server logs a warning and those transactional operations return503 with README setup guidance. Only older
+operations that explicitly implement conditional/idempotent fallbacks retain them; there is no FRD transaction fallback.
+See the root README's local replica-set instructions.
 
 ### MongoDB Atlas
 
 - Atlas > Network Access: add the IP of the machine/host running the API (or your CIDR range). Connections from other IPs time out.
 - Atlas clusters are replica sets, so the transaction path is used.
 - Special characters in the connection-string password (`@ : / ? # %`) must be URL-encoded, e.g. `p@ss/word` -> `p%40ss%2Fword`.
-- Tests: every DB-backed test file creates a throwaway database `osf_test_<random>` (dropped afterwards) and is skipped, with a notice, when `MONGODB_URI` is not set. Shared helper: `testSupport/mongo.js`.
+- Tests: run `npm test --workspace @osf/server` from the repository root. The parent runner starts one shared real `MongoMemoryReplSet` (WiredTiger) when no process `MONGODB_URI` is supplied; an explicit test-only URI wins. Each DB-backed file uses a disposable `osf_test_<random>` database and the server stops afterwards. Normal full runs must have zero skips. Direct `node --test` bypasses this setup and can still skip tests; use the npm command. One additional real standalone fixture verifies unsupported transactional features return actionable503. See the root README for setup and verification details.

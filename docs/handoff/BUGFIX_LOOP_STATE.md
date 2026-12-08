@@ -1,7 +1,7 @@
 # Eleven-bug loop — final recovery state
 
 Date: 8 December 2026. Branch: main. Starting SHA: `610a5dbc7f58d5b0ec14b8b10e2e7b8a94527716`.
-All eleven numbered findings and Item0 are DONE. Runtime changes are committed as `0785593e21ed9ad582e9326435438dd0c5f8d924`; final documentation/push verification is the remaining closing action. No runtime change followed the final integrated gate.
+All eleven numbered findings and Item0 are DONE. Runtime changes are committed as `0785593e21ed9ad582e9326435438dd0c5f8d924`; README and `BUGFIX_FINAL_REPORT.md` are complete. No runtime change followed the final integrated gate. Runtime/state checkpoint `96689ea40d66de71bb238a75539bd5e62043f54d` was pushed and verified equal to remote main; the closing response supplies the final documentation commit and remote check.
 
 | Item | Status | Reproduction, fix and regression evidence | Code commit |
 | --- | --- | --- | --- |
@@ -39,4 +39,4 @@ One early focused probe hit Mongo's default10s startup limit under concurrent lo
 
 SECURITY FINDING (pre-existing scope): API_CONTRACT.md explicitly records company names as public in challenge listings/top-level student applications; the disclosure flag hides only the company-evaluation section. This conflicts with a literal global reading of the new privacy wording. These fixes do not widen that exposure; global hiding remains an owner scope decision. Do not claim universal bug-free/privacy certification. Browser/UI verification is also unperformed by instruction.
 
-Next action: finish README/final report and normal pull/push, verify author/branch/HEAD equals remote main and clean worktree, then close the task. Numbered product items need no further work. Historical counter repair is documented but must not be run against a live database in this task.
+Next action: no further numbered bug-fix work. If recovering without a delivery message, reconcile Git status/remote and finish the normal documentation push/verification before closing. Browser review and the disclosure-scope finding remain explicitly outside verified completion. Historical counter repair is documented but must not be run against a live database in this task.
