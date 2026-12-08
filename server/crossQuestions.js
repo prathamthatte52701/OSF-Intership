@@ -1,0 +1,96 @@
+import express from 'express';
+import { randomBytes } from 'node:crypto';
+import { InputError } from './validation.js';
+import { changeApplicationStatus } from './applicationStatus.js';
+import { newId } from './security.js';
+
+// FRD section 7: conditional cross-questioning. Only OSF admins ask; the student answers their own
+// questions until the response deadline; answers then stand as recorded. Every round is retained.
+// Rules recorded: answers editable until the deadline while the application is CROSS_QUESTIONING;
+// locked afterwards; a missed deadline leaves the answers as they are and the evaluator may proceed.
+const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const qid = () => randomBytes(6).toString('hex');
+const openFor = (round, app, latest, now = Date.now()) => app?.status === 'CROSS_QUESTIONING' && round.round === latest && Date.parse(round.response_deadline) > now;
+export const roundView = (r, app, latest) => ({ id: r._id, round: r.round, questions: r.questions, responseDeadline: r.response_deadline,
+  answers: r.answers || {}, submittedAt: r.submitted_at ?? null, updatedAt: r.updated_at ?? null, editable: openFor(r, app, latest) });
+
+function questionInput(body) {
+  const fields = {};
+  const list = body?.questions;
+  if (!Array.isArray(list) || list.length < 1 || list.length > 10) fields.questions = 'Add 1 to 10 questions.';
+  else list.forEach((q, i) => { if (typeof q !== 'string' || q.trim().length < 5 || q.trim().length > 2000) fields.questions = `Question ${i + 1} must be 5 to 2000 characters.`; });
+  const deadline = Date.parse(body?.responseDeadline);
+  if (typeof body?.responseDeadline !== 'string' || !Number.isFinite(deadline) || deadline <= Date.now()) fields.responseDeadline = 'Choose a response deadline in the future.';
+  if (Object.keys(fields).length) throw new InputError('Fix the highlighted fields and send again.', 400, { fields });
+  return { questions: list.map(q => ({ id: qid(), text: q.trim() })), responseDeadline: new Date(deadline).toISOString() };
+}
+
+export function createCrossQuestionRouter({ conn, governance: g, adminAuth, studentAuth }) {
+  const r = express.Router(), C = name => conn.db.collection(name);
+  const osfOnly = (req, _res, next) => {
+    const cookies = req.headers.cookie || '';
+    if (!/(^|;\s*)osf_admin_session=/.test(cookies) && /(^|;\s*)(osf_session|osf_student_session)=/.test(cookies)) return next(new InputError('Only OSF evaluators can assign questions.', 403));
+    next();
+  };
+  const rounds = applicationId => C('cross_questions').find({ application_id: applicationId }).sort({ round: 1 }).toArray();
+
+  r.post('/admin/evaluations/:id/questions', osfOnly, adminAuth, route(async (req, res) => {
+    const input = questionInput(req.body);
+    const round = await g.transaction(async opts => {
+      const a = await C('applications').findOne({ _id: req.params.id }, opts);
+      if (!a) throw new InputError('Application not found.', 404);
+      if (a.status !== 'UNDER_REVIEW') throw new InputError('Questions can be sent while the submission is under review.', 409);
+      const last = await C('cross_questions').find({ application_id: a._id }, opts).sort({ round: -1 }).limit(1).next();
+      const ts = new Date().toISOString();
+      const doc = { _id: newId(), application_id: a._id, student_id: a.student_id, round: (last?.round || 0) + 1, questions: input.questions,
+        response_deadline: input.responseDeadline, answers: {}, submitted_at: null, created_by: req.admin.id, created_at: ts, updated_at: ts };
+      await C('cross_questions').insertOne(doc, opts);
+      // The status helper sends the one student notification, linking to /student/applications/:id.
+      const moved = await changeApplicationStatus({ db: conn.db, g }, a._id, 'CROSS_QUESTIONING', { role: 'admin', id: req.admin.id }, opts);
+      await g.audit({ role: 'admin', id: req.admin.id }, 'cross_questions.assign', a._id, { round: doc.round, count: doc.questions.length, response_deadline: doc.response_deadline }, opts);
+      return roundView(doc, moved, doc.round);
+    });
+    res.status(201).json({ round });
+  }));
+
+  async function ownApplication(req) {
+    const a = await C('applications').findOne({ _id: req.params.id, student_id: req.student.student_id });
+    if (!a) throw new InputError('Application not found.', 404);
+    return a;
+  }
+  r.get('/student/applications/:id/questions', studentAuth, route(async (req, res) => {
+    const a = await ownApplication(req), list = await rounds(a._id), latest = list.at(-1)?.round;
+    res.json({ rounds: list.map(x => roundView(x, a, latest)) });
+  }));
+  r.put('/student/applications/:id/questions/:round', studentAuth, route(async (req, res) => {
+    const a = await ownApplication(req);
+    const answers = req.body?.answers;
+    const saved = await g.transaction(async opts => {
+      const doc = await C('cross_questions').findOne({ _id: req.params.round, application_id: a._id }, opts);
+      if (!doc) throw new InputError('Questions not found.', 404);
+      const current = await C('applications').findOne({ _id: a._id }, opts);
+      const last = await C('cross_questions').find({ application_id: a._id }, opts).sort({ round: -1 }).limit(1).next();
+      if (!openFor(doc, current, last.round)) throw new InputError('The response deadline has passed or OSF has completed this review. Your recorded answers stand.', 409);
+      const fields = {}, clean = {};
+      if (!answers || typeof answers !== 'object' || Array.isArray(answers)) fields._form = 'Answer every question.';
+      else {
+        for (const key of Object.keys(answers)) if (!doc.questions.some(q => q.id === key)) fields[key] = 'This question does not exist.';
+        for (const q of doc.questions) {
+          const v = answers[q.id];
+          if (typeof v !== 'string' || !v.trim()) fields[q.id] = 'Answer this question.';
+          else if (v.trim().length > 5000) fields[q.id] = 'Answers must be 5000 characters or fewer.';
+          else clean[q.id] = v.trim();
+        }
+      }
+      if (Object.keys(fields).length) throw new InputError('Fix the highlighted answers and submit again.', 400, { fields });
+      const ts = new Date().toISOString();
+      const updated = await C('cross_questions').findOneAndUpdate({ _id: doc._id, response_deadline: { $gt: ts } }, { $set: { answers: clean, updated_at: ts, submitted_at: doc.submitted_at || ts } }, { ...opts, returnDocument: 'after' });
+      if (!updated) throw new InputError('The response deadline has passed. Your recorded answers stand.', 409);
+      await g.audit({ role: 'student', id: req.student.student_id }, 'cross_questions.answer', a._id, { round: doc.round }, opts);
+      await g.admins('CROSS_QUESTIONS_ANSWERED', doc._id, 'A student answered OSF questions.', opts, `/admin/evaluations/${a._id}`);
+      return roundView(updated, current, last.round);
+    });
+    res.json({ round: saved });
+  }));
+  return r;
+}

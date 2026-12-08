@@ -206,7 +206,7 @@ const WORK = [
   ['supportingInformation', 'Supporting information'],
 ];
 
-export function EvaluationDetail({ id, go, extra }) {
+export function EvaluationDetail({ id, go }) {
   const state = useResource(`/admin/evaluations/${encodeURIComponent(id)}`);
   const action = useAction();
   const [form, setForm] = useState(null);
@@ -322,7 +322,7 @@ export function EvaluationDetail({ id, go, extra }) {
                 {d.challenge?.objective && <p>Objective: {d.challenge.objective}</p>}
                 <p>Deliverables: {d.challenge?.expectedDeliverables}</p>
               </Card>
-              {extra?.(d, state.refresh)}
+              <CrossQuestionsCard id={id} d={d} refresh={state.refresh} />
             </div>
             <div>
               <Card title="OSF scoring">
@@ -430,5 +430,88 @@ export function EvaluationDetail({ id, go, extra }) {
         </ConfirmDialog>
       )}
     </>
+  );
+}
+
+// FRD section 7: only OSF evaluators ask; sending moves the submission to Questions to answer and
+// notifies the student. Answers and every earlier round stay visible here.
+function CrossQuestionsCard({ id, d, refresh }) {
+  const action = useAction();
+  const [text, setText] = useState('');
+  const [deadline, setDeadline] = useState('');
+  const { mine } = fieldErrors(action.error, ['questions', 'responseDeadline']);
+  const rounds = d.crossQuestions || [];
+  const send = (event) => {
+    event.preventDefault();
+    const questions = text
+      .split(/\r?\n/)
+      .map((q) => q.trim())
+      .filter(Boolean);
+    action.run(async () => {
+      await mutate(`/admin/evaluations/${encodeURIComponent(id)}/questions`, {
+        questions,
+        responseDeadline: deadline ? new Date(deadline).toISOString() : '',
+      });
+      setText('');
+      setDeadline('');
+      refresh();
+    }, 'Questions sent. The student is notified.');
+  };
+  return (
+    <Card title="Cross-questioning">
+      {rounds.length ? (
+        rounds.map((r) => (
+          <section key={r.id}>
+            <h3>
+              Round {r.round} · respond by {formatDate(r.responseDeadline, true)}
+            </h3>
+            <dl className="ap-dl">
+              {r.questions.map((q, i) => (
+                <div key={q.id}>
+                  <dt>
+                    {i + 1}. {q.text}
+                  </dt>
+                  <dd style={{ whiteSpace: 'pre-wrap' }}>
+                    {r.answers[q.id] || <small className="ap-muted">No answer yet</small>}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+        ))
+      ) : (
+        <p className="ap-muted">No questions have been sent for this submission.</p>
+      )}
+      {d.application.status === 'UNDER_REVIEW' ? (
+        <form onSubmit={send} noValidate>
+          <ErrorSummary errors={mine} />
+          <FormField
+            name="questions"
+            label="Questions (one per line, up to 10)"
+            as="textarea"
+            rows={4}
+            required
+            value={text}
+            error={mine.questions}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <FormField
+            name="responseDeadline"
+            label="Response deadline"
+            type="datetime-local"
+            required
+            value={deadline}
+            error={mine.responseDeadline}
+            onChange={(e) => setDeadline(e.target.value)}
+          />
+          <button type="submit" className="ap-btn ap-btn-primary" disabled={action.busy}>
+            {action.busy ? 'Sending…' : 'Send questions'}
+          </button>
+          {action.error && !Object.keys(mine).length && <p role="alert">{action.error.message}</p>}
+        </form>
+      ) : (
+        <p className="ap-muted">Questions can be sent while the submission is under review.</p>
+      )}
+    </Card>
   );
 }

@@ -57,6 +57,7 @@ export async function ensureIndexes(db) {
     { key: { status: 1, individual_deadline: 1 }, name: 'applications_deadline_idx' },
   ]);
   await idx('submissions', [{ key: { application_id: 1 }, unique: true, name: 'submissions_application_uq' }, { key: { submission_code: 1 }, unique: true, partialFilterExpression: { submission_code: { $type: 'string' } }, name: 'submissions_code_uq' }]);
+  await idx('cross_questions', [{ key: { application_id: 1, round: 1 }, unique: true, name: 'cross_questions_round_uq' }, { key: { student_id: 1 }, name: 'cross_questions_student_idx' }]);
   await idx('osf_evaluations', [{ key: { application_id: 1 }, unique: true, name: 'osf_evaluations_application_uq' }, { key: { challenge_id: 1, total: -1 }, name: 'osf_evaluations_challenge_total_idx' }]);
   await idx('submission_versions', [{ key: { application_id: 1, version: 1 }, unique: true, name: 'submission_versions_app_version_uq' }]);
   await idx('submission_files', [{ key: { storage_key: 1 }, unique: true, name: 'submission_files_key_uq' }, { key: { application_id: 1 }, name: 'submission_files_app_idx' }]);

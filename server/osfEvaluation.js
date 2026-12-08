@@ -1,6 +1,7 @@
 import express from 'express';
 import { InputError } from './validation.js';
 import { sendSubmissionFile } from './platform.js';
+import { roundView } from './crossQuestions.js';
 import { ADMIN_SET_STATUSES, APPLICATION_STATUSES, STATUS_TRANSITIONS } from './applicationStatus.js';
 
 // FRD section 6, decisions D2/D3: OSF (existing admins) evaluates every submission. OSF scores live in
@@ -84,11 +85,12 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
     const a = await C('applications').findOne({ _id: req.params.id });
     const sub = a && await C('submissions').findOne({ application_id: a._id, submitted_at: { $ne: null } });
     if (!a || !sub) throw new InputError('Submission not found.', 404);
-    const [c, student, e, file, versions] = await Promise.all([
+    const [c, student, e, file, versions, rounds] = await Promise.all([
       C('challenges').findOne({ _id: a.challenge_id }), C('students').findOne({ _id: a.student_id }, { projection: { full_name: 1 } }),
       C('osf_evaluations').findOne({ application_id: a._id }),
       sub.file_reference ? C('submission_files').findOne({ _id: sub.file_reference, application_id: a._id }, { projection: { original_name: 1, mime_type: 1, size_bytes: 1, created_at: 1 } }) : null,
       C('submission_versions').countDocuments({ application_id: a._id }),
+      C('cross_questions').find({ application_id: a._id }).sort({ round: 1 }).toArray(),
     ]);
     const company = c && await C('companies').findOne({ _id: c.company_id }, { projection: { company_name: 1 } });
     res.json({
@@ -98,6 +100,7 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
       student: { id: a.student_id, fullName: student?.full_name ?? null },
       submission: { ...submissionView(sub), versionCount: versions, file: file ? { id: file._id, name: file.original_name, mimeType: file.mime_type, sizeBytes: file.size_bytes, uploadedAt: file.created_at } : null },
       evaluation: evaluationView(e) || null,
+      crossQuestions: rounds.map(x => roundView(x, a, rounds.at(-1).round)),
       criteria: Object.entries(OSF_CRITERIA).map(([id, name]) => ({ id, name, maximum: MAX_SCORE })), outcomes: OSF_OUTCOMES,
       evaluable: EVALUABLE.includes(a.status),
       allowedStatuses: (STATUS_TRANSITIONS[a.status] || []).filter(s => ADMIN_SET_STATUSES.includes(s)),

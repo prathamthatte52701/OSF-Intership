@@ -142,3 +142,6 @@ Item6: GET `/api/policies` reads docs/POLICIES.md and returns current release ve
 | GET | `/api/admin/evaluations/:id` | `server/osfEvaluation.js` |
 | GET | `/api/admin/evaluations/:id/file` | `server/osfEvaluation.js` |
 | PUT | `/api/admin/evaluations/:id` | `server/osfEvaluation.js` |
+| POST | `/api/admin/evaluations/:id/questions` | `server/crossQuestions.js` |
+| GET | `/api/student/applications/:id/questions` | `server/crossQuestions.js` |
+| PUT | `/api/student/applications/:id/questions/:round` | `server/crossQuestions.js` |

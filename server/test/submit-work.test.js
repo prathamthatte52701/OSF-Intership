@@ -43,7 +43,7 @@ test('happy path: nine fields saved, Submission ID issued, status SUBMITTED, one
   assert.equal((await db.collection('applications').findOne({ _id: f.application })).status, 'SUBMITTED');
   assert.equal(await statusNotes(f), before + 1);
   assert.equal(await db.collection('audit_logs').countDocuments({ action: 'application.status', resource_id: f.application, to: 'SUBMITTED' }), 1);
-  assert.equal(await db.collection('notifications').countDocuments({ role: 'admin', event: 'SUBMISSION_RECEIVED', resource_id: f.application }), 1);
+  assert.equal(await db.collection('notifications').countDocuments({ role: 'admin', account_id: f.admin, event: 'SUBMISSION_RECEIVED', resource_id: f.application }), 1);
   assert.equal((await versions(f)).length, 1);
   const read = await api(`/student/applications/${f.application}/submission`, { cookie: f.studentCookie });
   assert.equal(read.body.submission.submissionCode, s.submissionCode);

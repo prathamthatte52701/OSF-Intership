@@ -1104,6 +1104,7 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
               : 'You can follow the current application status above.'}
         </StateBlock>
       )}
+      <CrossQuestions applicationId={application.id} notify={notify} />
       {confirm && (
         <Confirm
           title={confirm === 'start' ? 'Start your task now?' : 'Withdraw this application?'}
@@ -1125,6 +1126,148 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
         </Confirm>
       )}
     </>
+  );
+}
+
+// FRD section 7: OSF questions about this submission. Hidden entirely when OSF asked none.
+// Typed answers are kept in sessionStorage so a session expiry mid-answer loses nothing.
+function CrossQuestions({ applicationId, notify }) {
+  const req = useRequest(`/student/applications/${applicationId}/questions`, () =>
+    studentApi.questions(applicationId),
+  );
+  const rounds = req.data?.rounds || [];
+  if (!rounds.length) return null;
+  return (
+    <section className="sp-panel" aria-labelledby="osf-questions-title">
+      <span className="sp-eyebrow">CROSS-QUESTIONING</span>
+      <h2 id="osf-questions-title">Questions from OSF</h2>
+      {rounds.map((round) => (
+        <QuestionRound
+          key={round.id}
+          applicationId={applicationId}
+          round={round}
+          onSaved={() => {
+            req.refresh?.();
+            notify('success', 'Your answers were saved and sent to OSF.');
+          }}
+        />
+      ))}
+    </section>
+  );
+}
+
+function QuestionRound({ applicationId, round, onSaved }) {
+  const key = `osf-answers-${round.id}`;
+  const [answers, setAnswers] = useState(() => {
+    try {
+      return { ...round.answers, ...JSON.parse(sessionStorage.getItem(key) || '{}') };
+    } catch {
+      return { ...round.answers };
+    }
+  });
+  const [errors, setErrors] = useState({});
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(!round.submittedAt);
+  const ids = Object.fromEntries(round.questions.map((q) => [q.id, `answer-${round.id}-${q.id}`]));
+  const change = (id, value) => {
+    setAnswers((current) => {
+      const next = { ...current, [id]: value };
+      sessionStorage.setItem(key, JSON.stringify(next));
+      return next;
+    });
+    setErrors((current) => ({ ...current, [id]: '' }));
+  };
+  async function submit(event) {
+    event.preventDefault();
+    if (busy) return;
+    const missing = Object.fromEntries(
+      round.questions
+        .filter((q) => !String(answers[q.id] || '').trim())
+        .map((q) => [q.id, 'Answer this question.']),
+    );
+    setErrors(missing);
+    setError('');
+    if (Object.keys(missing).length) return;
+    setBusy(true);
+    try {
+      await studentApi.answerQuestions(applicationId, round.id, answers);
+      sessionStorage.removeItem(key);
+      setEditing(false);
+      onSaved();
+    } catch (e) {
+      const { mine } = fieldErrors(e, round.questions.map((q) => q.id));
+      setErrors(mine);
+      if (!Object.keys(mine).length) setError(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <div className="sp-question-round">
+      <h3>
+        Round {round.round} · respond by {formatDate(round.responseDeadline, true)}
+      </h3>
+      {round.submittedAt && (
+        <p className="sp-muted">
+          Answers recorded {formatDate(round.updatedAt || round.submittedAt, true)}.
+          {round.editable ? ' You can still change them before the deadline.' : ''}
+        </p>
+      )}
+      {round.editable && editing ? (
+        <form onSubmit={submit} noValidate>
+          <ErrorSummary errors={errors} ids={ids} />
+          {round.questions.map((q, i) => (
+            <FormField
+              key={q.id}
+              id={ids[q.id]}
+              name={q.id}
+              label={`${i + 1}. ${q.text}`}
+              as="textarea"
+              rows={4}
+              max={5000}
+              required
+              value={answers[q.id] || ''}
+              error={errors[q.id]}
+              onChange={(e) => change(q.id, e.target.value)}
+            />
+          ))}
+          {error && (
+            <div className="student-alert student-alert-error" role="alert">
+              {error}
+            </div>
+          )}
+          <button className="sp-button sp-button-primary" type="submit" disabled={busy}>
+            {busy ? 'Submitting…' : round.submittedAt ? 'Update response' : 'Submit response'}
+          </button>
+        </form>
+      ) : (
+        <>
+        <dl className="sp-submission-fields">
+          {round.questions.map((q, i) => (
+            <div key={q.id}>
+              <dt>
+                {i + 1}. {q.text}
+              </dt>
+              <dd style={{ whiteSpace: 'pre-wrap' }}>
+                {round.answers[q.id] ||
+                  (round.editable ? 'Not answered yet.' : 'No answer was recorded before the deadline.')}
+              </dd>
+            </div>
+          ))}
+        </dl>
+          {round.editable && (
+            <button
+              className="sp-button sp-button-secondary"
+              type="button"
+              onClick={() => setEditing(true)}
+            >
+              Edit answers
+            </button>
+          )}
+        </>
+      )}
+    </div>
   );
 }
 

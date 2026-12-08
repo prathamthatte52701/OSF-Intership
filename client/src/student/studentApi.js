@@ -86,6 +86,11 @@ export const studentApi = {
   accept: (challengeId) => post(`/student/challenges/${encodeURIComponent(challengeId)}/accept`),
   startApplication: (id, acceptShortenedWindow = false) => post(`/student/applications/${encodeURIComponent(id)}/start`, { acceptShortenedWindow }),
   submission: (id) => request(`/student/applications/${encodeURIComponent(id)}/submission`),
+  questions: (id) => request(`/student/applications/${encodeURIComponent(id)}/questions`),
+  answerQuestions: (id, round, answers) =>
+    put(`/student/applications/${encodeURIComponent(id)}/questions/${encodeURIComponent(round)}`, {
+      answers,
+    }),
   downloadFile: async (id) => {
     const response = await osfFetch(`/api/student/applications/${encodeURIComponent(id)}/file`, {
       credentials: 'include',

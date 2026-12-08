@@ -175,3 +175,13 @@ OSF scores live in `osf_evaluations` (unique `application_id`), separate from th
 - GET `/admin/evaluations/:applicationId` — application, challenge, student name, all nine submission fields + file metadata (no storage key) + version count, OSF evaluation, criteria, outcomes, `evaluable`, `allowedStatuses`. Never includes company `internal_notes` or `candidate_notes`.
 - GET `/admin/evaluations/:applicationId/file` — the submitted supporting document.
 - PUT `/admin/evaluations/:applicationId` `{solutionQuality, relevance, studentContribution: integer 0–10, outcome: RECOMMEND_SHORTLIST|DO_NOT_SHORTLIST|NEEDS_CLARIFICATION, internalNotes?: ≤5000}` — open while SUBMITTED, UNDER_REVIEW or CROSS_QUESTIONING (else 409); upsert, total out of 30, one audit row `osf_evaluation.save` (total + outcome, never notes). Not a status change, so no student notification. Status moves use POST `/admin/applications/:id/status`.
+
+## Cross-questioning (FRD section 7; `server/crossQuestions.js`)
+
+Collection `cross_questions` (unique `application_id+round`): `{round, questions:[{id,text}], response_deadline, answers:{questionId:text}, submitted_at, created_by}`. Every round is retained.
+
+- POST `/admin/evaluations/:id/questions` `{questions: 1–10 strings of 5–2000 chars, responseDeadline: future ISO}` — admin only (signed-in company/student 403 PERMISSION_DENIED, anonymous 401); application must be UNDER_REVIEW (409 otherwise, so one open round at a time); creates the next round, moves UNDER_REVIEW→CROSS_QUESTIONING through the status helper (one student notification linking to `/student/applications/:id`), one audit row `cross_questions.assign`. 201 `{round}`.
+- GET `/student/applications/:id/questions` — own application only (404 otherwise); `{rounds:[{id,round,questions,responseDeadline,answers,submittedAt,updatedAt,editable}]}`; empty list when OSF asked nothing (the section is hidden).
+- PUT `/student/applications/:id/questions/:roundId` `{answers}` — every question answered, ≤5000 chars each, no unknown keys (400 with per-question `fields`). Editable only for the latest round while CROSS_QUESTIONING and before the deadline; otherwise 409 and the recorded answers stand. Admins notified once per round (`CROSS_QUESTIONS_ANSWERED`). Answers appear in GET `/admin/evaluations/:id` as `crossQuestions`.
+
+Rules: answers can be edited until the deadline and lock after; a missed deadline leaves the answers as they stand and the evaluator may move the status on; only admins assign questions.
