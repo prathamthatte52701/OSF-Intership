@@ -2,7 +2,7 @@ import express from 'express';
 import { InputError } from './validation.js';
 import { sendSubmissionFile } from './platform.js';
 import { roundView } from './crossQuestions.js';
-import { ADMIN_SET_STATUSES, APPLICATION_STATUSES, STATUS_TRANSITIONS } from './applicationStatus.js';
+import { ADMIN_SET_STATUSES, STATUS_TRANSITIONS } from './applicationStatus.js';
 
 // FRD section 6, decisions D2/D3: OSF (existing admins) evaluates every submission. OSF scores live in
 // their own collection, never in the company-facing `evaluations`, so neither side can leak into the other.
@@ -12,7 +12,8 @@ export const OSF_CRITERIA = Object.freeze({ solutionQuality: 'Solution quality',
 export const OSF_OUTCOMES = Object.freeze(['RECOMMEND_SHORTLIST', 'DO_NOT_SHORTLIST', 'NEEDS_CLARIFICATION']);
 const MAX_SCORE = 10;
 const EVALUABLE = ['SUBMITTED', 'UNDER_REVIEW', 'CROSS_QUESTIONING'];
-const LISTED = APPLICATION_STATUSES.slice(APPLICATION_STATUSES.indexOf('SUBMITTED')).filter(s => !['WITHDRAWN', 'EXPIRED'].includes(s));
+const LISTED = Object.freeze(['SUBMITTED', 'UNDER_REVIEW', 'CROSS_QUESTIONING', 'SHORTLISTED', 'NOT_SHORTLISTED',
+  'PENDING_COMPANY_EVALUATION', 'UNDER_COMPANY_REVIEW', 'FURTHER_DISCUSSION_REQUIRED', 'SELECTED', 'NOT_SELECTED']);
 
 const evaluationView = e => e && ({ solutionQuality: e.solution_quality, relevance: e.relevance, studentContribution: e.student_contribution, total: e.total,
   maximum: MAX_SCORE * 3, internalNotes: e.internal_notes || '', outcome: e.outcome, evaluatedBy: e.evaluated_by, evaluatedAt: e.evaluated_at, revision: e.revision });
