@@ -32,9 +32,19 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
   const files = db.collection('submission_files');
   const evaluations = db.collection('evaluations');
 
-  // Only work in progress can expire; OSF and company-stage statuses keep their deadline history untouched.
-  // Through the guarded helper, so expiry notifies the student once; a lost race (already moved) is ignored.
-  const markExpired = async id => { try { await changeApplicationStatus({ db, g: governance }, id, 'EXPIRED', { role: 'system', id: 'deadline' }); } catch (e) { if (e.status !== 409) throw e; } };
+  // Unstarted acceptance expires at the overall deadline; started work uses its effective deadline.
+  // Recheck inside the same transaction as status, seat release, audit and notification.
+  const isExpired = (a, c, company, now) => c && c.status !== 'SUSPENDED' && company?.approval_status !== 'SUSPENDED' && !company?.suspended_at
+    && ((a.status === 'ACCEPTED' && Date.parse(c.overall_deadline) <= now)
+      || (a.status === 'IN_PROGRESS' && Date.parse(effectiveDeadline(a, c)) <= now));
+  const markExpired = async (id, now = Date.now()) => governance.transaction(async opts => {
+    const a = await apps.findOne({ _id: id }, opts);
+    if (!a) return null;
+    const c = await challenges.findOne({ _id: a.challenge_id }, opts);
+    const company = c && await companies.findOne({ _id: c.company_id }, opts);
+    if (!isExpired(a, c, company, now)) return a;
+    return changeApplicationStatus({ db, g: governance }, id, 'EXPIRED', { role: 'system', id: 'deadline' }, opts);
+  });
   // Runs `fn(opts)` in a transaction on a replica set (opts={session}); otherwise plain (opts={}) - each step is itself a conditional/idempotent write.
   async function atomic(fn) {
     if (!supportsTransactions) return fn({});
@@ -88,7 +98,7 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
       const owns = await challenges.findOne({ _id: app.challenge_id, company_id: companyId }, {});
       return owns ? withId({...app,individual_deadline:effectiveDeadline(app,owns)}) : undefined;
     },
-    async markExpired(id, ts) { await markExpired(id, ts); },
+    async markExpired(id, ts) { return markExpired(id, Number.isFinite(Date.parse(ts)) ? Date.parse(ts) : Date.now()); },
     async markInProgress(id, ts) { await apps.updateOne({ _id: id }, { $set: { status: 'IN_PROGRESS', updated_at: ts } }); },
     async hasEvaluation(applicationId) { return Boolean(await evaluations.findOne({ application_id: applicationId }, { projection: { _id: 1 } })); },
     async hasSubmitted(applicationId) { return Boolean(await submissions.findOne({ application_id: applicationId, submitted_at: { $ne: null } }, { projection: { _id: 1 } })); },
@@ -107,12 +117,14 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
         if (!c) continue; // inner-join semantics
         a.individual_deadline=effectiveDeadline(a,c);
         const companySuspended=coById.get(c.company_id)?.approval_status==='SUSPENDED'||Boolean(coById.get(c.company_id)?.suspended_at);
-        const expired = c.status !== 'SUSPENDED' && !companySuspended && a.status === 'IN_PROGRESS' && Date.parse(a.individual_deadline) <= now;
-        if (expired && a.status !== 'EXPIRED') await markExpired(a._id, ts);
+        if (isExpired(a, c, coById.get(c.company_id), now)) {
+          const current = await markExpired(a._id, now);
+          if (current) Object.assign(a, current, { individual_deadline: effectiveDeadline(current, c) });
+        }
         const sub = subById.get(a._id), ev = evById.get(a._id);
         out.push({
           id: a._id, challengeId: a.challenge_id, appliedAt: a.applied_at, individualDeadline: a.individual_deadline,
-          status: expired ? 'EXPIRED' : a.status, updatedAt: a.updated_at, roleTitle: c.role_title, challengeStatus: c.status,
+          status: a.status, updatedAt: a.updated_at, roleTitle: c.role_title, challengeStatus: c.status,
           applicationClosesAt: c.application_closes_at, applicationOpensAt: c.application_opens_at,
           taskSnippet: String(c.task_description ?? '').slice(0, 280), isPaid: Boolean(c.is_paid), compensationDetails: c.compensation_details ?? null,
           individualTaskDurationDays: c.individual_task_duration_days, companyName: coById.get(c.company_id)?.company_name ?? null,companySuspended,
@@ -140,7 +152,7 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
         const s = studs.get(a.student_id);
         if (!s) continue;
         let status = a.status;
-        if (challenge?.status !== 'SUSPENDED' && !companySuspended && status === 'IN_PROGRESS' && Date.parse(a.individual_deadline) <= now) { await markExpired(a._id, ts); status = 'EXPIRED'; }
+        if (!companySuspended && isExpired(a, challenge, null, now)) { const current = await markExpired(a._id, now); if (current) status = current.status; }
         out.push({
           id: a._id, studentId: a.student_id, appliedAt: a.applied_at, individualDeadline: a.individual_deadline, status,
           fullName: s.full_name, outcome: a.candidate_outcome ?? null, internalNotes:a.candidate_notes??'',

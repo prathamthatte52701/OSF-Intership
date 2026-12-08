@@ -18,7 +18,7 @@ export const ADMIN_SET_STATUSES = Object.freeze([...OSF_STAGE_STATUSES, ...COMPA
 const COMPANY_DECISIONS = ['UNDER_COMPANY_REVIEW', 'FURTHER_DISCUSSION_REQUIRED', 'SELECTED', 'NOT_SELECTED'];
 export const STATUS_TRANSITIONS = Object.freeze({
   PENDING: ['ACCEPTED', 'REJECTED', 'WITHDRAWN'],
-  ACCEPTED: ['IN_PROGRESS', 'WITHDRAWN'],
+  ACCEPTED: ['IN_PROGRESS', 'WITHDRAWN', 'EXPIRED'],
   IN_PROGRESS: ['SUBMITTED', 'EXPIRED'],
   SUBMITTED: ['UNDER_REVIEW'],
   UNDER_REVIEW: ['CROSS_QUESTIONING', 'SHORTLISTED', 'NOT_SHORTLISTED'],
@@ -56,6 +56,9 @@ const MESSAGES = {
 // Outcomes the consent flow already reads; kept in step so private-data requests keep their existing gate.
 const OUTCOME_FIELD = { SHORTLISTED: 'SHORTLISTED', SELECTED: 'SELECTED', NOT_SELECTED: 'NOT_SELECTED' };
 
+// A seat remains held after delivery, including negative OSF/company outcomes.
+export const SEAT_HOLDING_STATUSES = Object.freeze(['ACCEPTED', 'IN_PROGRESS', 'SUBMITTED', ...OSF_STAGE_STATUSES, ...COMPANY_STAGE_STATUSES]);
+
 export function assertStatusTransition(from, to) {
   if (!APPLICATION_STATUSES.includes(to)) throw new InputError('Choose a valid application status.', 400, { fields: { status: 'Choose a valid application status.' } });
   if (!(STATUS_TRANSITIONS[from] || []).includes(to)) throw new InputError(`An application cannot move from ${STATUS_LABELS[from] || from} to ${STATUS_LABELS[to]}.`, 409);
@@ -73,6 +76,9 @@ export async function changeApplicationStatus({ db, g }, id, to, actor, opts = {
   if (OUTCOME_FIELD[to]) set.candidate_outcome = OUTCOME_FIELD[to];
   const hit = await apps.updateOne({ _id: id, status: a.status, status_revision: a.status_revision ?? null }, { $set: set, $push: { status_history: { from: a.status, to, at: ts, by: actor.role } } }, opts);
   if (!hit.matchedCount) throw new InputError('This application changed while you were working. Reload and try again.', 409);
+  if (SEAT_HOLDING_STATUSES.includes(a.status) && ['WITHDRAWN', 'EXPIRED'].includes(to)) {
+    await db.collection('challenges').updateOne({ _id: a.challenge_id, accepted_count: { $gt: 0 } }, { $inc: { accepted_count: -1 } }, opts);
+  }
   await g.audit(actor, 'application.status', id, { from: a.status, to }, opts);
   await g.notify('student', a.student_id, 'APPLICATION_STATUS', `${id}:status:${revision}`, MESSAGES[to], `/student/applications/${id}`, opts);
   return { ...a, ...set };

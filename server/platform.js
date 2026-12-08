@@ -136,8 +136,8 @@ async function ownedApplication(applications, applicationId, companyId) {
 async function syncExpiredApplication(applications, application) {
   if (await applications.isSuspended?.(application.challenge_id)) return application;
   if (application.status === 'IN_PROGRESS' && Date.parse(application.individual_deadline) <= nowMs()) {
-    await applications.markExpired(application.id, nowIso());
-    application.status = 'EXPIRED';
+    const current = await applications.markExpired(application.id, nowIso());
+    if (current) application.status = current.status;
   }
   return application;
 }

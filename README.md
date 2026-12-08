@@ -63,6 +63,8 @@ Evaluation starts only after the individual's deadline. Companies can save incom
 
 ## Students, privacy and consent
 
+Challenge seats are held from acceptance through all submitted-work evaluation stages and outcomes. Withdrawal before starting, or expiry of accepted/unstarted or in-progress work, releases exactly one seat. Accepted work that is never started expires at the overall deadline. Suspension preserves the existing expiry rules and work. Historical counters can be repaired idempotently on an explicitly identified non-production database with `node server/scripts/repair-accepted-counts.js --database=osf_dev_local --execute`. Take an operator backup first; this command is never part of tests or normal startup, and production names are refused.
+
 Students retain account verification/recovery, profiles, searchable skills, projects, challenge discovery, drafts, uploads and skill assessments. They can view their own published scores, feedback, decisions, deadlines and performance history. Submission revisions are allowed until the individual deadline.
 
 Companies normally see only the student's name, skills and previous work, plus authorized challenge participation/submission data. Contact details, education, location and resumes are not exposed through talent discovery, saved profiles, applicant lists, analytics or CSV. College filtering is rejected. Students should avoid putting sensitive contact information in voluntarily shared project descriptions, external links or submitted work.
