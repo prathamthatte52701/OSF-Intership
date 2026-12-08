@@ -40,7 +40,7 @@ function scoreInput(body, rubric) {
   return { scores: body.scores.map(s => ({ criterion_id: s.criterionId, marks: s.marks, rationale: s.rationale.trim() })), total, outcome: body.outcome, internalNotes: notes.trim() };
 }
 
-export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
+export function createOsfEvaluationRouter({ conn, governance: g, adminAuth, student }) {
   const r = express.Router(), C = name => conn.db.collection(name);
   r.use(createOsfRubricRouter({ conn, governance: g, adminAuth }));
   const guard = [osfOnly, adminAuth];
@@ -204,6 +204,14 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth }) {
       evaluable: EVALUABLE.includes(a.status),
       allowedStatuses: (STATUS_TRANSITIONS[a.status] || []).filter(s => ADMIN_SET_STATUSES.includes(s)),
     });
+  }));
+
+  // Item 2: §5 review screen left panel includes the student profile. This is the OSF-internal full
+  // profile (privateFields: true), never the company-restricted view — a different route on purpose.
+  r.get('/admin/evaluations/:id/student', guard, route(async (req, res) => {
+    const a = await C('applications').findOne({ _id: req.params.id, ...applicationVisibility(req.admin) }, { projection: { _id: 1, student_id: 1 } });
+    if (!a) throw new InputError('Submission not found.', 404);
+    res.json({ profile: (await student.buildStudentProfile(a.student_id, { privateFields: true })) ?? null });
   }));
 
   // Evaluators read the submitted supporting document (same storage checks as the company and student downloads).

@@ -325,7 +325,7 @@ app.post('/api/auth/change-password', requireAuth, asyncRoute(async (req, res) =
 const governanceRoutes = createGovernanceRouter({ conn, governance, requireCompanyAuth: requireAuth, requireStudentAuth: requireStudent(student) });
 app.use('/api', governanceRoutes.router);
 app.use('/api', createAdminControlsRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth }));
-app.use('/api', createOsfEvaluationRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth }));
+app.use('/api', createOsfEvaluationRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth, student }));
 app.use('/api', createShortlistRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth }));
 app.use('/api', createCompanyStageRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth }));
 app.use('/api', createCrossQuestionRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth, studentAuth: requireStudent(student) }));

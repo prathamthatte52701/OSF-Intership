@@ -341,12 +341,107 @@ const WORK = [
   ['supportingInformation', 'Supporting information'],
 ];
 
+// §5 "Left: full submission (all fields, links, files, video, individual contribution, student
+// profile)." The OSF-internal profile, never the company-restricted view.
+function StudentProfileCard({ id }) {
+  const state = useResource(`/admin/evaluations/${encodeURIComponent(id)}/student`);
+  return (
+    <Card title="Student profile">
+      <Region state={state} rows={3}>
+        {() => {
+          const p = state.data.profile;
+          if (!p) return <EmptyState title="No profile on record">This student has not filled in a profile yet.</EmptyState>;
+          return (
+            <>
+              <dl className="ap-dl">
+                <div>
+                  <dt>Name</dt>
+                  <dd>{p.fullName}</dd>
+                </div>
+                {p.college && (
+                  <div>
+                    <dt>College</dt>
+                    <dd>{p.college}</dd>
+                  </div>
+                )}
+                {p.degree && (
+                  <div>
+                    <dt>Degree</dt>
+                    <dd>
+                      {p.degree} {p.graduationYear ? `· ${p.graduationYear}` : ''}
+                    </dd>
+                  </div>
+                )}
+                {p.location && (
+                  <div>
+                    <dt>Location</dt>
+                    <dd>{p.location}</dd>
+                  </div>
+                )}
+              </dl>
+              {p.about && <p style={{ whiteSpace: 'pre-wrap' }}>{p.about}</p>}
+              {p.skills?.length > 0 && (
+                <p>
+                  <strong>Skills: </strong>
+                  {p.skills.join(', ')}
+                </p>
+              )}
+              {p.projects?.length > 0 && (
+                <ul>
+                  {p.projects.map((proj) => (
+                    <li key={proj.id}>
+                      {proj.projectUrl ? (
+                        <a href={proj.projectUrl} target="_blank" rel="noopener noreferrer">
+                          {proj.title}
+                        </a>
+                      ) : (
+                        proj.title
+                      )}
+                      {proj.description && <small> — {proj.description}</small>}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <ul>
+                {[
+                  ['githubUrl', 'GitHub'],
+                  ['linkedinUrl', 'LinkedIn'],
+                  ['portfolioUrl', 'Portfolio'],
+                ]
+                  .filter(([k]) => p[k])
+                  .map(([k, label]) => (
+                    <li key={k}>
+                      <a href={p[k]} target="_blank" rel="noopener noreferrer">
+                        {label}
+                      </a>
+                    </li>
+                  ))}
+              </ul>
+            </>
+          );
+        }}
+      </Region>
+    </Card>
+  );
+}
+
+// §5 "Right: tabs for Score, Internal notes, Student feedback, Cross-questions, History."
+const REVIEW_TABS = [
+  ['score', 'Score'],
+  ['notes', 'Internal notes'],
+  ['feedback', 'Student feedback'],
+  ['questions', 'Cross-questions'],
+  ['history', 'History'],
+];
+
 export function EvaluationDetail({ id, go }) {
   const state = useResource(`/admin/evaluations/${encodeURIComponent(id)}`);
   const action = useAction();
+  const feedbackAction = useAction();
   const [form, setForm] = useState(null);
   const [moving, setMoving] = useState(null);
   const [openError, setOpenError] = useState(null);
+  const [tab, setTab] = useState('score');
   const d = state.data;
   useEffect(() => {
     setOpenError(null);
@@ -368,6 +463,7 @@ export function EvaluationDetail({ id, go }) {
       })),
       internalNotes: e?.internalNotes ?? '',
       outcome: e?.outcome ?? '',
+      studentFeedback: e?.studentFeedback ?? '',
     });
   }, [d?.evaluation?.revision, d?.application?.id, d?.rubric?.revision]);
   const { mine } = fieldErrors(action.error, ['scores', 'rubricRevision', ...(d?.criteria || []).flatMap(c => [`scores.${c.id}.marks`, `scores.${c.id}.rationale`]), 'outcome', 'internalNotes']);
@@ -392,6 +488,14 @@ export function EvaluationDetail({ id, go }) {
       setMoving(null);
       state.refresh();
     }, `Status changed to ${stateOf('application', moving).text}. The student is notified.`);
+  // §5 "Feedback needs an explicit Publish action" — saving a draft and publishing it are two
+  // different actions. Save the typed draft first, then publish it in a second request.
+  const publishFeedback = () =>
+    feedbackAction.run(async () => {
+      await mutate(`/admin/evaluations/${encodeURIComponent(id)}`, { ...form, scores: d.criteria.map(c => ({ criterionId: c.id, marks: (form.scores[c.id]?.marks ?? '') === '' ? null : Number(form.scores[c.id].marks), rationale: form.scores[c.id]?.rationale ?? '' })) }, 'PUT');
+      await mutate(`/admin/evaluations/${encodeURIComponent(id)}/feedback/publish`, {}, 'POST');
+      state.refresh();
+    }, 'Feedback published. The student can now see it.');
   return (
     <>
       <PageHeader
@@ -468,97 +572,179 @@ export function EvaluationDetail({ id, go }) {
                   )}
                 </ul>
               </Card>
+              <StudentProfileCard id={id} />
               <Card title="Challenge">
                 <p style={{ whiteSpace: 'pre-wrap' }}>{d.challenge?.taskDescription}</p>
                 {d.challenge?.objective && <p>Objective: {d.challenge.objective}</p>}
                 <p>Deliverables: {d.challenge?.expectedDeliverables}</p>
               </Card>
-              <CrossQuestionsCard id={id} d={d} refresh={state.refresh} />
               <CompanyStageCard id={id} d={d} refresh={state.refresh} />
             </div>
             <div>
-              <Card title="OSF scoring">
-                {!d.evaluable && (
-                  <p className="ap-muted" role="status">
-                    Scoring is open from submission until the shortlist decision. The record below is
-                    read-only now.
-                  </p>
-                )}
-                {form && (
-                  <form onSubmit={save} noValidate>
-                    <ErrorSummary errors={mine} />
-                    {d.criteria.map((c) => (
-                      <React.Fragment key={c.id}>
-                      <FormField
-                        name={`scores.${c.id}.marks`}
-                        label={`${c.name} (0 to ${c.maximumMarks})`}
-                        type="number"
-                        inputMode="decimal"
-                        min={0}
-                        step="any"
-                        required
+              <div className="ap-tabs" role="tablist" aria-label="Review sections">
+                {REVIEW_TABS.map(([key, label]) => (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={tab === key}
+                    aria-pressed={tab === key}
+                    onClick={() => setTab(key)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {form && (
+                <form onSubmit={save} noValidate>
+                  <div role="tabpanel" hidden={tab !== 'score'}>
+                    <Card title="OSF scoring">
+                      {!d.evaluable && (
+                        <p className="ap-muted" role="status">
+                          Scoring is open from submission until the shortlist decision. The record
+                          below is read-only now.
+                        </p>
+                      )}
+                      <ErrorSummary errors={mine} />
+                      {d.criteria.map((c) => (
+                        <React.Fragment key={c.id}>
+                          <FormField
+                            name={`scores.${c.id}.marks`}
+                            label={`${c.name} (0 to ${c.maximumMarks})`}
+                            type="number"
+                            inputMode="decimal"
+                            min={0}
+                            step="any"
+                            required
+                            disabled={!d.evaluable}
+                            value={form.scores[c.id]?.marks ?? ''}
+                            error={mine[`scores.${c.id}.marks`]}
+                            validate={(v) =>
+                              String(v).trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= c.maximumMarks ? '' : `${c.name} must be a number from 0 to ${c.maximumMarks}.`
+                            }
+                            onChange={(e) => setForm((f) => ({ ...f, scores: { ...f.scores, [c.id]: { ...f.scores[c.id], marks: e.target.value } } }))}
+                          >
+                            <input min={0} max={c.maximumMarks} />
+                          </FormField>
+                          <FormField
+                            name={`scores.${c.id}.rationale`}
+                            label={`${c.name} rationale`}
+                            required
+                            max={1000}
+                            disabled={!d.evaluable}
+                            value={form.scores[c.id]?.rationale ?? ''}
+                            error={mine[`scores.${c.id}.rationale`]}
+                            onChange={(e) => setForm((f) => ({ ...f, scores: { ...f.scores, [c.id]: { ...f.scores[c.id], rationale: e.target.value } } }))}
+                          />
+                        </React.Fragment>
+                      ))}
+                      <p className="tabular-nums">
+                        Total: {total} / {d.maximum}
+                      </p>
+                      <Select
+                        label="Outcome"
+                        value={form.outcome}
                         disabled={!d.evaluable}
-                        value={form.scores[c.id]?.marks ?? ''}
-                        error={mine[`scores.${c.id}.marks`]}
-                        validate={(v) =>
-                          String(v).trim() !== '' && Number.isFinite(Number(v)) && Number(v) >= 0 && Number(v) <= c.maximumMarks ? '' : `${c.name} must be a number from 0 to ${c.maximumMarks}.`
-                        }
-                        onChange={(e) => setForm((f) => ({ ...f, scores: { ...f.scores, [c.id]: { ...f.scores[c.id], marks: e.target.value } } }))}
-                      >
-                        <input min={0} max={c.maximumMarks} />
-                      </FormField>
-                      <FormField
-                        name={`scores.${c.id}.rationale`}
-                        label={`${c.name} rationale`}
-                        required
-                        max={1000}
-                        disabled={!d.evaluable}
-                        value={form.scores[c.id]?.rationale ?? ''}
-                        error={mine[`scores.${c.id}.rationale`]}
-                        onChange={(e) => setForm((f) => ({ ...f, scores: { ...f.scores, [c.id]: { ...f.scores[c.id], rationale: e.target.value } } }))}
+                        onChange={(e) => setForm((f) => ({ ...f, outcome: e.target.value }))}
+                        options={[['', 'Choose an outcome'], ...d.outcomes.map((o) => [o, OUTCOMES[o]?.[1] || o])]}
                       />
-                      </React.Fragment>
-                    ))}
-                    <p className="tabular-nums">
-                      Total: {total} / {d.maximum}
-                    </p>
-                    <Select
-                      label="Outcome"
-                      value={form.outcome}
-                      disabled={!d.evaluable}
-                      onChange={(e) => setForm((f) => ({ ...f, outcome: e.target.value }))}
-                      options={[['', 'Choose an outcome'], ...d.outcomes.map((o) => [o, OUTCOMES[o]?.[1] || o])]}
-                    />
-                    {mine.outcome && (
-                      <p role="alert" className="osf-inline-error">
-                        {mine.outcome}
-                      </p>
-                    )}
+                      {mine.outcome && (
+                        <p role="alert" className="osf-inline-error">
+                          {mine.outcome}
+                        </p>
+                      )}
+                      {d.evaluable && (
+                        <button type="submit" className="ap-btn ap-btn-primary" disabled={action.busy}>
+                          {action.busy ? 'Saving…' : 'Save evaluation'}
+                        </button>
+                      )}
+                      {d.evaluation && (
+                        <p className="ap-muted">Last saved {formatDate(d.evaluation.evaluatedAt, true)}</p>
+                      )}
+                    </Card>
+                  </div>
+                  <div role="tabpanel" hidden={tab !== 'notes'}>
+                    <Card title="Internal notes" className="ap-note-box">
+                      <p className="ap-muted">Internal — never shown to the student or the company.</p>
+                      <FormField
+                        name="internalNotes"
+                        label="Internal OSF notes"
+                        as="textarea"
+                        rows={8}
+                        max={5000}
+                        disabled={!d.evaluable}
+                        value={form.internalNotes}
+                        error={mine.internalNotes}
+                        onChange={(e) => setForm((f) => ({ ...f, internalNotes: e.target.value }))}
+                      />
+                      {d.evaluable && (
+                        <button type="submit" className="ap-btn ap-btn-primary" disabled={action.busy}>
+                          {action.busy ? 'Saving…' : 'Save evaluation'}
+                        </button>
+                      )}
+                    </Card>
+                  </div>
+                </form>
+              )}
+              {form && (
+                <div role="tabpanel" hidden={tab !== 'feedback'}>
+                  <Card title="Student feedback" className="ap-feedback-box">
+                    <p className="ap-muted">Visible to the student only once published.</p>
                     <FormField
-                      name="internalNotes"
-                      label="Internal OSF notes"
+                      name="studentFeedback"
+                      label="Student-visible feedback"
                       as="textarea"
-                      rows={5}
+                      rows={8}
                       max={5000}
-                      disabled={!d.evaluable}
-                      hint="Never shown to the student or the company."
-                      value={form.internalNotes}
-                      error={mine.internalNotes}
-                      onChange={(e) => setForm((f) => ({ ...f, internalNotes: e.target.value }))}
+                      value={form.studentFeedback}
+                      onChange={(e) => setForm((f) => ({ ...f, studentFeedback: e.target.value }))}
                     />
-                    {d.evaluable && (
-                      <button type="submit" className="ap-btn ap-btn-primary" disabled={action.busy}>
-                        {action.busy ? 'Saving…' : 'Save evaluation'}
+                    <div className="ap-actions">
+                      <button
+                        type="button"
+                        className="ap-btn ap-btn-outline"
+                        disabled={action.busy}
+                        onClick={(e) => save(e)}
+                      >
+                        {action.busy ? 'Saving…' : 'Save draft'}
                       </button>
-                    )}
-                    {d.evaluation && (
+                      <button
+                        type="button"
+                        className="ap-btn ap-btn-primary"
+                        disabled={feedbackAction.busy}
+                        onClick={publishFeedback}
+                      >
+                        {feedbackAction.busy ? 'Publishing…' : 'Publish'}
+                      </button>
+                    </div>
+                    {d.evaluation?.studentFeedbackPublished && (
                       <p className="ap-muted">
-                        Last saved {formatDate(d.evaluation.evaluatedAt, true)}
+                        Published {formatDate(d.evaluation.studentFeedbackPublishedAt, true)}
                       </p>
                     )}
-                  </form>
-                )}
-              </Card>
+                    {feedbackAction.error && <p role="alert">{feedbackAction.error.message}</p>}
+                  </Card>
+                </div>
+              )}
+              <div role="tabpanel" hidden={tab !== 'questions'}>
+                <CrossQuestionsCard id={id} d={d} refresh={state.refresh} />
+              </div>
+              <div role="tabpanel" hidden={tab !== 'history'}>
+                <Card title="Score history">
+                  {d.scoreHistory?.length ? (
+                    <ul>
+                      {d.scoreHistory.map((h) => (
+                        <li key={h.id}>
+                          Revision {h.revision} · {h.total} / {h.maximum} · {OUTCOMES[h.outcome]?.[1] || h.outcome || '—'} ·
+                          saved by {h.savedBy || '—'} · {formatDate(h.savedAt, true)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : (
+                    <EmptyState title="No score history yet">A saved evaluation appears here.</EmptyState>
+                  )}
+                </Card>
+              </div>
               <Card title="Status">
                 <p>
                   Current: <StatusPill kind="application" value={d.application.status} />

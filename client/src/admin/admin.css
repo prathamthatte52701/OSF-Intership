@@ -364,6 +364,14 @@
   background: var(--surface);
   box-shadow: 0 1px 2px rgb(23 33 28 / 0.05);
 }
+/* Loop2 item2: internal notes vs student feedback must never look alike — a mistake-prevention
+   measure, same severity-colour language as the rest of the admin portal. */
+.admin-portal .ap-note-box {
+  border-left: 5px solid var(--sev-critical, var(--brand-700));
+}
+.admin-portal .ap-feedback-box {
+  border-left: 5px solid var(--sev-info, var(--accent));
+}
 .admin-portal .ap-card-head {
   display: flex;
   flex-wrap: wrap;
