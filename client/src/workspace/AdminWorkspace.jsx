@@ -56,7 +56,7 @@ export default function AdminWorkspace({ path, go }) {
   let page;
   if (clean === '/admin') page = <Overview go={go} />;
   else if (clean === '/admin/companies') page = <CompanyQueue go={go} />;
-  else if (clean === '/admin/company-evaluation') page = session.data.role === 'EVALUATOR' ? <EmptyState title="This page is restricted to OSF Admins"/> : <CompanyEvaluation/>;
+  else if (clean === '/admin/company-evaluation') page = ['OSF_ADMIN','SUPER_ADMIN'].includes(session.data.role) ? <CompanyEvaluation/> : <EmptyState title="This page is restricted to OSF Admins"/>;
   else if (clean === '/admin/users-rubrics') page = session.data.role === 'SUPER_ADMIN' ? <UsersAndRubrics/> : <EmptyState title="This page is restricted to Super Admins"/>;
   else if (/^\/admin\/companies\/[^/]+$/.test(clean))
     page = <CompanyReview id={clean.split('/')[3]} go={go} />;

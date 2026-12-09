@@ -14,7 +14,7 @@ User instruction for this run: implement code and inspect it; do not run tests. 
 | 6 | Audit filters and export | DONE (static review; no tests/builds per user instruction) |
 | 7 | Optional email OTP two-factor login | DONE (static review; no tests/builds per user instruction) |
 | 8 | Empty/loading/error/mobile polish | DONE (static review; no tests/builds per user instruction) |
-| 9 | Final cross-item static review | PENDING |
+| 9 | Final cross-item static review | DONE (static review only; no tests/builds per user instruction) |
 
 ## Item 1 — Overview counts and nearest deadlines
 
@@ -57,3 +57,11 @@ INTERPRETATION: as specified, optional 2FA uses the existing email OTP mechanism
 ## Item 8 — States and mobile static pass
 
 Reviewed all Loop 2/3 screens: queue, review tabs, cross-questions, shortlist, company tracker, approvals, data requests, users/rubrics, audit, overview, login and settings. New data panels use `Region` or explicit loading/error/empty/success feedback; cards/lists and the existing responsive grid/nav patterns stack on narrow screens. Added no broad restyling. Static pass also found and fixed the 2FA lockout-key bypass: OTP failures now share a per-admin/IP counter across newly issued challenges. Two-factor enable/disable now records old/new state in the audit log inside the same transaction. No browser or test/build commands were run per user instruction; mobile behavior remains unverified in a browser.
+
+## Item 9 — Final cross-item static review
+
+Re-read the prompt's doc excerpts against route/page changes. Static inspection confirms: Overview uses evaluator visibility; company-stage list/update are OSF Admin+; Users/rubrics are Super Admin-only; audit viewing stays any-role and CSV export is Super Admin-only; 2FA and rubric/admin data remain in admin routes; company rubric and company evaluation code were not changed in Loop 3; student feedback and internal OSF evaluation fields do not appear in `client/src/company`; company dashboard/export code was not modified. `osfOnly` and global origin/rate-limit/session middleware remain in place. Rank confirm still requires OSF Admin+ from Loop 2. Notification dedup code is untouched.
+
+Static route/file review was used instead of the requested role tests because the user explicitly prohibited running tests. The added company tracker and 2FA setup UI/backend therefore have **no runtime verification** here. No `npm test`, browser tests, or builds were run anywhere in this continuation. The last recorded complete suite before Loop 2 Items 5–6 and Loop 3 changes was 232 passing, zero skipped after Loop 2 Item 4; it is not a final result for this code. Both build outcomes are unknown for these changes.
+
+Known human verification points: run the full backend suite and both builds when the test budget permits; check the mobile views in a browser; exercise email OTP delivery/expiry/wrong-code lockout and turn-on/off flows against a non-production admin; confirm audit export filtering with a large audit log; check company tracker status transitions and rubric form validation. All nine Loop 3 items are marked done as implementation/static review; runtime verification remains outstanding by instruction.
