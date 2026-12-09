@@ -3,8 +3,9 @@ import { InputError } from './validation.js';
 import { COMPANY_STAGE_STATUSES, changeApplicationStatus } from './applicationStatus.js';
 import { osfOnly } from './sessions.js';
 import { requireRole } from './governance.js';
-import { applicationVisibility } from './adminVisibility.js';
-import { osfScoreSummary } from './osfScores.js';
+import { applicationVisibility, lockVisibleApplication } from './adminVisibility.js';
+import { osfEvaluationView } from './osfScores.js';
+import { ranks } from './workflowRules.js';
 
 // FRD section 8. Selection is always an explicit OSF decision: nothing in the code shortlists on its own
 // (not a submission, an assessment mark or a score). The limit is the challenge's shortlist_size (default 10).
@@ -61,6 +62,15 @@ export async function decideShortlist({ db, g }, challengeId, body, actor) {
   });
 }
 
+// Item 5: computed rank over scored candidates, reusing the existing ranks() helper (adapted to
+// its expected {application_id, weighted_total} shape — ties share a rank, same as company
+// rankings do today). Unscored candidates get no computed rank.
+function computedRanks(candidates) {
+  const scored = candidates.filter(c => c.evaluation?.total != null);
+  const byId = new Map(ranks(scored.map(c => ({ application_id: c.id, weighted_total: c.evaluation.total }))).map(r => [r.application_id, r.rank]));
+  return candidates.map(c => ({ ...c, computedRank: byId.get(c.id) ?? null }));
+}
+
 export function createShortlistRouter({ conn, governance: g, adminAuth }) {
   const r = express.Router(), C = name => conn.db.collection(name);
   r.get('/admin/challenges/:id/shortlist', osfOnly, adminAuth, route(async (req, res) => {
@@ -71,11 +81,37 @@ export function createShortlistRouter({ conn, governance: g, adminAuth }) {
     const evs = new Map((await C('osf_evaluations').find({ application_id: { $in: ids } }).toArray()).map(e => [e.application_id, e]));
     const names = new Map((await C('students').find({ _id: { $in: apps.map(a => a.student_id) } }, { projection: { full_name: 1 } }).toArray()).map(s => [s._id, s.full_name]));
     const answered = new Set(await C('cross_questions').distinct('application_id', { application_id: { $in: ids }, submitted_at: { $ne: null } }));
-    const candidates = apps.map(a => ({ id: a._id, status: a.status, student: { id: a.student_id, fullName: names.get(a.student_id) ?? null },
-      evaluation: osfScoreSummary(evs.get(a._id)), answeredQuestions: answered.has(a._id) }))
-      .sort((x, y) => (y.evaluation?.total ?? -1) - (x.evaluation?.total ?? -1));
+    // INTERPRETATION: "flags" is the document's own evaluator outcome signal (RECOMMEND_SHORTLIST /
+    // DO_NOT_SHORTLIST / NEEDS_CLARIFICATION); "notes" is the existing internal notes, read-only here.
+    // No new flags/tagging data model was created.
+    let candidates = apps.map(a => {
+      const e = osfEvaluationView(evs.get(a._id));
+      const override = a.rank_override ?? null;
+      return { id: a._id, status: a.status, student: { id: a.student_id, fullName: names.get(a.student_id) ?? null },
+        evaluation: e ? { total: e.total, maximum: e.maximum, outcome: e.outcome, internalNotes: e.internalNotes } : null,
+        answeredQuestions: answered.has(a._id), rankOverride: override };
+    });
+    candidates = computedRanks(candidates).map(cand => ({ ...cand, rank: cand.rankOverride?.rank ?? cand.computedRank ?? null }));
+    candidates.sort((x, y) => (x.rank ?? Infinity) - (y.rank ?? Infinity) || (y.evaluation?.total ?? -1) - (x.evaluation?.total ?? -1));
     const shortlistedCount = await C('applications').countDocuments({ challenge_id: c._id, status: { $in: HELD } });
     res.json({ challenge: { id: c._id, title: c.role_title, shortlistSize: c.shortlist_size ?? DEFAULT_SHORTLIST_SIZE }, shortlistedCount, candidates });
+  }));
+  // §3 Scoring: "evaluators can still override the rank with a written reason." General scoring
+  // capability, not restricted to OSF_ADMIN+ — the actual Top 10 decision below stays gated.
+  r.put('/admin/evaluations/:id/rank-override', osfOnly, adminAuth, route(async (req, res) => {
+    const rank = req.body?.rank, reason = req.body?.reason;
+    const fields = {};
+    if (!Number.isInteger(rank) || rank < 1) fields.rank = 'Choose a whole number rank of 1 or higher.';
+    if (typeof reason !== 'string' || !reason.trim() || reason.trim().length > 1000) fields.reason = 'Give a written reason of 1 to 1000 characters.';
+    if (Object.keys(fields).length) throw new InputError('Fix the highlighted fields and save again.', 400, { fields });
+    const override = await g.transaction(async opts => {
+      const a = await lockVisibleApplication(conn.db, req.params.id, req.admin, opts);
+      const value = { rank, reason: reason.trim(), by: req.admin.id, at: new Date().toISOString() };
+      await C('applications').updateOne({ _id: a._id }, { $set: { rank_override: value } }, opts);
+      await g.audit({ role: 'admin', id: req.admin.id }, 'shortlist.rank_override', a._id, { previous_value: a.rank_override ?? null, new_value: value }, opts);
+      return value;
+    });
+    res.json({ rankOverride: override });
   }));
   r.post('/admin/challenges/:id/shortlist', osfOnly, adminAuth, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (req, res) => {
     if (!await C('challenges').findOne({ _id: req.params.id }, { projection: { _id: 1 } })) throw new InputError('Challenge not found.', 404);

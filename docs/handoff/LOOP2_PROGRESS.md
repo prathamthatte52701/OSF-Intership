@@ -6,7 +6,7 @@
 | 2 — Submission review screen: tabs | DONE |
 | 3 — Server: student-visible feedback with Publish | DONE |
 | 4 — Cross-questions: edit, extend deadline, mark reviewed, overdue flag | DONE |
-| 5 — Top 10 board: rank, override with reason, confirm-and-forward | PENDING |
+| 5 — Top 10 board: rank, override with reason, confirm-and-forward | DONE (see note) |
 | 6 — Final review pass across items 1–5 | PENDING |
 
 ## Item 1 — Submissions queue: columns, filters, search, sort, export

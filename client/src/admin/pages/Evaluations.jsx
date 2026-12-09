@@ -972,13 +972,31 @@ function CrossQuestionsCard({ id, d, refresh }) {
 export function ShortlistPage({ challengeId, go }) {
   const state = useResource(`/admin/challenges/${encodeURIComponent(challengeId)}/shortlist`);
   const action = useAction();
-  const [choice, setChoice] = useState({});
+  const overrideAction = useAction();
+  const [selected, setSelected] = useState(null);
   const [confirming, setConfirming] = useState(false);
+  const [overriding, setOverriding] = useState(null);
+  const [overrideForm, setOverrideForm] = useState({ rank: '', reason: '' });
   const d = state.data;
   const open = (d?.candidates || []).filter((c) => ['UNDER_REVIEW', 'CROSS_QUESTIONING'].includes(c.status));
-  const picked = Object.entries(choice).filter(([, v]) => v === 'SHORTLISTED').map(([k]) => k);
-  const declined = Object.entries(choice).filter(([, v]) => v === 'NOT_SHORTLISTED').map(([k]) => k);
-  const room = d ? d.challenge.shortlistSize - d.shortlistedCount : 0;
+  // §5 "selected column limited to 10": the top shortlistSize open candidates by rank are
+  // pre-selected once, swappable afterwards without exceeding the limit.
+  useEffect(() => {
+    if (!d || selected) return;
+    const room = Math.max(0, d.challenge.shortlistSize - d.shortlistedCount);
+    const byRank = [...open].sort((x, y) => (x.rank ?? Infinity) - (y.rank ?? Infinity));
+    setSelected(new Set(byRank.slice(0, room).map((c) => c.id)));
+  }, [d, selected]);
+  const limit = d ? Math.max(0, d.challenge.shortlistSize - d.shortlistedCount) : 0;
+  const picked = [...(selected || [])];
+  const declined = open.filter((c) => !selected?.has(c.id)).map((c) => c.id);
+  const toggle = (id) =>
+    setSelected((current) => {
+      const next = new Set(current);
+      if (next.has(id)) next.delete(id);
+      else if (next.size < limit) next.add(id);
+      return next;
+    });
   const decide = () =>
     action.run(async () => {
       await mutate(`/admin/challenges/${encodeURIComponent(challengeId)}/shortlist`, {
@@ -986,9 +1004,17 @@ export function ShortlistPage({ challengeId, go }) {
         notShortlisted: declined,
       });
       setConfirming(false);
-      setChoice({});
+      setSelected(null);
       state.refresh();
     }, 'Shortlist decision saved. Every student affected is notified.');
+  const { mine } = fieldErrors(overrideAction.error, ['rank', 'reason']);
+  const saveOverride = () => {
+    overrideAction.run(async () => {
+      await mutate(`/admin/evaluations/${encodeURIComponent(overriding)}/rank-override`, { rank: Number(overrideForm.rank), reason: overrideForm.reason }, 'PUT');
+      setOverriding(null);
+      state.refresh();
+    }, 'Rank override saved.');
+  };
   return (
     <>
       <PageHeader
@@ -1008,10 +1034,7 @@ export function ShortlistPage({ challengeId, go }) {
             <Card>
               <p className="tabular-nums" aria-live="polite">
                 Shortlist limit {d.challenge.shortlistSize} · already selected {d.shortlistedCount} ·
-                choosing {picked.length}
-                {picked.length > room && (
-                  <strong role="alert"> · {picked.length - room} over the limit</strong>
-                )}
+                {picked.length} of {limit} selected
               </p>
             </Card>
             {d.candidates.length ? (
@@ -1021,39 +1044,71 @@ export function ShortlistPage({ challengeId, go }) {
                   rowKey="id"
                   rows={d.candidates}
                   columns={[
+                    {
+                      title: 'Rank',
+                      cell: (c) => (
+                        <span className="tabular-nums">
+                          {c.rank ?? '—'}
+                          {c.rankOverride && <small className="ap-muted"> (override)</small>}
+                        </span>
+                      ),
+                    },
                     { title: 'Student', cell: (c) => <strong>{c.student.fullName || '—'}</strong> },
                     { title: 'Status', cell: (c) => <StatusPill kind="application" value={c.status} /> },
                     {
                       title: 'OSF score',
                       cell: (c) =>
                         c.evaluation ? (
-                          <span className="tabular-nums">
-                            {c.evaluation.total} / {c.evaluation.maximum} <Outcome value={c.evaluation.outcome} />
+                          <span className="tabular-nums">{c.evaluation.total} / {c.evaluation.maximum}</span>
+                        ) : (
+                          <small className="ap-muted">Not scored</small>
+                        ),
+                    },
+                    { title: 'Flag', cell: (c) => <Outcome value={c.evaluation?.outcome} /> },
+                    {
+                      title: 'Notes',
+                      cell: (c) =>
+                        c.evaluation?.internalNotes ? (
+                          <span title={c.evaluation.internalNotes}>
+                            {c.evaluation.internalNotes.slice(0, 40)}
+                            {c.evaluation.internalNotes.length > 40 ? '…' : ''}
                           </span>
                         ) : (
-                          <Outcome />
+                          <small className="ap-muted">—</small>
                         ),
                     },
                     {
-                      title: 'Questions',
-                      cell: (c) => (c.answeredQuestions ? 'Answered' : <small className="ap-muted">—</small>),
-                    },
-                    {
-                      title: 'Decision',
+                      title: 'Select',
                       cell: (c) =>
                         open.includes(c) ? (
-                          <Select
-                            label={`Decision for ${c.student.fullName || 'student'}`}
-                            value={choice[c.id] || ''}
-                            onChange={(e) => setChoice((v) => ({ ...v, [c.id]: e.target.value }))}
-                            options={[
-                              ['', 'No decision yet'],
-                              ['SHORTLISTED', 'Shortlist'],
-                              ['NOT_SHORTLISTED', 'Do not shortlist'],
-                            ]}
+                          <input
+                            type="checkbox"
+                            aria-label={`Shortlist ${c.student.fullName || 'student'}`}
+                            checked={selected?.has(c.id) || false}
+                            disabled={!selected?.has(c.id) && picked.length >= limit}
+                            onChange={() => toggle(c.id)}
                           />
                         ) : (
                           <small className="ap-muted">Decided</small>
+                        ),
+                    },
+                    {
+                      title: 'Override',
+                      cell: (c) =>
+                        open.includes(c) ? (
+                          <button
+                            type="button"
+                            className="ap-btn ap-btn-outline"
+                            onClick={() => {
+                              setOverriding(c.id);
+                              setOverrideForm({ rank: String(c.rank ?? ''), reason: '' });
+                              overrideAction.clear?.();
+                            }}
+                          >
+                            Override rank
+                          </button>
+                        ) : (
+                          <small className="ap-muted">—</small>
                         ),
                     },
                   ]}
@@ -1061,10 +1116,10 @@ export function ShortlistPage({ challengeId, go }) {
                 <button
                   type="button"
                   className="ap-btn ap-btn-primary"
-                  disabled={!picked.length && !declined.length}
+                  disabled={!open.length}
                   onClick={() => setConfirming(true)}
                 >
-                  Review decision
+                  Confirm and forward
                 </button>
               </Card>
             ) : (
@@ -1079,7 +1134,7 @@ export function ShortlistPage({ challengeId, go }) {
       </Region>
       {confirming && (
         <ConfirmDialog
-          title="Apply this shortlist decision?"
+          title="Confirm and forward the Top 10?"
           busy={action.busy}
           error={action.error?.message}
           onCancel={() => setConfirming(false)}
@@ -1091,6 +1146,38 @@ export function ShortlistPage({ challengeId, go }) {
             {declined.length} student{declined.length === 1 ? '' : 's'} will be told they were not
             shortlisted. The whole decision applies together or not at all.
           </p>
+        </ConfirmDialog>
+      )}
+      {overriding && (
+        <ConfirmDialog
+          title="Override this student's rank?"
+          busy={overrideAction.busy}
+          error={overrideAction.error && !Object.keys(mine).length ? overrideAction.error.message : null}
+          onCancel={() => setOverriding(null)}
+          onConfirm={saveOverride}
+        >
+          <ErrorSummary errors={mine} />
+          <FormField
+            name="rank"
+            label="Override rank"
+            type="number"
+            min={1}
+            required
+            value={overrideForm.rank}
+            error={mine.rank}
+            onChange={(e) => setOverrideForm((f) => ({ ...f, rank: e.target.value }))}
+          />
+          <FormField
+            name="reason"
+            label="Written reason (required)"
+            as="textarea"
+            rows={3}
+            required
+            max={1000}
+            value={overrideForm.reason}
+            error={mine.reason}
+            onChange={(e) => setOverrideForm((f) => ({ ...f, reason: e.target.value }))}
+          />
         </ConfirmDialog>
       )}
     </>
