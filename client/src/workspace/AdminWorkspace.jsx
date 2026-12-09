@@ -13,6 +13,7 @@ import Audit from '../admin/pages/Audit.jsx';
 import Notifications from '../admin/pages/Notifications.jsx';
 import Settings from '../admin/pages/Settings.jsx';
 import CompanyEvaluation from '../admin/pages/CompanyEvaluation.jsx';
+import UsersAndRubrics from '../admin/pages/UsersAndRubrics.jsx';
 import { EmptyState, Toast } from '../admin/ui/kit.jsx';
 import { useResource, mutate } from './api.js';
 import { Resource, useAction } from './UI.jsx';
@@ -56,6 +57,7 @@ export default function AdminWorkspace({ path, go }) {
   if (clean === '/admin') page = <Overview go={go} />;
   else if (clean === '/admin/companies') page = <CompanyQueue go={go} />;
   else if (clean === '/admin/company-evaluation') page = session.data.role === 'EVALUATOR' ? <EmptyState title="This page is restricted to OSF Admins"/> : <CompanyEvaluation/>;
+  else if (clean === '/admin/users-rubrics') page = session.data.role === 'SUPER_ADMIN' ? <UsersAndRubrics/> : <EmptyState title="This page is restricted to Super Admins"/>;
   else if (/^\/admin\/companies\/[^/]+$/.test(clean))
     page = <CompanyReview id={clean.split('/')[3]} go={go} />;
   else if (clean === '/admin/students') page = <Students />;

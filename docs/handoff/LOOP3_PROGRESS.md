@@ -10,7 +10,7 @@ User instruction for this run: implement code and inspect it; do not run tests. 
 | 2 | Company evaluation tracker screen | DONE (static review; no tests/builds per user instruction) |
 | 3 | Company approvals review | DONE (verified; no mismatch found) |
 | 4 | Data requests review | DONE (verified; no mismatch found) |
-| 5 | Users and rubrics screen | PENDING |
+| 5 | Users and rubrics screen | DONE (static review; no tests/builds per user instruction) |
 | 6 | Audit filters and export | PENDING |
 | 7 | Optional email OTP two-factor login | PENDING |
 | 8 | Empty/loading/error/mobile polish | PENDING |
@@ -35,3 +35,9 @@ Re-read the Company approvals row against `Companies.jsx` and the existing `gove
 ## Item 4 — Data requests verification
 
 Re-read the Data requests row against `Privacy.jsx` and `consent.js`. The screen shows company, student identifier, requested fields, reason and status; actions ask for consent, approve the consented fields, or decline with reason. The approve route expressly releases only the student-consented field list. Empty/loading/error states use `Region`, `EmptyState` and shared toast. No mismatch found; no source change. INTERPRETATION: “approve fields” means release the set the student consented to, not grant extra fields, preserving the document's privacy boundary. Tests/builds not run per user instruction.
+
+## Item 5 — Users and rubrics
+
+Added Super Admin-only navigation/page for listing admins, creating with initial password, role edit and deactivation through existing routes, with confirmation dialogs and self-action controls hidden. Added challenge picker, OSF rubric criterion editing, revision display and save through existing rubric routes. Files: `client/src/admin/pages/UsersAndRubrics.jsx`, `AdminShell.jsx`, `AdminWorkspace.jsx`.
+
+Static review: page calls only the existing protected APIs; non-Super Admins get a restricted page and no nav entry. The API guards remain authoritative. Tests/builds not run per user instruction.

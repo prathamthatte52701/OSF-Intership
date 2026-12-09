@@ -23,6 +23,7 @@ export const NAV = [
       { title: 'Company evaluation', path: '/admin/company-evaluation', icon: 'check' },
       { title: 'Students', path: '/admin/students', icon: 'users' },
       { title: 'Private requests', path: '/admin/privacy', icon: 'lock' },
+      { title: 'Users and rubrics', path: '/admin/users-rubrics', icon: 'users' },
     ],
   },
   {
@@ -118,7 +119,7 @@ export default function AdminShell({ name, email, path, go, logout, children, ro
   const active = NAV.flatMap((g) => g.items)
     .filter((n) => path === n.path || path.startsWith(`${n.path}/`))
     .sort((a, b) => b.path.length - a.path.length)[0];
-  const visibleNav=NAV.map(group=>({...group,items:group.items.filter(item=>item.path!=='/admin/company-evaluation'||['OSF_ADMIN','SUPER_ADMIN'].includes(role))}));
+  const visibleNav=NAV.map(group=>({...group,items:group.items.filter(item=>(item.path!=='/admin/company-evaluation'||['OSF_ADMIN','SUPER_ADMIN'].includes(role))&&(item.path!=='/admin/users-rubrics'||role==='SUPER_ADMIN'))}));
   const links = (
     <>
       <div className="ap-brand">
