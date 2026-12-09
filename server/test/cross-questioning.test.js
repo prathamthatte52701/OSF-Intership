@@ -45,7 +45,8 @@ test('admin assigns questions: status CROSS_QUESTIONING, one notification linkin
   const r = view.body.rounds[0];
   assert.deepEqual(r.questions.map(q => q.text), ['How did you test the API?', 'Which part did you find hardest?']);
   assert.equal(r.editable, true); assert.equal(r.submittedAt, null);
-  assert.deepEqual(Object.keys(r).sort(), ['answers', 'editable', 'id', 'questions', 'responseDeadline', 'round', 'submittedAt', 'updatedAt']);
+  // Item 4 adds overdue (computed) and reviewedAt (one-way flag) to the round shape.
+  assert.deepEqual(Object.keys(r).sort(), ['answers', 'editable', 'id', 'overdue', 'questions', 'responseDeadline', 'reviewedAt', 'round', 'submittedAt', 'updatedAt']);
 });
 
 test('validation and state: questions 1-10 of 5-2000 chars, future deadline, only from UNDER_REVIEW, one open round', { skip }, async () => {

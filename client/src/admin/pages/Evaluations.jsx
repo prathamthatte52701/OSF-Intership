@@ -782,6 +782,128 @@ export function EvaluationDetail({ id, go }) {
 
 // FRD section 7: only OSF evaluators ask; sending moves the submission to Questions to answer and
 // notifies the student. Answers and every earlier round stay visible here.
+// §5 Cross-questions screen key actions: "Add or edit questions, extend deadline, mark reviewed."
+// §5 "overdue flag" — shown as a plain visual indicator, not another colour system.
+function CrossQuestionRound({ id, round: r, refresh }) {
+  const action = useAction();
+  const [editing, setEditing] = useState(false);
+  const [extending, setExtending] = useState(false);
+  const [text, setText] = useState(r.questions.map((q) => q.text).join('\n'));
+  const [deadline, setDeadline] = useState('');
+  const { mine } = fieldErrors(action.error, ['questions', 'responseDeadline']);
+  const canEdit = r.editable && !r.submittedAt;
+  const saveEdit = (event) => {
+    event.preventDefault();
+    const questions = text.split(/\r?\n/).map((q) => q.trim()).filter(Boolean);
+    action.run(async () => {
+      await mutate(`/admin/evaluations/${encodeURIComponent(id)}/questions/${encodeURIComponent(r.id)}`, { questions, responseDeadline: r.responseDeadline }, 'PUT');
+      setEditing(false);
+      refresh();
+    }, 'Questions updated.');
+  };
+  const saveDeadline = (event) => {
+    event.preventDefault();
+    action.run(async () => {
+      await mutate(`/admin/evaluations/${encodeURIComponent(id)}/questions/${encodeURIComponent(r.id)}/deadline`, { responseDeadline: deadline ? new Date(deadline).toISOString() : '' }, 'PUT');
+      setExtending(false);
+      setDeadline('');
+      refresh();
+    }, 'Deadline extended. The student is notified it has changed.');
+  };
+  const markReviewed = () =>
+    action.run(async () => {
+      await mutate(`/admin/evaluations/${encodeURIComponent(id)}/questions/${encodeURIComponent(r.id)}/reviewed`, {}, 'POST');
+      refresh();
+    }, 'Marked reviewed.');
+  return (
+    <section>
+      <h3>
+        Round {r.round} · respond by {formatDate(r.responseDeadline, true)}
+        {r.overdue && <SeverityBadge level="warning" text="Overdue" />}
+        {r.reviewedAt && <SeverityBadge level="success" text="Reviewed" />}
+      </h3>
+      {editing ? (
+        <form onSubmit={saveEdit} noValidate>
+          <ErrorSummary errors={mine} />
+          <FormField
+            name="questions"
+            label="Questions (one per line, up to 10)"
+            as="textarea"
+            rows={4}
+            required
+            value={text}
+            error={mine.questions}
+            onChange={(e) => setText(e.target.value)}
+          />
+          <div className="ap-actions">
+            <button type="submit" className="ap-btn ap-btn-primary" disabled={action.busy}>
+              {action.busy ? 'Saving…' : 'Save questions'}
+            </button>
+            <button type="button" className="ap-btn" onClick={() => setEditing(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      ) : (
+        <dl className="ap-dl">
+          {r.questions.map((q, i) => (
+            <div key={q.id}>
+              <dt>
+                {i + 1}. {q.text}
+              </dt>
+              <dd style={{ whiteSpace: 'pre-wrap' }}>
+                {r.answers[q.id] || <small className="ap-muted">No answer yet</small>}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {extending && (
+        <form onSubmit={saveDeadline} noValidate>
+          <ErrorSummary errors={mine} />
+          <FormField
+            name="responseDeadline"
+            label="New response deadline"
+            type="datetime-local"
+            required
+            value={deadline}
+            error={mine.responseDeadline}
+            onChange={(e) => setDeadline(e.target.value)}
+          />
+          <div className="ap-actions">
+            <button type="submit" className="ap-btn ap-btn-primary" disabled={action.busy}>
+              {action.busy ? 'Extending…' : 'Extend deadline'}
+            </button>
+            <button type="button" className="ap-btn" onClick={() => setExtending(false)}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      )}
+      {!editing && (
+        <div className="ap-actions">
+          {canEdit && !extending && (
+            <button type="button" className="ap-btn ap-btn-outline" onClick={() => setEditing(true)}>
+              Edit questions
+            </button>
+          )}
+          {!extending && (
+            <button type="button" className="ap-btn ap-btn-outline" onClick={() => setExtending(true)}>
+              Extend deadline
+            </button>
+          )}
+          {!r.reviewedAt && (
+            <button type="button" className="ap-btn ap-btn-outline" onClick={markReviewed} disabled={action.busy}>
+              Mark reviewed
+            </button>
+          )}
+        </div>
+      )}
+      {action.error && !Object.keys(mine).length && <p role="alert">{action.error.message}</p>}
+    </section>
+  );
+}
+
 function CrossQuestionsCard({ id, d, refresh }) {
   const action = useAction();
   const [text, setText] = useState('');
@@ -807,25 +929,7 @@ function CrossQuestionsCard({ id, d, refresh }) {
   return (
     <Card title="Cross-questioning">
       {rounds.length ? (
-        rounds.map((r) => (
-          <section key={r.id}>
-            <h3>
-              Round {r.round} · respond by {formatDate(r.responseDeadline, true)}
-            </h3>
-            <dl className="ap-dl">
-              {r.questions.map((q, i) => (
-                <div key={q.id}>
-                  <dt>
-                    {i + 1}. {q.text}
-                  </dt>
-                  <dd style={{ whiteSpace: 'pre-wrap' }}>
-                    {r.answers[q.id] || <small className="ap-muted">No answer yet</small>}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        ))
+        rounds.map((r) => <CrossQuestionRound key={r.id} id={id} round={r} refresh={refresh} />)
       ) : (
         <p className="ap-muted">No questions have been sent for this submission.</p>
       )}

@@ -5,7 +5,7 @@
 | 1 — Submissions queue: columns, filters, search, sort, export | DONE |
 | 2 — Submission review screen: tabs | DONE |
 | 3 — Server: student-visible feedback with Publish | DONE |
-| 4 — Cross-questions: edit, extend deadline, mark reviewed, overdue flag | PENDING |
+| 4 — Cross-questions: edit, extend deadline, mark reviewed, overdue flag | DONE |
 | 5 — Top 10 board: rank, override with reason, confirm-and-forward | PENDING |
 | 6 — Final review pass across items 1–5 | PENDING |
 
@@ -137,3 +137,43 @@ visibility scoping + role denial + audited old/new state, revision history retai
 publish state per save with no unpublish route, and no leak into company routes.
 
 Full suite after this item: 225/225 passed, 0 failed, 0 skipped. Both production builds exit 0.
+
+## Item 4 — Cross-questions: edit, extend deadline, mark reviewed, overdue flag
+
+Server (`server/crossQuestions.js`):
+- `PUT /admin/evaluations/:id/questions/:round`: edits an open round's questions, reusing the
+  existing `questionInput()` validator unchanged. Reuses `openFor()` unchanged for the
+  open-round check. Refused (409) once the student has submitted any answer for that round, or
+  once it is no longer the open latest round — editing after an answer exists would silently
+  invalidate retained work, per the prompt.
+- `PUT /admin/evaluations/:id/questions/:round/deadline`: forward-only — rejects a deadline not
+  strictly later than the current one (409) and one in the past (400). Allowed even after the
+  student has answered (extending gives more time, never invalidates anything).
+- `POST /admin/evaluations/:id/questions/:round/reviewed`: one-way `reviewed_at` flag; replaying
+  it is a harmless no-op (no duplicate audit row).
+- Every edit and deadline extension pushes the pre-edit `{questions, response_deadline,
+  edited_by, edited_at}` onto a new `edit_history` array on the round — the original text and
+  deadline are never lost, same retention principle as scores.
+- `roundView()` (shared by the admin and student reads) now also returns `reviewedAt` and a
+  computed `overdue` (latest round, unanswered, unreviewed, deadline passed) — never stored.
+- All three new routes use the exact same `osfOnly, adminAuth` guard as the existing create
+  route — open to all three admin roles, matching the document's role matrix ("send
+  cross-questions" is listed under what an Evaluator can do), scoped by
+  `lockVisibleApplication`'s evaluator-visibility rule like every other write in this file.
+
+Fixed in passing: `cross-questioning.test.js` asserted the exact set of keys `roundView` returns;
+updated to include `overdue` and `reviewedAt`, the two keys this item intentionally adds.
+
+Client (`client/src/admin/pages/Evaluations.jsx`): the Cross-questions tab's per-round block is
+now `CrossQuestionRound` — Edit questions (shown only while still open and unanswered), Extend
+deadline, and Mark reviewed actions, plus an Overdue / Reviewed badge next to the round heading.
+No new component library; same `Card`/`FormField`/`ErrorSummary`/`SeverityBadge` already used
+throughout this file.
+
+Tests: `server/test/cross-questions-admin.test.js`, 7/7 — edit retains prior state and is
+audited; edit refused once answered; edit refused once the round or application has moved past
+open; deadline extension forward-only and works before and after an answer; mark-reviewed is
+one-way with no duplicate audit on replay; overdue computed correctly across all four
+conditions; all three routes scoped by evaluator visibility and denied to other roles.
+
+Full suite after this item: 232/232 passed, 0 failed, 0 skipped. Both production builds exit 0.
