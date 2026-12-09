@@ -8,7 +8,7 @@ User instruction for this run: implement code and inspect it; do not run tests. 
 |---|---|---|
 | 1 | Overview counts and nearest deadlines | DONE (static review; no tests/builds per user instruction) |
 | 2 | Company evaluation tracker screen | DONE (static review; no tests/builds per user instruction) |
-| 3 | Company approvals review | PENDING |
+| 3 | Company approvals review | DONE (verified; no mismatch found) |
 | 4 | Data requests review | PENDING |
 | 5 | Users and rubrics screen | PENDING |
 | 6 | Audit filters and export | PENDING |
@@ -27,3 +27,7 @@ Static review: endpoint has admin authentication, reads only scoped application 
 Added `GET /admin/company-evaluations`, gated `OSF_ADMIN`/`SUPER_ADMIN`, returning forwarded company-stage rows with names, stage, update time and disclosure. It reuses the existing `POST /admin/applications/:id/company-stage` write. Added tracker page, stage/challenge filters, disclosure and notes form, navigation item hidden for Evaluators, and direct page guard in the workspace. Files: `server/companyStage.js`, `client/src/admin/pages/CompanyEvaluation.jsx`, `AdminShell.jsx`, `AdminWorkspace.jsx`.
 
 Static review confirmed the write endpoint's existing OSF+ guard remains. Listing only reads application, challenge, company and student display fields; no internal OSF notes/scores/feedback are returned. Page uses `Region` and `EmptyState`. The challenge filter is ID-based because the existing challenge picker endpoint exposes the challenge list but the doc does not require a title picker. Tests/builds not run per user instruction.
+
+## Item 3 — Company approvals verification
+
+Re-read the Company approvals row against `Companies.jsx` and the existing `governance.js` routes. The detail view includes terms/privacy versions and acceptance timestamp; status choices include `MORE_INFORMATION_REQUIRED`; queue/detail use shared loading, error and empty-state components. No mismatch found, so no screen rebuild or source modification. Tests/builds not run per user instruction.
