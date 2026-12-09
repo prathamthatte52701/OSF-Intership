@@ -160,6 +160,12 @@ Detailed records: [Loop 1 final report](docs/handoff/LOOP1_FINAL_REPORT.md), [Lo
 
 For local development, `npm run dev` starts the API on **5000**, public portal on **3000**, and admin portal on **4000**. The two Vite portals use separate dependency-optimizer caches so their startup cleanup does not conflict. Keep these processes running in the terminal session; stop them with Ctrl+C when finished.
 
+## Local demo database preparation — 2026-12-10
+
+The configured `test` database was confirmed by its OSF development marker before cleanup. A BSON Extended JSON and index backup is at `server/data/backups/test-2026-12-09T20-59-22-403Z/`; the 143 existing upload files were copied into that backup before the local uploads directory was cleared. MongoDB indexes, the OSF development marker and bootstrap lock were preserved. The database currently contains the three requested active admin accounts and no company or student accounts; those are pending the authorized registration and email-verification workflow. Admin login IDs, roles and the common generated demo password are in the Git-ignored `server/data/development-credentials.json`.
+
+The public portal, admin login and API health endpoints returned HTTP 200 on ports **3000**, **4000** and **5000** after cleanup. An admin audit-page syntax error discovered at startup was corrected, and Vite transformed that module successfully. No test suite or production build was run, as requested. The first company/student registrations and the end-to-end workflow remain incomplete: the computer-use browser bridge is unavailable in this session, and no authorized mailbox connection is available for OTP verification. OTP was not bypassed, and no additional company/student records were inserted.
+
 ## Code and handoff
 
 - `client/src/main.jsx`: public student/company entry.
