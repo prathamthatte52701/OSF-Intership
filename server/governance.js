@@ -5,6 +5,7 @@ import { InputError, validateCompanyProfile } from './validation.js';
 import { field, registrationV2, POLICIES } from './registration.js';
 import { failedLoginLimiter, sendTooMany } from './rateLimits.js';
 import { sessionErrorOptions } from './errors.js';
+import { csvCell, dateFilter } from './analytics.js';
 
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 export const ADMIN_ROLES = Object.freeze(['EVALUATOR', 'OSF_ADMIN', 'SUPER_ADMIN']);
@@ -161,7 +162,25 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
       await g.audit({ role: 'admin', id: req.admin.id }, 'student.status', req.params.id, { status: req.body.status, reason, previous_value: { account_status: student.account_status ?? null }, new_value: { account_status: req.body.status } }, opts);
     }); res.json({ updated: true });
   }));
-  r.get('/admin/audit-logs', adminAuth, route(async (_req, res) => res.json({ entries: await collection('audit_logs').find({}).sort({ created_at: -1 }).limit(100).toArray() })));
+  const auditFilter=req=>{
+    const filter={...dateFilter(req.query,'created_at')};
+    if(req.query.action)filter.action=String(req.query.action).slice(0,120);
+    if(req.query.actor){const actor=String(req.query.actor).slice(0,128);filter.$or=[{actor_id:actor},{actor_role:actor}];}
+    if(req.query.search){const term=String(req.query.search).slice(0,100).replace(/[.*+?^${}()|[\]\\]/g,'\\$&');filter.$and=[...(filter.$and||[]),{$or:['action','actor_id','actor_role','resource_id','reason'].map(k=>({[k]:{$regex:term,$options:'i'}}))}];}
+    if(req.query.before){try{const [at,id]=JSON.parse(Buffer.from(String(req.query.before),'base64url').toString());if(typeof at!=='string'||!Number.isFinite(Date.parse(at))||typeof id!=='string')throw Error();filter.$and=[...(filter.$and||[]),{$or:[{created_at:{$lt:at}},{created_at:at,_id:{$gt:id}}]}];}catch{throw new InputError('Invalid audit cursor.');}}
+    return filter;
+  };
+  r.get('/admin/audit-logs', adminAuth, route(async (req,res)=>{
+    const limit=Number(req.query.limit??50);if(!Number.isInteger(limit)||limit<1||limit>100)throw new InputError('Audit page size must be 1 to 100.');
+    const filter=auditFilter(req),rows=await collection('audit_logs').find(filter).sort({created_at:-1,_id:1}).limit(limit+1).toArray(),more=rows.length>limit;if(more)rows.pop();
+    const last=rows.at(-1);res.json({entries:rows,nextCursor:more?Buffer.from(JSON.stringify([last.created_at,last._id])).toString('base64url'):null,limit});
+  }));
+  r.get('/admin/audit-logs/export.csv', adminAuth, requireRole('SUPER_ADMIN'), route(async(req,res)=>{
+    delete req.query.before;const rows=await collection('audit_logs').find(auditFilter(req)).sort({created_at:-1,_id:1}).toArray();
+    const columns=['Time','Actor role','Actor ID','Action','Resource ID','Previous value','New value'];
+    const csv=[columns,...rows.map(e=>[e.created_at,e.actor_role,e.actor_id,e.action,e.resource_id,JSON.stringify(e.previous_value??''),JSON.stringify(e.new_value??'')])].map(row=>row.map(csvCell).join(',')).join('\r\n');
+    res.set('Cache-Control','private, no-store').set('Content-Disposition','attachment; filename="audit-log.csv"').type('text/csv').send(csv);
+  }));
   // Other modules attach role-scoped routes using exactly these guards.
   return { router: r, adminAuth, studentAuth: requireStudentAuth };
 }

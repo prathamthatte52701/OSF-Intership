@@ -71,7 +71,7 @@ export default function AdminWorkspace({ path, go }) {
   else if (/^\/admin\/shortlist\/[^/]+$/.test(clean))
     page = <ShortlistPage challengeId={clean.split('/')[3]} go={go} />;
   else if (clean.startsWith('/admin/privacy')) page = <Privacy />;
-  else if (clean === '/admin/audit') page = <Audit />;
+  else if (clean === '/admin/audit') page = <Audit role={session.data.role} />;
   else if (clean === '/admin/notifications') page = <Notifications go={go} />;
   else if (['/admin/settings', '/admin/sessions'].includes(clean))
     page = <Settings go={go} name={name} email={session.data.email} />;
