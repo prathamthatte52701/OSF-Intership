@@ -9,7 +9,7 @@ User instruction for this run: implement code and inspect it; do not run tests. 
 | 1 | Overview counts and nearest deadlines | DONE (static review; no tests/builds per user instruction) |
 | 2 | Company evaluation tracker screen | DONE (static review; no tests/builds per user instruction) |
 | 3 | Company approvals review | DONE (verified; no mismatch found) |
-| 4 | Data requests review | PENDING |
+| 4 | Data requests review | DONE (verified; no mismatch found) |
 | 5 | Users and rubrics screen | PENDING |
 | 6 | Audit filters and export | PENDING |
 | 7 | Optional email OTP two-factor login | PENDING |
@@ -31,3 +31,7 @@ Static review confirmed the write endpoint's existing OSF+ guard remains. Listin
 ## Item 3 — Company approvals verification
 
 Re-read the Company approvals row against `Companies.jsx` and the existing `governance.js` routes. The detail view includes terms/privacy versions and acceptance timestamp; status choices include `MORE_INFORMATION_REQUIRED`; queue/detail use shared loading, error and empty-state components. No mismatch found, so no screen rebuild or source modification. Tests/builds not run per user instruction.
+
+## Item 4 — Data requests verification
+
+Re-read the Data requests row against `Privacy.jsx` and `consent.js`. The screen shows company, student identifier, requested fields, reason and status; actions ask for consent, approve the consented fields, or decline with reason. The approve route expressly releases only the student-consented field list. Empty/loading/error states use `Region`, `EmptyState` and shared toast. No mismatch found; no source change. INTERPRETATION: “approve fields” means release the set the student consented to, not grant extra fields, preserving the document's privacy boundary. Tests/builds not run per user instruction.
