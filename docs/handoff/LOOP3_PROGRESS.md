@@ -13,7 +13,7 @@ User instruction for this run: implement code and inspect it; do not run tests. 
 | 5 | Users and rubrics screen | DONE (static review; no tests/builds per user instruction) |
 | 6 | Audit filters and export | DONE (static review; no tests/builds per user instruction) |
 | 7 | Optional email OTP two-factor login | DONE (static review; no tests/builds per user instruction) |
-| 8 | Empty/loading/error/mobile polish | PENDING |
+| 8 | Empty/loading/error/mobile polish | DONE (static review; no tests/builds per user instruction) |
 | 9 | Final cross-item static review | PENDING |
 
 ## Item 1 — Overview counts and nearest deadlines
@@ -53,3 +53,7 @@ INTERPRETATION: export is Super Admin-only, following §2 “export reports” a
 Reused `OTP_HMAC_SECRET` hashing/matching, six-digit OTP generation, the existing failed-login limiter, admin session cookie policy, and SMTP sender; added admin-specific email copy, pending-login challenge collection with five-minute TTL, verify endpoint, failure lockout, setup/confirm endpoints, and Settings controls. Legacy admins default to 2FA off. Files: `server/{governance,mail,index}.js`, `server/repositories/mongo/ensureIndexes.js`, `client/src/admin/{AdminLogin.jsx,pages/Settings.jsx}`.
 
 INTERPRETATION: as specified, optional 2FA uses the existing email OTP mechanism. Both enabling and disabling require an email code. Static review confirmed OTPs are HMAC-hashed at rest, login challenges store only a hash of the pending token, successful verification consumes the challenge transactionally, and a session is created only after verification. The existing password failure limiter stays active; the same limiter applies to OTP challenges. Tests/builds not run per user instruction.
+
+## Item 8 — States and mobile static pass
+
+Reviewed all Loop 2/3 screens: queue, review tabs, cross-questions, shortlist, company tracker, approvals, data requests, users/rubrics, audit, overview, login and settings. New data panels use `Region` or explicit loading/error/empty/success feedback; cards/lists and the existing responsive grid/nav patterns stack on narrow screens. Added no broad restyling. Static pass also found and fixed the 2FA lockout-key bypass: OTP failures now share a per-admin/IP counter across newly issued challenges. Two-factor enable/disable now records old/new state in the audit log inside the same transaction. No browser or test/build commands were run per user instruction; mobile behavior remains unverified in a browser.

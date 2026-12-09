@@ -47,9 +47,10 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
     res.setHeader('Set-Cookie', sessionCookie('admin', token)); res.json({ authenticated: true, expiresAt: new Date(expires).toISOString() });
   }));
   r.post('/admin/auth/login/verify-2fa',route(async(req,res)=>{
-    const pending=String(req.body?.pendingToken||''),code=String(req.body?.code||''),key=`admin-2fa:${pending.slice(0,128)}`;
-    const wait=failedLoginLimiter.blockedFor(req,key);if(wait)return sendTooMany(res,wait);
+    const pending=String(req.body?.pendingToken||''),code=String(req.body?.code||'');
     const challenge=pending.length<=128&&await collection('admin_login_challenges').findOne({token_hash:sha256(pending),expires_at:{$gt:Date.now()}});
+    const key=`admin-2fa:${challenge?.admin_id||sha256(pending)}`;
+    const wait=failedLoginLimiter.blockedFor(req,key);if(wait)return sendTooMany(res,wait);
     if(!challenge||!/^[0-9]{6}$/.test(code)||!otpMatches(code,challenge.otp_hash)){failedLoginLimiter.fail(req,key);throw new InputError('The sign-in code is incorrect or expired.',401);}
     failedLoginLimiter.reset(req,key);const token=newSecret(),expires=Date.now()+sessionPolicy('admin',challenge.remember_me).seconds*1000;
     await g.transaction(async opts=>{const user=await collection('admin_users').findOne({_id:challenge.admin_id,account_status:'ACTIVE',two_factor_enabled:true},opts);if(!user)throw new InputError('Credentials changed. Sign in again.',401);const used=await collection('admin_login_challenges').deleteOne({_id:challenge._id,expires_at:{$gt:Date.now()}},opts);if(!used.deletedCount)throw new InputError('The sign-in code was already used.',401);await collection('admin_sessions').insertOne({_id:newId(),admin_id:user._id,token_hash:sha256(token),expires_at:expires,expires_at_date:new Date(expires),created_at:new Date().toISOString(),user_agent:(req.get('user-agent')||'').slice(0,300)},opts);});
@@ -70,7 +71,7 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
   r.post('/admin/auth/two-factor/confirm',adminAuth,route(async(req,res)=>{
     const u=await collection('admin_users').findOne({_id:req.admin.id});
     if(!u?.two_factor_setup_hash||u.two_factor_setup_expires_at<=Date.now()||!/^\d{6}$/.test(String(req.body?.code||''))||!otpMatches(String(req.body.code),u.two_factor_setup_hash))throw new InputError('The confirmation code is incorrect or expired.',400);
-    await g.transaction(async opts=>{await collection('admin_users').updateOne({_id:u._id,two_factor_setup_hash:u.two_factor_setup_hash},{$set:{two_factor_enabled:u.two_factor_setup_enabled===true},$unset:{two_factor_setup_hash:'',two_factor_setup_enabled:'',two_factor_setup_expires_at:''}},opts);});
+    await g.transaction(async opts=>{const enabled=u.two_factor_setup_enabled===true,hit=await collection('admin_users').updateOne({_id:u._id,two_factor_setup_hash:u.two_factor_setup_hash},{$set:{two_factor_enabled:enabled},$unset:{two_factor_setup_hash:'',two_factor_setup_enabled:'',two_factor_setup_expires_at:''}},opts);if(!hit.matchedCount)throw new InputError('The confirmation code was already used.',409);await g.audit({role:'admin',id:u._id},'admin.two_factor.update',u._id,{previous_value:{enabled:u.two_factor_enabled===true},new_value:{enabled}},opts);});
     res.json({twoFactorEnabled:u.two_factor_setup_enabled===true});
   }));
   r.post('/admin/auth/change-password', adminAuth, route(async (req, res) => {
