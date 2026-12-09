@@ -52,7 +52,7 @@ const SORTS = [
 
 export default function Evaluations({ go, role }) {
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('');
+  const [status, setStatus] = useState(() => new URLSearchParams(window.location.search).get('status') || '');
   const [evaluated, setEvaluated] = useState('');
   const [challengeId, setChallengeId] = useState('');
   const [evaluatorId, setEvaluatorId] = useState('');

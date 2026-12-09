@@ -12,7 +12,7 @@ import { lockVisibleApplication } from './adminVisibility.js';
 // locked afterwards; a missed deadline leaves the answers as they are and the evaluator may proceed.
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const qid = () => randomBytes(6).toString('hex');
-const openFor = (round, app, latest, now = Date.now()) => app?.status === 'CROSS_QUESTIONING' && round.round === latest && Date.parse(round.response_deadline) > now;
+export const openFor = (round, app, latest, now = Date.now()) => app?.status === 'CROSS_QUESTIONING' && round.round === latest && Date.parse(round.response_deadline) > now;
 // Item 4: a round is overdue when it is still the latest round, unanswered, not yet marked
 // reviewed, and its deadline has passed — computed, never stored.
 const isOverdue = (r, latest, now = Date.now()) => r.round === latest && !r.submitted_at && !r.reviewed_at && Date.parse(r.response_deadline) <= now;

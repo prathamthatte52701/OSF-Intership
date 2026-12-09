@@ -3,6 +3,7 @@ import { useResource, label } from '../../workspace/api.js';
 import { Card, EmptyState, Icon, Region, SeverityBadge, timeAgo } from '../ui/kit.jsx';
 import { AreaChart, BarChart, Donut, Sparkline } from '../ui/charts/Charts.jsx';
 import { stateOf } from '../ui/severity.js';
+import { formatDate } from '../../workspace/api.js';
 
 const RANK = ['critical', 'high', 'warning', 'partial', 'info', 'success'];
 
@@ -55,6 +56,7 @@ export default function Overview({ go }) {
     ? ''
     : new URLSearchParams({ ...(from && { from }), ...(to && { to }) }).toString();
   const state = useResource(`/admin/dashboard?${query}`),
+    evaluationOverview = useResource('/admin/dashboard/evaluation-overview'),
     companies = useResource('/admin/companies'),
     challenges = useResource('/admin/challenges'),
     requests = useResource('/admin/private-data-requests');
@@ -150,6 +152,20 @@ export default function Overview({ go }) {
                 tone="partial"
               />
             </div>
+            <Region state={evaluationOverview}>
+              {(overview) => <>
+                <div className="ap-kpis ws-kpis">
+                  <Kpi name="New submissions" value={overview.counts.newSubmissions} icon="inbox" tone="info" onClick={() => go('/admin/evaluations?status=SUBMITTED')} />
+                  <Kpi name="Under review" value={overview.counts.underReview} icon="check" tone="warning" onClick={() => go('/admin/evaluations?status=UNDER_REVIEW')} />
+                  <Kpi name="Awaiting cross-question reply" value={overview.counts.awaitingCrossQuestionReply} icon="alert" tone="partial" onClick={() => go('/admin/evaluations?status=CROSS_QUESTIONING')} />
+                  <Kpi name="Shortlisted" value={overview.counts.shortlisted} icon="flag" tone="success" onClick={() => go('/admin/evaluations?status=SHORTLISTED')} />
+                  {overview.counts.pendingCompanyRequests != null && <Kpi name="Pending company requests" value={overview.counts.pendingCompanyRequests} icon="lock" tone="warning" onClick={() => go('/admin/privacy')} />}
+                </div>
+                <Card title="Nearest response deadlines">
+                  {overview.nearestDeadlines.length ? <ul className="ap-list">{overview.nearestDeadlines.map(x => <li key={x.applicationId}><strong className="ap-grow">{x.student} · {x.challenge}</strong><span>{formatDate(x.responseDeadline)}</span><button type="button" className="ap-btn ap-btn-outline" onClick={() => go(`/admin/evaluations/${encodeURIComponent(x.applicationId)}`)}>Open</button></li>)}</ul> : <EmptyState title="No open response deadlines" />}
+                </Card>
+              </>}
+            </Region>
             <div className="ap-two">
               <Card>
                 <Region state={companies}>

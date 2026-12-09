@@ -1,0 +1,23 @@
+# OSF Admin Panel — Loop 3 progress
+
+Loop 2 completion prerequisite verified: `docs/handoff/LOOP2_PROGRESS.md` marks all six items DONE; `main` contains separate commits `8116d4e`, `8166908`, `5b7a6e5`, `5d72a40`, `88420f3`, `98a4784`. Loop 2 Items 5–6 were not tested or built at the user's instruction; they have static review only.
+
+User instruction for this run: implement code and inspect it; do not run tests. No test suite, browser automation or production build will be run. Static review results and that limitation are recorded for each item.
+
+| Item | Scope | Status |
+|---|---|---|
+| 1 | Overview counts and nearest deadlines | DONE (static review; no tests/builds per user instruction) |
+| 2 | Company evaluation tracker screen | PENDING |
+| 3 | Company approvals review | PENDING |
+| 4 | Data requests review | PENDING |
+| 5 | Users and rubrics screen | PENDING |
+| 6 | Audit filters and export | PENDING |
+| 7 | Optional email OTP two-factor login | PENDING |
+| 8 | Empty/loading/error/mobile polish | PENDING |
+| 9 | Final cross-item static review | PENDING |
+
+## Item 1 — Overview counts and nearest deadlines
+
+Added `/admin/dashboard/evaluation-overview` using `applicationVisibility` for every application count and deadline. It reuses the cross-question `openFor` rule; nearest five deadlines include student and challenge names. Pending private-data request count is withheld from Evaluators because the §2 role matrix does not grant them request access. Added KPI tiles, queue links via status query, and deadline list while keeping existing metrics. Evaluation queue initializes status from the URL. Files: `server/analytics.js`, `server/crossQuestions.js`, `client/src/admin/pages/Overview.jsx`, `client/src/admin/pages/Evaluations.jsx`.
+
+Static review: endpoint has admin authentication, reads only scoped application IDs for evaluations, open unanswered latest rounds, and leaves company/student dashboard handlers unchanged. `Region` supplies loading/error/empty behavior for new data; nearest deadline list has empty state. Tests/builds not run per user instruction.

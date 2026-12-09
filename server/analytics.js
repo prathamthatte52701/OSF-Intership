@@ -2,6 +2,8 @@ import { activeChallengeFilter,isActiveChallenge,effectiveDeadline } from './wor
 import express from 'express';
 import { InputError } from './validation.js';
 import { companyStudent } from './privacy.js';
+import { applicationVisibility } from './adminVisibility.js';
+import { openFor } from './crossQuestions.js';
 const route=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
 export function csvCell(value){const s=String(value??'');return `"${/^[\s]*[=+\-@\t\r]/.test(s)?"'":''}${s.replaceAll('"','""')}"`;}
 export function dateFilter(query,field){const filter={};for(const [key,op]of [['from','$gte'],['to','$lte']])if(query[key]){if(!Number.isFinite(Date.parse(query[key])))throw new InputError('Invalid date filter.');const endOfDay=key==='to'&&/^\d{4}-\d{2}-\d{2}$/.test(query[key])?86400000-1:0;filter[op]=new Date(Date.parse(query[key])+endOfDay).toISOString();}if(filter.$gte&&filter.$lte&&filter.$gte>filter.$lte)throw new InputError('Invalid date range.');return Object.keys(filter).length?{[field]:filter}:{};}
@@ -50,6 +52,20 @@ export function createAnalyticsRouter({conn,companyAuth,studentAuth,adminAuth}){
   }));
   r.get('/admin/dashboard',adminAuth,route(async(req,res)=>{
     const dates=dateFilter(req.query,'created_at');res.json({totalCompanies:await count('companies',{}),totalStudents:await count('student_users',{}),pendingCompanyApprovals:await count('companies',{$or:[{approval_status:{$in:['PENDING_APPROVAL','UNDER_REVIEW','MORE_INFORMATION_REQUIRED']}},{approval_status:{$exists:false}}]}),activeChallenges:await count('challenges',activeChallengeFilter()),suspendedCompanies:await count('companies',{approval_status:'SUSPENDED'}),suspendedStudents:await count('student_users',{account_status:'SUSPENDED'}),pendingPrivateDataRequests:await count('private_data_requests',{pending:true}),companyRegistrationTrend:await trend('companies',dates,'created_at'),studentParticipationTrend:await trend('applications',dateFilter(req.query,'applied_at'),'applied_at'),recentActivity:await recent('admin',req.admin.id)});
+  }));
+  r.get('/admin/dashboard/evaluation-overview',adminAuth,route(async(req,res)=>{
+    const visible = applicationVisibility(req.admin), apps = await C('applications').find({ ...visible, status: { $in: ['SUBMITTED','UNDER_REVIEW','CROSS_QUESTIONING','SHORTLISTED'] } }, { projection: { _id:1, student_id:1, challenge_id:1, status:1 } }).toArray();
+    const ids = apps.map(a=>a._id), byId = new Map(apps.map(a=>[a._id,a]));
+    const rounds = ids.length ? await C('cross_questions').find({ application_id: { $in: ids } }).sort({ round:1 }).toArray() : [];
+    const latest = new Map(); for (const q of rounds) latest.set(q.application_id, Math.max(latest.get(q.application_id)||0, q.round));
+    const open = rounds.filter(q => { const a=byId.get(q.application_id); return a?.status==='CROSS_QUESTIONING' && !q.submitted_at && openFor(q,a,latest.get(q.application_id)); });
+    const nearest = open.sort((a,b)=>Date.parse(a.response_deadline)-Date.parse(b.response_deadline)).slice(0,5);
+    const [students,challenges] = await Promise.all([
+      C('students').find({ _id: { $in: [...new Set(nearest.map(q=>byId.get(q.application_id).student_id))] } }, { projection:{ full_name:1 } }).toArray(),
+      C('challenges').find({ _id: { $in: [...new Set(nearest.map(q=>byId.get(q.application_id).challenge_id))] } }, { projection:{ role_title:1 } }).toArray(),
+    ]);
+    const studentById=new Map(students.map(x=>[x._id,x.full_name])), challengeById=new Map(challenges.map(x=>[x._id,x.role_title]));
+    res.json({ counts:{ newSubmissions:apps.filter(a=>a.status==='SUBMITTED').length, underReview:apps.filter(a=>a.status==='UNDER_REVIEW').length, awaitingCrossQuestionReply:open.length, shortlisted:apps.filter(a=>a.status==='SHORTLISTED').length, pendingCompanyRequests:['OSF_ADMIN','SUPER_ADMIN'].includes(req.admin.role)?await count('private_data_requests',{pending:true}):null }, nearestDeadlines:nearest.map(q=>{const a=byId.get(q.application_id); return { applicationId:a._id, student:studentById.get(a.student_id)||'Student', challenge:challengeById.get(a.challenge_id)||'Challenge', responseDeadline:q.response_deadline };}) });
   }));
   r.get('/company/challenges/:id/results.csv',companyAuth,route(async(req,res)=>{
     const c=await C('challenges').findOne({_id:req.params.id,company_id:req.session.company_id});if(!c)throw new InputError('Challenge not found.',404);
