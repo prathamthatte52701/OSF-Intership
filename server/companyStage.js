@@ -35,6 +35,16 @@ function stageInput(body) {
 
 export function createCompanyStageRouter({ conn, governance: g, adminAuth }) {
   const r = express.Router(), C = name => conn.db.collection(name);
+  r.get('/admin/company-evaluations', osfOnly, adminAuth, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (req,res)=>{
+    const filter={ status: { $in: COMPANY_STAGE_STATUSES } };
+    if(req.query.status&&COMPANY_STAGE_STATUSES.includes(req.query.status)) filter.status=req.query.status;
+    if(req.query.challengeId) filter.challenge_id=String(req.query.challengeId);
+    const apps=await C('applications').find(filter).sort({updated_at:-1,_id:1}).limit(250).toArray();
+    const challenges=new Map((await C('challenges').find({_id:{$in:[...new Set(apps.map(a=>a.challenge_id))]}},{projection:{role_title:1,company_id:1}}).toArray()).map(c=>[c._id,c]));
+    const companies=new Map((await C('companies').find({_id:{$in:[...new Set([...challenges.values()].map(c=>c.company_id))]}},{projection:{company_name:1}}).toArray()).map(c=>[c._id,c.company_name]));
+    const students=new Map((await C('students').find({_id:{$in:[...new Set(apps.map(a=>a.student_id))]}},{projection:{full_name:1}}).toArray()).map(s=>[s._id,s.full_name]));
+    res.json({rows:apps.map(a=>({id:a._id,studentName:students.get(a.student_id)||null,challengeId:a.challenge_id,challengeTitle:challenges.get(a.challenge_id)?.role_title||null,company:companies.get(challenges.get(a.challenge_id)?.company_id)||null,status:a.status,updatedAt:a.updated_at||a.status_changed_at||null,companyDisclosed:a.company_disclosed===true,discussionDetails:a.discussion_details||'',opportunityDetails:a.opportunity_details||''}))});
+  }));
   r.post('/admin/applications/:id/company-stage', osfOnly, adminAuth, requireRole('OSF_ADMIN', 'SUPER_ADMIN'), route(async (req, res) => {
     const input = stageInput(req.body);
     const view = await g.transaction(async opts => {

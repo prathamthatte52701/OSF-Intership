@@ -20,6 +20,7 @@ export const NAV = [
     group: 'Review',
     items: [
       { title: 'Company reviews', path: '/admin/companies', icon: 'building' },
+      { title: 'Company evaluation', path: '/admin/company-evaluation', icon: 'check' },
       { title: 'Students', path: '/admin/students', icon: 'users' },
       { title: 'Private requests', path: '/admin/privacy', icon: 'lock' },
     ],
@@ -101,7 +102,7 @@ function AccountMenu({ name, email, go, logout }) {
   );
 }
 
-export default function AdminShell({ name, email, path, go, logout, children }) {
+export default function AdminShell({ name, email, path, go, logout, children, role }) {
   const [collapsed, setCollapsed] = useState(false),
     [drawer, setDrawer] = useState(false);
   const unread = useResource('/admin/notifications/unread-count');
@@ -117,6 +118,7 @@ export default function AdminShell({ name, email, path, go, logout, children }) 
   const active = NAV.flatMap((g) => g.items)
     .filter((n) => path === n.path || path.startsWith(`${n.path}/`))
     .sort((a, b) => b.path.length - a.path.length)[0];
+  const visibleNav=NAV.map(group=>({...group,items:group.items.filter(item=>item.path!=='/admin/company-evaluation'||['OSF_ADMIN','SUPER_ADMIN'].includes(role))}));
   const links = (
     <>
       <div className="ap-brand">
@@ -124,7 +126,7 @@ export default function AdminShell({ name, email, path, go, logout, children }) 
         <span>Admin</span>
       </div>
       <nav aria-label="admin navigation">
-        {NAV.map((g) => (
+        {visibleNav.map((g) => (
           <div key={g.group}>
             <p>{g.group}</p>
             {g.items.map((n) => (

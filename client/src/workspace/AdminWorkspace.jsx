@@ -12,6 +12,7 @@ import Evaluations, { EvaluationDetail, ShortlistPage } from '../admin/pages/Eva
 import Audit from '../admin/pages/Audit.jsx';
 import Notifications from '../admin/pages/Notifications.jsx';
 import Settings from '../admin/pages/Settings.jsx';
+import CompanyEvaluation from '../admin/pages/CompanyEvaluation.jsx';
 import { EmptyState, Toast } from '../admin/ui/kit.jsx';
 import { useResource, mutate } from './api.js';
 import { Resource, useAction } from './UI.jsx';
@@ -54,6 +55,7 @@ export default function AdminWorkspace({ path, go }) {
   let page;
   if (clean === '/admin') page = <Overview go={go} />;
   else if (clean === '/admin/companies') page = <CompanyQueue go={go} />;
+  else if (clean === '/admin/company-evaluation') page = session.data.role === 'EVALUATOR' ? <EmptyState title="This page is restricted to OSF Admins"/> : <CompanyEvaluation/>;
   else if (/^\/admin\/companies\/[^/]+$/.test(clean))
     page = <CompanyReview id={clean.split('/')[3]} go={go} />;
   else if (clean === '/admin/students') page = <Students />;
@@ -84,6 +86,7 @@ export default function AdminWorkspace({ path, go }) {
       name={name}
       email={session.data.email}
       path={clean}
+      role={session.data.role}
       go={go}
       logout={() =>
         action.run(async () => {

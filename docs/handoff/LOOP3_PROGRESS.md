@@ -7,7 +7,7 @@ User instruction for this run: implement code and inspect it; do not run tests. 
 | Item | Scope | Status |
 |---|---|---|
 | 1 | Overview counts and nearest deadlines | DONE (static review; no tests/builds per user instruction) |
-| 2 | Company evaluation tracker screen | PENDING |
+| 2 | Company evaluation tracker screen | DONE (static review; no tests/builds per user instruction) |
 | 3 | Company approvals review | PENDING |
 | 4 | Data requests review | PENDING |
 | 5 | Users and rubrics screen | PENDING |
@@ -21,3 +21,9 @@ User instruction for this run: implement code and inspect it; do not run tests. 
 Added `/admin/dashboard/evaluation-overview` using `applicationVisibility` for every application count and deadline. It reuses the cross-question `openFor` rule; nearest five deadlines include student and challenge names. Pending private-data request count is withheld from Evaluators because the §2 role matrix does not grant them request access. Added KPI tiles, queue links via status query, and deadline list while keeping existing metrics. Evaluation queue initializes status from the URL. Files: `server/analytics.js`, `server/crossQuestions.js`, `client/src/admin/pages/Overview.jsx`, `client/src/admin/pages/Evaluations.jsx`.
 
 Static review: endpoint has admin authentication, reads only scoped application IDs for evaluations, open unanswered latest rounds, and leaves company/student dashboard handlers unchanged. `Region` supplies loading/error/empty behavior for new data; nearest deadline list has empty state. Tests/builds not run per user instruction.
+
+## Item 2 — Company evaluation tracker
+
+Added `GET /admin/company-evaluations`, gated `OSF_ADMIN`/`SUPER_ADMIN`, returning forwarded company-stage rows with names, stage, update time and disclosure. It reuses the existing `POST /admin/applications/:id/company-stage` write. Added tracker page, stage/challenge filters, disclosure and notes form, navigation item hidden for Evaluators, and direct page guard in the workspace. Files: `server/companyStage.js`, `client/src/admin/pages/CompanyEvaluation.jsx`, `AdminShell.jsx`, `AdminWorkspace.jsx`.
+
+Static review confirmed the write endpoint's existing OSF+ guard remains. Listing only reads application, challenge, company and student display fields; no internal OSF notes/scores/feedback are returned. Page uses `Region` and `EmptyState`. The challenge filter is ID-based because the existing challenge picker endpoint exposes the challenge list but the doc does not require a title picker. Tests/builds not run per user instruction.
