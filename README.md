@@ -146,6 +146,20 @@ node server/scripts/migrate-application-status.js
 
 A named `osf_dev_*`, `osf_demo_*` or `osf_test_*` target is explicit development context. The default database named `test` is accepted only with the exact known legacy OSF demo fingerprint or its OSF development marker. An arbitrary database marker does not authorize production cleanup. Backups are kept under ignored `server/data/backups/`; credentials only in ignored `server/data/development-credentials.json`, never terminal output or Git. Verify the manifest/database name before any manual restore and restore only to an isolated development database.
 
+## Admin panel delivery status — 2026-12-10
+
+The three autonomous admin-panel loops have been implemented and their code commits are on `main`:
+
+- **Loop 1:** administrator roles and permissions, assigned-submission visibility, OSF rubrics and weighted scoring, retained score history, audit values, and the idempotent review-open transition.
+- **Loop 2:** filtered/exportable submission queue, five-tab review, private student feedback with explicit publish, cross-question edit/deadline/review actions, and ranked Top 10 confirmation.
+- **Loop 3:** evaluation overview counts/deadlines, company evaluation tracker, verified company approvals and consent flows, Super Admin users/rubrics screen, filtered audit log/export, optional email OTP admin two-factor login, and a static polish/review pass.
+
+**Verification limits:** Loop 1's final recorded gate was 215 backend tests passing with zero skips and both builds passing. Loop 2's Item 4 gate recorded 232 passing tests and both builds passing. The later Loop 2 Items 5–6 and all Loop 3 changes were committed after the operator asked not to run tests or builds. Their tests were not executed and no final build was run. Treat the later code as unverified until the full backend suite and both production builds are run. No browser or mobile-width check was run. Email delivery and the new two-factor flows still need verification against a non-production admin account with SMTP configured.
+
+Detailed records: [Loop 1 final report](docs/handoff/LOOP1_FINAL_REPORT.md), [Loop 2 progress](docs/handoff/LOOP2_PROGRESS.md), and [Loop 3 progress](docs/handoff/LOOP3_PROGRESS.md).
+
+For local development, `npm run dev` starts the API on **5000**, public portal on **3000**, and admin portal on **4000**. Keep these processes running in the terminal session; stop them with Ctrl+C when finished.
+
 ## Code and handoff
 
 - `client/src/main.jsx`: public student/company entry.
