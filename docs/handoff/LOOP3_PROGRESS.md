@@ -12,7 +12,7 @@ User instruction for this run: implement code and inspect it; do not run tests. 
 | 4 | Data requests review | DONE (verified; no mismatch found) |
 | 5 | Users and rubrics screen | DONE (static review; no tests/builds per user instruction) |
 | 6 | Audit filters and export | DONE (static review; no tests/builds per user instruction) |
-| 7 | Optional email OTP two-factor login | PENDING |
+| 7 | Optional email OTP two-factor login | DONE (static review; no tests/builds per user instruction) |
 | 8 | Empty/loading/error/mobile polish | PENDING |
 | 9 | Final cross-item static review | PENDING |
 
@@ -47,3 +47,9 @@ Static review: page calls only the existing protected APIs; non-Super Admins get
 Extended `GET /admin/audit-logs` with full-collection from/to, action, actor, search and cursor pagination. Added Super Admin-only CSV export using the same filters and shared `csvCell`; no audit write/delete route. Updated `Audit.jsx` to query filters server-side, page through results, expose old/new values for legacy-compatible rows, and show Export CSV only for Super Admin. Files: `server/governance.js`, `client/src/admin/pages/Audit.jsx`, `client/src/workspace/AdminWorkspace.jsx`.
 
 INTERPRETATION: export is Super Admin-only, following §2 “export reports” and the existing Loop 1/2 exports. Static review confirmed audit viewing remains available to all roles and the export query uses the same builder as list filtering. Tests/builds not run per user instruction.
+
+## Item 7 — Optional email OTP two-factor login
+
+Reused `OTP_HMAC_SECRET` hashing/matching, six-digit OTP generation, the existing failed-login limiter, admin session cookie policy, and SMTP sender; added admin-specific email copy, pending-login challenge collection with five-minute TTL, verify endpoint, failure lockout, setup/confirm endpoints, and Settings controls. Legacy admins default to 2FA off. Files: `server/{governance,mail,index}.js`, `server/repositories/mongo/ensureIndexes.js`, `client/src/admin/{AdminLogin.jsx,pages/Settings.jsx}`.
+
+INTERPRETATION: as specified, optional 2FA uses the existing email OTP mechanism. Both enabling and disabling require an email code. Static review confirmed OTPs are HMAC-hashed at rest, login challenges store only a hash of the pending token, successful verification consumes the challenge transactionally, and a session is created only after verification. The existing password failure limiter stays active; the same limiter applies to OTP challenges. Tests/builds not run per user instruction.

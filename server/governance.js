@@ -1,5 +1,5 @@
 import express from 'express';
-import { cookieValue, newId, newSecret, sha256, hashPassword, verifyPassword, verifyLoginPassword, validatePassword } from './security.js';
+import { cookieValue, newId, newSecret, newOtp, hashOtp, otpMatches, sha256, hashPassword, verifyPassword, verifyLoginPassword, validatePassword } from './security.js';
 import { sessionCookie, sessionPolicy } from './sessions.js';
 import { InputError, validateCompanyProfile } from './validation.js';
 import { field, registrationV2, POLICIES } from './registration.js';
@@ -16,7 +16,7 @@ export function requireRole(...roles) {
     next();
   };
 }
-export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth, requireStudentAuth }) {
+export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth, requireStudentAuth, sendAdminOtp = async()=>{} }) {
   const r = express.Router(); const { db } = conn;
   const collection = n => db.collection(n);
   const adminAuth = route(async (req, res, next) => {
@@ -36,16 +36,43 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
     const verified = await verifyLoginPassword(user?.password_hash, password).catch(() => false);
     if (!user?.password_hash || !password || !verified) { failedLoginLimiter.fail(req, `admin:${email}`); throw new InputError('Email or password is incorrect.', 401); }
     failedLoginLimiter.reset(req, `admin:${email}`);
+    if(user.two_factor_enabled===true){
+      const code=newOtp(),pending=newSecret(),expires=Date.now()+5*60*1000;
+      await collection('admin_login_challenges').insertOne({_id:newId(),token_hash:sha256(pending),admin_id:user._id,otp_hash:hashOtp(code).toString('hex'),expires_at:expires,expires_at_date:new Date(expires),remember_me:req.body?.rememberMe===true,created_at:new Date().toISOString()});
+      try{await sendAdminOtp({to:user.email,otp:code});}catch{await collection('admin_login_challenges').deleteOne({token_hash:sha256(pending)});throw new InputError('The sign-in code could not be sent. Try again later.',503);}
+      return res.json({twoFactorRequired:true,pendingToken:pending,expiresAt:new Date(expires).toISOString()});
+    }
     const token = newSecret(); const expires = Date.now() + sessionPolicy('admin').seconds * 1000;
     await g.transaction(async opts=>{const current=await collection('admin_users').updateOne({_id:user._id,password_hash:user.password_hash,account_status:'ACTIVE'},{$inc:{login_revision:1}},opts);if(!current.matchedCount)throw new InputError('Credentials changed. Sign in again.',401);await collection('admin_sessions').insertOne({ _id: newId(), admin_id: user._id, token_hash: sha256(token), expires_at: expires, expires_at_date: new Date(expires), created_at: new Date().toISOString(), user_agent: (req.get('user-agent') || '').slice(0, 300) },opts);});
     res.setHeader('Set-Cookie', sessionCookie('admin', token)); res.json({ authenticated: true, expiresAt: new Date(expires).toISOString() });
+  }));
+  r.post('/admin/auth/login/verify-2fa',route(async(req,res)=>{
+    const pending=String(req.body?.pendingToken||''),code=String(req.body?.code||''),key=`admin-2fa:${pending.slice(0,128)}`;
+    const wait=failedLoginLimiter.blockedFor(req,key);if(wait)return sendTooMany(res,wait);
+    const challenge=pending.length<=128&&await collection('admin_login_challenges').findOne({token_hash:sha256(pending),expires_at:{$gt:Date.now()}});
+    if(!challenge||!/^[0-9]{6}$/.test(code)||!otpMatches(code,challenge.otp_hash)){failedLoginLimiter.fail(req,key);throw new InputError('The sign-in code is incorrect or expired.',401);}
+    failedLoginLimiter.reset(req,key);const token=newSecret(),expires=Date.now()+sessionPolicy('admin',challenge.remember_me).seconds*1000;
+    await g.transaction(async opts=>{const user=await collection('admin_users').findOne({_id:challenge.admin_id,account_status:'ACTIVE',two_factor_enabled:true},opts);if(!user)throw new InputError('Credentials changed. Sign in again.',401);const used=await collection('admin_login_challenges').deleteOne({_id:challenge._id,expires_at:{$gt:Date.now()}},opts);if(!used.deletedCount)throw new InputError('The sign-in code was already used.',401);await collection('admin_sessions').insertOne({_id:newId(),admin_id:user._id,token_hash:sha256(token),expires_at:expires,expires_at_date:new Date(expires),created_at:new Date().toISOString(),user_agent:(req.get('user-agent')||'').slice(0,300)},opts);});
+    res.setHeader('Set-Cookie',sessionCookie('admin',token));res.json({authenticated:true,expiresAt:new Date(expires).toISOString()});
   }));
   r.get('/admin/auth/session', adminAuth, (req, res) => res.json({ authenticated: true, email: req.admin.email, name: req.admin.name, role: req.admin.role }));
   r.post('/admin/auth/logout', adminAuth, route(async (req, res) => { const token = cookieValue(req, 'osf_admin_session'); if (token) await collection('admin_sessions').deleteOne({ token_hash: sha256(token) }); res.setHeader('Set-Cookie', sessionCookie('admin', '', false, true)); res.json({ loggedOut: true }); }));
   r.post('/admin/auth/logout-all', adminAuth, route(async (req, res) => { await collection('admin_sessions').deleteMany({ admin_id: req.admin.id }); res.setHeader('Set-Cookie', sessionCookie('admin', '', false, true)); res.json({ loggedOut: true }); }));
   r.get('/admin/auth/sessions', adminAuth, route(async (req, res) => { const sessions = await collection('admin_sessions').find({ admin_id: req.admin.id, expires_at: { $gt: Date.now() } }, { projection: { token_hash: 0 } }).toArray(); res.json({ sessions: sessions.map(s => ({ id: s._id, current: s._id === req.admin.sessionId, userAgent: s.user_agent, createdAt: s.created_at, expiresAt: new Date(s.expires_at).toISOString() })) }); }));
   r.delete('/admin/auth/sessions/:id', adminAuth, route(async (req, res) => { const hit = await collection('admin_sessions').deleteOne({ _id: req.params.id, admin_id: req.admin.id }); if (!hit.deletedCount) throw new InputError('Session not found.', 404); res.json({ revoked: true }); }));
-  r.get('/admin/settings', adminAuth, (req, res) => res.json({ email: req.admin.email }));
+  r.get('/admin/settings', adminAuth, route(async(req,res)=>{const user=await collection('admin_users').findOne({_id:req.admin.id},{projection:{two_factor_enabled:1}});res.json({email:req.admin.email,twoFactorEnabled:user?.two_factor_enabled===true});}));
+  r.post('/admin/auth/two-factor/request',adminAuth,route(async(req,res)=>{
+    if(typeof req.body?.enabled!=='boolean')throw new InputError('Choose whether two-factor login is enabled.');
+    const code=newOtp(),expires=Date.now()+5*60*1000;
+    await collection('admin_users').updateOne({_id:req.admin.id},{$set:{two_factor_setup_hash:hashOtp(code).toString('hex'),two_factor_setup_enabled:req.body.enabled,two_factor_setup_expires_at:expires}});
+    await sendAdminOtp({to:req.admin.email,otp:code});res.json({codeSent:true,expiresAt:new Date(expires).toISOString()});
+  }));
+  r.post('/admin/auth/two-factor/confirm',adminAuth,route(async(req,res)=>{
+    const u=await collection('admin_users').findOne({_id:req.admin.id});
+    if(!u?.two_factor_setup_hash||u.two_factor_setup_expires_at<=Date.now()||!/^\d{6}$/.test(String(req.body?.code||''))||!otpMatches(String(req.body.code),u.two_factor_setup_hash))throw new InputError('The confirmation code is incorrect or expired.',400);
+    await g.transaction(async opts=>{await collection('admin_users').updateOne({_id:u._id,two_factor_setup_hash:u.two_factor_setup_hash},{$set:{two_factor_enabled:u.two_factor_setup_enabled===true},$unset:{two_factor_setup_hash:'',two_factor_setup_enabled:'',two_factor_setup_expires_at:''}},opts);});
+    res.json({twoFactorEnabled:u.two_factor_setup_enabled===true});
+  }));
   r.post('/admin/auth/change-password', adminAuth, route(async (req, res) => {
     const u = await collection('admin_users').findOne({ _id: req.admin.id });
     if (!await verifyPassword(u.password_hash, req.body?.currentPassword || '').catch(() => false)) throw new InputError('Current password is incorrect.', 400);

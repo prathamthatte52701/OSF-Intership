@@ -16,11 +16,13 @@ const SOON = 15 * 60000;
 
 export default function Settings({ go, name, email }) {
   const action = useAction(),
-    sessions = useResource('/admin/auth/sessions');
+    sessions = useResource('/admin/auth/sessions'),settings=useResource('/admin/settings');
   const [current, setCurrent] = useState(''),
     [password, setPassword] = useState(''),
     [confirmation, setConfirmation] = useState(''),
-    [confirm, setConfirm] = useState(null);
+    [confirm, setConfirm] = useState(null),[twoFactorCode,setTwoFactorCode]=useState(''),[twoFactorTarget,setTwoFactorTarget]=useState(null);
+  const requestTwoFactor=enabled=>action.run(async()=>{await mutate('/admin/auth/two-factor/request',{enabled});setTwoFactorTarget(enabled);setTwoFactorCode('');},'Confirmation code sent to your email.');
+  const confirmTwoFactor=()=>action.run(async()=>{await mutate('/admin/auth/two-factor/confirm',{code:twoFactorCode});setTwoFactorTarget(null);setTwoFactorCode('');settings.refresh();},'Two-factor setting updated.');
   useEffect(() => {
     const clear = e => { if (e.detail.role === 'admin') { setCurrent(''); setPassword(''); setConfirmation(''); } };
     const restored = () => sessions.refresh();
@@ -127,6 +129,7 @@ export default function Settings({ go, name, email }) {
           </form>
         </Card>
       </div>
+      <Card title="Two-factor login"><Region state={settings}>{d=><><p>Email verification codes are {d.twoFactorEnabled?'enabled':'disabled'} for administrator sign-in.</p>{twoFactorTarget===null?<button type="button" className="ap-btn ap-btn-outline" onClick={()=>requestTwoFactor(!d.twoFactorEnabled)}>{d.twoFactorEnabled?'Turn off':'Turn on'} two-factor login</button>:<><p>Enter the six-digit code sent to {email} to confirm turning {twoFactorTarget?'on':'off'} two-factor login.</p><Field label="Email code" inputMode="numeric" value={twoFactorCode} onChange={e=>setTwoFactorCode(e.target.value.replace(/\D/g,'').slice(0,6))}/><button type="button" className="ap-btn ap-btn-primary" disabled={action.busy||twoFactorCode.length!==6} onClick={confirmTwoFactor}>Confirm code</button><button type="button" className="ap-btn ap-btn-outline" onClick={()=>setTwoFactorTarget(null)}>Cancel</button></>}</>}</Region></Card>
       <Card
         title="Signed-in devices"
         action={

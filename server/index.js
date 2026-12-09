@@ -15,7 +15,7 @@ import { createAnalyticsRouter } from './analytics.js';
 import { createCompanyRecoveryRouter } from './companyRecovery.js';
 import { validLogo, createLogoUploadRouter } from './logos.js';
 import { protectOrigin, sessionCookie, sessionPolicy } from './sessions.js';
-import { sendOtpEmail, sendPasswordChangedEmail, sendSetupEmail } from './mail.js';
+import { sendOtpEmail, sendAdminOtpEmail, sendPasswordChangedEmail, sendSetupEmail } from './mail.js';
 import { hashOtp, hashPassword, newId, newOtp, newSecret, newUserId, otpMatches, sha256, validatePassword, verifyPassword, verifyLoginPassword, cookieValue } from './security.js';
 import { InputError, validateCompanyProfile, validateRegistration } from './validation.js';
 import { registrationV2, INDUSTRIES, COMPANY_SIZES, POLICIES } from './registration.js';
@@ -322,7 +322,7 @@ app.post('/api/auth/change-password', requireAuth, asyncRoute(async (req, res) =
   res.json({ changed: true, notification });
 }));
 
-const governanceRoutes = createGovernanceRouter({ conn, governance, requireCompanyAuth: requireAuth, requireStudentAuth: requireStudent(student) });
+const governanceRoutes = createGovernanceRouter({ conn, governance, requireCompanyAuth: requireAuth, requireStudentAuth: requireStudent(student), sendAdminOtp: sendAdminOtpEmail });
 app.use('/api', governanceRoutes.router);
 app.use('/api', createAdminControlsRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth }));
 app.use('/api', createOsfEvaluationRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth, studentAuth: requireStudent(student), student }));

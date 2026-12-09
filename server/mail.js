@@ -41,6 +41,12 @@ export function sendStudentOtpEmail({ to, otp }) {
     text: `Your OSF student account verification code is ${otp}. It expires in five minutes.` });
 }
 
+export function sendAdminOtpEmail({ to, otp }) {
+  return send({ to, subject: 'Your OSF administrator sign-in code', title: 'Administrator sign-in code',
+    bodyHtml: `<p>Use this code to complete your OSF administrator sign-in or confirm a security setting.</p><p style="font-size:30px;letter-spacing:8px;font-weight:bold;background:#f2f5f8;padding:14px;text-align:center">${escapeHtml(otp)}</p><p>This code expires in five minutes. Ignore this email if you did not request it.</p>`,
+    text: `Your OSF administrator code is ${otp}. It expires in five minutes.` });
+}
+
 export function sendStudentPasswordResetEmail({ to, otp }) {
   return send({ to, subject: 'Reset Your OSF Student Password', title: 'Reset your student password',
     bodyHtml: `<p>Use this code to reset the password for your OSF student account.</p><p style="font-size:30px;letter-spacing:8px;font-weight:bold;background:#f2f5f8;padding:14px;text-align:center">${otp}</p><p>This code expires in five minutes. Ignore this email if you did not ask to reset your password.</p>`,

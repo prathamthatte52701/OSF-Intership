@@ -9,6 +9,7 @@ export async function ensureIndexes(db) {
   await idx('companies', [{ key: { approval_status: 1, created_at: -1 }, name: 'company_approval_idx' }, { key: { duplicate_name_key: 1 }, name: 'company_duplicate_name_idx' }]);
   await idx('admin_users', [{ key: { email: 1 }, unique: true, name: 'admin_email_uq' }]);
   await idx('admin_sessions', [{ key: { token_hash: 1 }, unique: true, name: 'admin_token_uq' }, { key: { expires_at_date: 1 }, expireAfterSeconds: 0, name: 'admin_session_ttl' }, { key: { admin_id: 1 }, name: 'admin_sessions_owner_idx' }]);
+  await idx('admin_login_challenges', [{ key: { token_hash: 1 }, unique: true, name: 'admin_login_challenge_token_uq' }, { key: { expires_at_date: 1 }, expireAfterSeconds: 0, name: 'admin_login_challenge_ttl' }]);
   await idx('approval_history', [{ key: { company_id: 1, created_at: -1 }, name: 'approval_history_idx' }]);
   await idx('audit_logs', [{ key: { created_at: -1 }, name: 'audit_time_idx' }]);
   await idx('notifications', [{ key: { role: 1, account_id: 1, created_at: -1 }, name: 'notification_owner_idx' }, { key: { role: 1, account_id: 1, created_at: -1, _id: 1 }, name: 'notification_cursor_idx' }, { key: { role: 1, account_id: 1, read_at: 1 }, name: 'notification_unread_idx' }]);
