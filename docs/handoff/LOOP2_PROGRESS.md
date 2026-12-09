@@ -7,7 +7,7 @@
 | 3 — Server: student-visible feedback with Publish | DONE |
 | 4 — Cross-questions: edit, extend deadline, mark reviewed, overdue flag | DONE |
 | 5 — Top 10 board: rank, override with reason, confirm-and-forward | DONE (see note) |
-| 6 — Final review pass across items 1–5 | PENDING |
+| 6 — Final review pass across items 1–5 | DONE (static review only; tests/builds not run per user instruction) |
 
 ## Item 1 — Submissions queue: columns, filters, search, sort, export
 
@@ -177,3 +177,21 @@ one-way with no duplicate audit on replay; overdue computed correctly across all
 conditions; all three routes scoped by evaluator visibility and denied to other roles.
 
 Full suite after this item: 232/232 passed, 0 failed, 0 skipped. Both production builds exit 0.
+
+## Item 5 — Top 10 board: rank, override with reason, confirm-and-forward
+
+Server (`server/shortlist.js`): reused the canonical `ranks()` helper, exposed computed and overridden ranks, and sorted by effective rank; added a visibility-locked, transactional evaluator rank override with required reason and old/new audit. Kept the `OSF_ADMIN`+ shortlist decision guard and composed selected and every remaining open candidate into the existing whole-transaction `decideShortlist` call. The existing `changeApplicationStatus` messages notify shortlisted students that their profile was forwarded and notify all others of their outcome.
+
+Client (`client/src/admin/pages/Evaluations.jsx`): rank, outcome flag, internal note preview, override dialog, preselected top N, bounded swap checkboxes, selected/limit count and Confirm and forward confirmation.
+
+INTERPRETATION: §5's undefined flags and notes reuse the evaluator's existing outcome and internal notes, avoiding a new flags model. The board ranks all candidates visible to the current role; Evaluators remain scoped to assigned or unassigned submissions, and final selection remains OSF Admin+.
+
+Added `server/test/shortlist-rank.test.js` for ranking/ties, override validation/visibility, role guard and complete decideShortlist payload. **Not executed** at user direction. Item 5 code and surrounding status/notification path received static review only. Commit `88420f3e8dbc0a1e1f197ead7615c67f11671856`, pushed to `main`.
+
+## Item 6 — Final review pass across Items 1–5
+
+Re-read all Loop 2 requirements against the progress entries and source diff. Static checks confirmed the rank override write calls `lockVisibleApplication`; shortlist reads retain `applicationVisibility`; confirm writes still go through `decideShortlist` and `changeApplicationStatus`; its notifications are the existing `SHORTLISTED` profile-forward and `NOT_SHORTLISTED` outcome messages. The decision route remains `OSF_ADMIN`/`SUPER_ADMIN` only. Student feedback remains behind the explicit publish flag and student-owned application query; company views were not changed by Item 5. Item 5 does not touch either company rubric/evaluations data source.
+
+As requested, **no tests or builds were run** during Items 5–6. Therefore this is a code review, not a verified green final test/build gate. Full-suite history before this user instruction: Item 4 reported 232 passed, zero skipped; the new Item 5 test is unexecuted. Working tree was clean after the Item 5 commit and push; Item 6 report commit is next.
+
+Loop 3 is now unblocked. Its separate progress file has not yet been created. Loop 3 verification must likewise avoid tests/builds per the user's latest instruction.
