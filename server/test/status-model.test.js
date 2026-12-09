@@ -5,7 +5,7 @@ import { skip, useThrowawayDb } from '../testSupport/mongo.js';
 import { workflowFixture } from '../testSupport/workflowFixture.js';
 import { APPLICATION_STATUSES, ADMIN_SET_STATUSES, STATUS_TRANSITIONS } from '../applicationStatus.js';
 import { statusMap, severity } from '../../client/src/student/ui/data.mjs';
-import { STATES, LEVELS } from '../../client/src/admin/ui/severity.js';
+import { STATES, LEVELS } from '../../admin/src/admin/ui/severity.js';
 process.env.NODE_ENV = 'test';
 process.env.OTP_HMAC_SECRET = 'status-model-test-only-secret-32chars-x';
 const mongo = await useThrowawayDb(), db = mongo?.db;

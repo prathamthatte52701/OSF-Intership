@@ -20,7 +20,7 @@ test.beforeAll(async()=>{
   await bootstrapAdmin(mongo,{email:adminEmail,password});
   apiServer=createServer(backend.app);await new Promise(r=>apiServer.listen(0,'127.0.0.1',r));
   vite=await createVite({root:resolve(repo,'client'),configFile:resolve(repo,'client/vite.config.js'),server:{port:3010,strictPort:true,host:'127.0.0.1',proxy:{'/api':{target:`http://127.0.0.1:${apiServer.address().port}`,changeOrigin:false}}},mode:'test'});await vite.listen();
-  adminVite=await createVite({root:resolve(repo,'client'),configFile:resolve(repo,'client/vite.config.js'),server:{port:3011,strictPort:true,host:'127.0.0.1',proxy:{'/api':{target:`http://127.0.0.1:${apiServer.address().port}`,changeOrigin:false}}},mode:'admin'});await adminVite.listen();
+  adminVite=await createVite({root:resolve(repo,'admin'),configFile:resolve(repo,'admin/vite.config.js'),server:{port:3011,strictPort:true,host:'127.0.0.1',proxy:{'/api':{target:`http://127.0.0.1:${apiServer.address().port}`,changeOrigin:false}}},mode:'admin'});await adminVite.listen();
   await mkdir(resolve(repo,'artifacts/screenshots'),{recursive:true});
 });
 test.afterEach(async()=>{for(const context of contexts.splice(0))await context.close();});

@@ -1,6 +1,6 @@
 import { InputError } from './validation.js';
 import { field } from './registration.js';
-import { weightedScore as computeWeightedScore } from '../shared/weightedScore.js';
+import { weightedScore as computeWeightedScore } from '@osf/shared/weightedScore';
 export const DAY = 86400000;
 export const activeChallengeFilter = (now = Date.now()) => ({status:'PUBLISHED',overall_deadline:{$gt:new Date(now).toISOString()}});
 export const isActiveChallenge = (challenge, now = Date.now()) => challenge.status==='PUBLISHED' && Number.isFinite(Date.parse(challenge.overall_deadline)) && Date.parse(challenge.overall_deadline)>now;

@@ -16,7 +16,7 @@
     {
       "name": "osf-admin",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["run", "dev:admin", "--workspace", "@osf/client"],
+      "runtimeArgs": ["run", "dev", "--workspace", "@osf/admin"],
       "port": 4000
     }
   ]

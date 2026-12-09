@@ -4,12 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently --kill-others --names api,web,admin --prefix-colors blue,green,magenta \"npm run dev --workspace @osf/server\" \"npm run dev --workspace @osf/client\" \"npm run dev:admin --workspace @osf/client\"",
+    "dev": "concurrently --kill-others --names api,web,admin --prefix-colors blue,green,magenta \"npm run dev --workspace @osf/server\" \"npm run dev --workspace @osf/client\" \"npm run dev --workspace @osf/admin\"",
     "server": "npm run dev --workspace @osf/server",
     "seed:demo": "npm run seed:demo --workspace @osf/server --",
-    "build": "npm run build --workspace @osf/client && npm run build:admin --workspace @osf/client",
+    "build": "npm run build --workspace @osf/client && npm run build --workspace @osf/admin",
     "preview": "npm run preview --workspace @osf/client",
-    "admin": "npm run dev:admin --workspace @osf/client"
+    "preview:admin": "npm run preview --workspace @osf/admin",
+    "admin": "npm run dev --workspace @osf/admin"
   },
-  "workspaces": ["client", "server"]
+  "devDependencies": {
+    "concurrently": "^9.2.1"
+  },
+  "workspaces": ["client", "server", "admin", "shared"]
 }

@@ -45,7 +45,7 @@ npm run dev
 
 Admin has its own HTML/React entry, login component and build. The public app has no admin entry, login or route. Its dev/preview server returns 404 for admin pages, entry sources and API routes; the admin server returns 404 for public/company/student API routes. Backend mutations additionally enforce separate `APP_ORIGIN` and `ADMIN_APP_ORIGIN` values and role authorization.
 
-`npm run build` produces **`dist/`** (public) and **`dist-admin/`** (admin). `npm run preview` previews public; `npm run preview:admin --workspace @osf/client` previews admin. Production hosting must serve the two artifacts on separate origins with their respective HTML fallbacks and route/proxy restrictions. This repository is not an automatically deployed hosting configuration.
+`npm run build` produces **`dist/`** (public) and **`dist-admin/`** (admin). `npm run preview` previews public; `npm run preview:admin` previews admin. Production hosting must serve the two artifacts on separate origins with their respective HTML fallbacks and route/proxy restrictions. This repository is not an automatically deployed hosting configuration.
 
 ## Company journey
 
@@ -123,8 +123,6 @@ The browser harness uses Playwright and installed Microsoft Edge (`msedge` chann
 
 An explicitly supplied **test-only** process `MONGODB_URI` takes priority for real-server testing. The npm test runner deliberately does not load the root `.env` before choosing its server, so ordinary test runs cannot accidentally select a development database connection from that file. Direct `node --test` bypasses this setup and can still skip database checks; use the npm command for the full gate and inspect the skipped count (expected zero). Browser integration keeps its own setup and fails clearly without MongoDB. Authentication mail stubs prove application flow, not actual SMTP inbox delivery. No lint script is configured.
 
-The 8 December 2026 bug-fix gate passed **191 backend tests, zero failures/skips**, **21 focused client logic checks**, both public/admin production builds and a read-only dependency audit with **zero vulnerabilities**. On 10 December 2026 the current backend suite passed **236 tests, zero failures/skips**; the complete Playwright browser suite passed **5/5**. A separate persistent-database portal journey passed **1/1**, including real company/student registration, local OTP verification, submission, OSF evaluation, feedback publication, cross-questions, shortlisting, company-stage status and privacy-consent workflow. SMTP delivery was locally intercepted; no real email inbox delivery was tested. A production build was not run during that final local demo preparation. Current implementation, per-fix reproduction, commit and verification details are in [BUGFIX_FINAL_REPORT.md](docs/handoff/BUGFIX_FINAL_REPORT.md); local logs remain ignored under `artifacts/`.
-
 ## Development data and backup
 
 Do not use production data for tests. The legacy `seed:demo` script remains guarded and destructive; it was not used to create the current 3/3/5 local demo dataset.
@@ -154,11 +152,7 @@ The three autonomous admin-panel loops have been implemented and their code comm
 - **Loop 2:** filtered/exportable submission queue, five-tab review, private student feedback with explicit publish, cross-question edit/deadline/review actions, and ranked Top 10 confirmation.
 - **Loop 3:** evaluation overview counts/deadlines, company evaluation tracker, verified company approvals and consent flows, Super Admin users/rubrics screen, filtered audit log/export, optional email OTP admin two-factor login, and a static polish/review pass.
 
-**Verification limits:** Loop 1's final recorded gate was 215 backend tests passing with zero skips and both builds passing. Loop 2's Item 4 gate recorded 232 passing tests and both builds passing. The later Loop 2 Items 5–6 and all Loop 3 changes were committed after the operator asked not to run tests or builds. Their tests were not executed and no final build was run. Treat the later code as unverified until the full backend suite and both production builds are run. No browser or mobile-width check was run. Email delivery and the new two-factor flows still need verification against a non-production admin account with SMTP configured.
-
-Detailed records: [Loop 1 final report](docs/handoff/LOOP1_FINAL_REPORT.md), [Loop 2 progress](docs/handoff/LOOP2_PROGRESS.md), and [Loop 3 progress](docs/handoff/LOOP3_PROGRESS.md).
-
-For local development, `npm run dev` starts the API on **5000**, public portal on **3000**, and admin portal on **4000**. The two Vite portals use separate dependency-optimizer caches so their startup cleanup does not conflict. Keep these processes running in the terminal session; stop them with Ctrl+C when finished.
+**Latest recorded verification:** backend **236 passed, zero failures/skips**; full Playwright browser suite **5/5 passed**; persistent-database company/student journey **1/1 passed**. OTPs were verified through the normal endpoints using local mail capture, so external SMTP delivery was not tested. A production build was not run during local demo preparation.
 
 ## Local demo database preparation — 2026-12-10
 
@@ -166,19 +160,10 @@ The configured `test` database was confirmed by its OSF development marker befor
 
 The public portal, admin portal and API returned HTTP 200 on ports **3000**, **4000** and **5000** and remain running. The portal registration journey used the existing local test-mail adapter: OTPs were delivered to the in-process capture and entered into the ordinary verification flow. No SMTP configuration was changed, and no third-party email was sent.
 
-## Code and handoff
+## Project structure and documentation
 
-- `client/src/main.jsx`: public student/company entry.
-- `client/admin.html`, `client/src/admin-main.jsx`, `client/src/admin/`: independent admin entry and login.
-- `client/src/workspace/`: shared shell, design system and workflow screens.
-- `client/src/ui/PasswordInput.jsx`: independent accessible password visibility controls.
-- `client/src/student/`: preserved student profile/projects, participation/submissions, assessments and settings.
-- `server/index.js`, `platform.js`: existing authentication/platform integration.
-- `server/governance.js`, `workflow.js`, `consent.js`, `notifications.js`, `analytics.js`: role-scoped backend APIs.
-- `server/repositories/mongo/`: MongoDB repositories and idempotent index definitions.
-- `server/test/`, `client/test/`: backend and real-browser verification.
-- [API contract](docs/handoff/API_CONTRACT.md), [state](docs/handoff/STATE.md), [feature decisions](docs/handoff/FEATURE_DECISIONS.md), [final report](docs/handoff/FINAL_REPORT.md), [endpoint inventory](docs/handoff/ENDPOINTS.md), [database](docs/handoff/DATABASE.md), [backend report](docs/handoff/BACKEND_PHASE_REPORT.md), [pending study](docs/handoff/STUDY_PENDING.md).
+The current workspace layout and architecture are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Current API details are in [docs/API_CONTRACT.md](docs/API_CONTRACT.md) and [docs/ENDPOINTS.md](docs/ENDPOINTS.md); MongoDB schema notes are in [docs/DATABASE.md](docs/DATABASE.md), design choices in [docs/FEATURE_DECISIONS.md](docs/FEATURE_DECISIONS.md), and published legal text in [docs/POLICIES.md](docs/POLICIES.md).
 
 Before a public production release: complete OSF legal review of policies, verify actual SMTP delivery, configure HTTPS/hosting/backup operations, and review monitoring/retention. Rate limiting uses a single-process memory store; multiple API instances need a shared limiter store. No interview scheduling, direct chat, AI evaluation or payment processing is implemented. Landing-page promotional sections do not imply those backend modules exist. No project licence has been specified.
 
-Terms of Use and Privacy Policy: dated release 2026-12-06, full text in [docs/POLICIES.md](docs/POLICIES.md), public pages /terms and /privacy. Each page has numbered sections, an anchored table of contents and print styling. Company registration records both accepted versions with server time. Administrative closure, privacy-safe application oversight and capped audited CSV exports are documented in docs/handoff/API_CONTRACT.md.
+Terms of Use and Privacy Policy: dated release 2026-12-06, full text in [docs/POLICIES.md](docs/POLICIES.md), public pages /terms and /privacy. Each page has numbered sections, an anchored table of contents and print styling. Company registration records both accepted versions with server time. Administrative closure, privacy-safe application oversight and capped audited CSV exports are documented in docs/API_CONTRACT.md.
