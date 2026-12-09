@@ -158,7 +158,7 @@ The three autonomous admin-panel loops have been implemented and their code comm
 
 Detailed records: [Loop 1 final report](docs/handoff/LOOP1_FINAL_REPORT.md), [Loop 2 progress](docs/handoff/LOOP2_PROGRESS.md), and [Loop 3 progress](docs/handoff/LOOP3_PROGRESS.md).
 
-For local development, `npm run dev` starts the API on **5000**, public portal on **3000**, and admin portal on **4000**. Keep these processes running in the terminal session; stop them with Ctrl+C when finished.
+For local development, `npm run dev` starts the API on **5000**, public portal on **3000**, and admin portal on **4000**. The two Vite portals use separate dependency-optimizer caches so their startup cleanup does not conflict. Keep these processes running in the terminal session; stop them with Ctrl+C when finished.
 
 ## Code and handoff
 

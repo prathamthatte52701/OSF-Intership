@@ -23,6 +23,9 @@ export default defineConfig(({ mode }) => {
     next();
   };
   return {
+    // The public and admin dev servers run together; separate Vite optimizer caches
+    // so their first-start cleanup cannot race on node_modules/.vite.
+    cacheDir: admin ? './node_modules/.vite-admin' : './node_modules/.vite-public',
     envDir: '..',
     plugins: [{ name: 'separate-osf-portals', configureServer(server) { server.middlewares.use(separatePortal); }, configurePreviewServer(server) { server.middlewares.use(separatePortal); } }],
     build: { outDir: admin ? '../dist-admin' : '../dist', emptyOutDir: true, rollupOptions: { input: fileURLToPath(new URL(admin ? './admin.html' : './index.html', import.meta.url)) } },
