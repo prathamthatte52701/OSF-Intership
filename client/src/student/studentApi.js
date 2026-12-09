@@ -87,6 +87,7 @@ export const studentApi = {
   startApplication: (id, acceptShortenedWindow = false) => post(`/student/applications/${encodeURIComponent(id)}/start`, { acceptShortenedWindow }),
   submission: (id) => request(`/student/applications/${encodeURIComponent(id)}/submission`),
   questions: (id) => request(`/student/applications/${encodeURIComponent(id)}/questions`),
+  feedback: (id) => request(`/student/applications/${encodeURIComponent(id)}/feedback`),
   answerQuestions: (id, round, answers) =>
     put(`/student/applications/${encodeURIComponent(id)}/questions/${encodeURIComponent(round)}`, {
       answers,

@@ -27,6 +27,8 @@ const app = express();
 if (mongo) app.use('/api', createOsfEvaluationRouter({ conn: mongo, governance: repos.governance,
   // Authentication is not under test in this router-factory test; real role guards have full-suite coverage.
   adminAuth: (req, _res, next) => { req.admin = { id: f.admin }; next(); },
+  studentAuth: (req, _res, next) => { req.student = { student_id: f.student }; next(); },
+  student: repos.student,
 }));
 app.use((error, _req, res, _next) => res.status(error.status || 500).json({ error: error.message }));
 const server = createServer(app);

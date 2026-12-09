@@ -1154,6 +1154,7 @@ export function ApplicationDetailsPage({ applicationId, go, notify }) {
         </section>
       )}
       <CrossQuestions applicationId={application.id} notify={notify} />
+      <StudentFeedback applicationId={application.id} />
       {confirm && (
         <Confirm
           title={confirm === 'start' ? 'Start your task now?' : 'Withdraw this application?'}
@@ -1273,6 +1274,22 @@ function CrossQuestions({ applicationId, notify }) {
           }}
         />
       ))}
+    </section>
+  );
+}
+
+// §3 Module 2 / Item 3: OSF-written feedback on this submission. Shown only once published —
+// nothing is rendered while it is still a draft, same as no "pending" placeholder was asked for.
+function StudentFeedback({ applicationId }) {
+  const req = useRequest(`/student/applications/${applicationId}/feedback`, () =>
+    studentApi.feedback(applicationId),
+  );
+  if (!req.data?.published) return null;
+  return (
+    <section className="sp-panel" aria-labelledby="osf-feedback-title">
+      <span className="sp-eyebrow">OSF FEEDBACK</span>
+      <h2 id="osf-feedback-title">Feedback from OSF</h2>
+      <p style={{ whiteSpace: 'pre-wrap' }}>{req.data.feedback}</p>
     </section>
   );
 }

@@ -9,7 +9,7 @@ import { ADMIN_ROLES, requireRole } from './governance.js';
 import { applicationVisibility, lockVisibleApplication } from './adminVisibility.js';
 import { createOsfRubricRouter, resolveOsfRubric } from './osfRubric.js';
 import { weightedScore } from './workflowRules.js';
-import { OSF_SCORE_MAXIMUM, osfEvaluationView, osfScoreSummary, upgradeLegacyOsfScore } from './osfScores.js';
+import { OSF_SCORE_MAXIMUM, currentOsfScore, osfEvaluationView, osfScoreSummary, upgradeLegacyOsfScore } from './osfScores.js';
 import { appendScoreRevision, retainExistingScoreRevisions, scoredRubricSnapshot, scoreRevisionView } from './osfScoreHistory.js';
 
 // FRD section 6, decisions D2/D3: OSF (existing admins) evaluates every submission. OSF scores live in
@@ -36,11 +36,15 @@ function scoreInput(body, rubric) {
   if (!OSF_OUTCOMES.includes(body?.outcome)) fields.outcome = 'Choose an evaluation outcome.';
   const notes = body?.internalNotes ?? '';
   if (typeof notes !== 'string' || notes.trim().length > 5000) fields.internalNotes = 'Internal notes must be 5000 characters or fewer.';
+  // Item 3: a draft is saved here, same length ceiling as internal notes; it is never shown to the
+  // student until the separate publish action sets student_feedback_published.
+  const feedback = body?.studentFeedback ?? '';
+  if (typeof feedback !== 'string' || feedback.trim().length > 5000) fields.studentFeedback = 'Student feedback must be 5000 characters or fewer.';
   if (Object.keys(fields).length) throw new InputError('Fix the highlighted fields and save again.', 400, { fields });
-  return { scores: body.scores.map(s => ({ criterion_id: s.criterionId, marks: s.marks, rationale: s.rationale.trim() })), total, outcome: body.outcome, internalNotes: notes.trim() };
+  return { scores: body.scores.map(s => ({ criterion_id: s.criterionId, marks: s.marks, rationale: s.rationale.trim() })), total, outcome: body.outcome, internalNotes: notes.trim(), studentFeedback: feedback.trim() };
 }
 
-export function createOsfEvaluationRouter({ conn, governance: g, adminAuth, student }) {
+export function createOsfEvaluationRouter({ conn, governance: g, adminAuth, studentAuth, student }) {
   const r = express.Router(), C = name => conn.db.collection(name);
   r.use(createOsfRubricRouter({ conn, governance: g, adminAuth }));
   const guard = [osfOnly, adminAuth];
@@ -237,8 +241,8 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth, stud
       const ts = new Date().toISOString(), total = input.total;
       const doc = await C('osf_evaluations').findOneAndUpdate({ application_id: a._id }, {
         $set: { challenge_id: a.challenge_id, criterion_scores: input.scores, weighted_total: total, rubric_revision: rubric.revision, rubric_snapshot: snapshot, score_schema_version: 2,
-          internal_notes: input.internalNotes, outcome: input.outcome, evaluated_by: req.admin.id, evaluated_at: ts },
-        $inc: { score_revision: 1 }, $setOnInsert: { _id: a._id, created_at: ts },
+          internal_notes: input.internalNotes, outcome: input.outcome, student_feedback: input.studentFeedback, evaluated_by: req.admin.id, evaluated_at: ts },
+        $inc: { score_revision: 1 }, $setOnInsert: { _id: a._id, created_at: ts, student_feedback_published: false, student_feedback_published_at: null },
       }, { upsert: true, returnDocument: 'after', ...opts });
       await appendScoreRevision(conn.db, doc, snapshot, opts);
       await g.audit({ role: 'admin', id: req.admin.id }, 'osf_evaluation.save', a._id, { total, outcome: input.outcome, score_revision: doc.score_revision,
@@ -247,6 +251,35 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth, stud
       return doc;
     });
     res.json({ evaluation: osfEvaluationView(saved) });
+  }));
+
+  // Item 3: the only way a student ever sees feedback. Publishing is scoped by the same
+  // applicationVisibility rule as every other evaluator action, and is itself a change, audited
+  // with old/new publish state. Unpublishing is not requested by the document and is not built here.
+  r.post('/admin/evaluations/:id/feedback/publish', guard, route(async (req, res) => {
+    const saved = await g.transaction(async opts => {
+      const a = await lockVisibleApplication(conn.db, req.params.id, req.admin, opts);
+      if (!EVALUABLE.includes(a.status)) throw new InputError('OSF evaluation is open from submission until the shortlist decision.', 409);
+      const previous = await C('osf_evaluations').findOne({ application_id: a._id }, opts);
+      if (!previous) throw new InputError('Save an evaluation with feedback before publishing it.', 409);
+      const upgraded = currentOsfScore(previous);
+      const ts = new Date().toISOString();
+      const doc = await C('osf_evaluations').findOneAndUpdate({ _id: previous._id }, { $set: { student_feedback_published: true, student_feedback_published_at: ts } }, { ...opts, returnDocument: 'after' });
+      await g.audit({ role: 'admin', id: req.admin.id }, 'osf_evaluation.feedback_publish', a._id,
+        { previous_value: { studentFeedbackPublished: upgraded.student_feedback_published === true }, new_value: { studentFeedbackPublished: true } }, opts);
+      return doc;
+    });
+    res.json({ evaluation: osfEvaluationView(saved) });
+  }));
+
+  // Item 3 point 7: the student's own read, scoped strictly to their own application, same
+  // pattern as GET /student/applications/:id/questions. Published tells true/false, never 404,
+  // so the student can distinguish "no feedback yet" from an error.
+  r.get('/student/applications/:id/feedback', studentAuth, route(async (req, res) => {
+    const a = await C('applications').findOne({ _id: req.params.id, student_id: req.student.student_id }, { projection: { _id: 1 } });
+    if (!a) throw new InputError('Application not found.', 404);
+    const e = await C('osf_evaluations').findOne({ application_id: a._id, student_feedback_published: true });
+    res.json(e ? { published: true, feedback: e.student_feedback || '', publishedAt: e.student_feedback_published_at ?? null } : { published: false, feedback: null, publishedAt: null });
   }));
   return r;
 }

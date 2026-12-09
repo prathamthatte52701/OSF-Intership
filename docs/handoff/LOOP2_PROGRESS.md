@@ -4,7 +4,7 @@
 |---|---|
 | 1 — Submissions queue: columns, filters, search, sort, export | DONE |
 | 2 — Submission review screen: tabs | DONE |
-| 3 — Server: student-visible feedback with Publish | PENDING |
+| 3 — Server: student-visible feedback with Publish | DONE |
 | 4 — Cross-questions: edit, extend deadline, mark reviewed, overdue flag | PENDING |
 | 5 — Top 10 board: rank, override with reason, confirm-and-forward | PENDING |
 | 6 — Final review pass across items 1–5 | PENDING |
@@ -93,3 +93,47 @@ written (no Playwright in this loop, per the prompt); the only new server-testab
 item adds is the student-profile route, which is covered.
 
 Full suite after this item: 220/220 passed, 0 failed, 0 skipped. Both production builds exit 0.
+
+## Item 3 — Server: student-visible feedback with Publish
+
+Server:
+- `osf_evaluations` gains `student_feedback` (string), `student_feedback_published` (boolean,
+  default false), `student_feedback_published_at`. `osfEvaluationView` (`server/osfScores.js`)
+  extended to include `studentFeedback`/`studentFeedbackPublished`/`studentFeedbackPublishedAt` —
+  no parallel view function created.
+- `PUT /admin/evaluations/:id` (existing save) now accepts an optional `studentFeedback` draft,
+  same 5000-character ceiling as internal notes, stored but never shown to the student.
+- New `POST /admin/evaluations/:id/feedback/publish`: the only way a student ever sees it. Scoped
+  by the same `lockVisibleApplication`/evaluator-visibility rule as every other write in this
+  router; open only while `EVALUABLE` (same window as scoring); requires a saved evaluation
+  (409 otherwise); audited with `previous_value`/`new_value` publish booleans, never the text
+  itself. INTERPRETATION: there is no "unpublish" and no separate draft-vs-live text buffer —
+  once published, further saves to `studentFeedback` update what the student sees immediately
+  (the document only specifies one text field and explicitly says not to build unpublishing).
+- `appendScoreRevision`/`scoreRevisionView` (`server/osfScoreHistory.js`) extended to retain the
+  feedback text and its publish state as of each save — never a separate, unretained history.
+- New `GET /student/applications/:id/feedback`, scoped to the student's own application
+  (404 otherwise, same pattern as the existing cross-questions route); returns
+  `{published,feedback,publishedAt}` — `published:false` with `feedback:null`, never a 404, so a
+  student can tell "nothing published yet" from an error.
+- Grepped every company route and the company client: `student_feedback`/`studentFeedback`
+  appears nowhere outside the OSF-only files above.
+
+Client:
+- `StudentPages.jsx`: new `StudentFeedback` panel next to `CrossQuestions`, rendered only when
+  `published` is true (no "pending" placeholder, since none was asked for).
+- Admin `Evaluations.jsx`'s Student feedback tab (built in Item 2) is now fully functional —
+  Save draft and Publish both call real routes.
+
+Fixed in passing: `server/test/evaluation-status-order.test.js` constructs
+`createOsfEvaluationRouter` directly (a metamorphic test, not via `index.js`) and did not pass
+the new `studentAuth`/`student` parameters this item adds, which crashed route registration
+("argument handler must be a function"). Added the same kind of stub `studentAuth` it already
+used for `adminAuth`, and the real `student` repo it already had in scope.
+
+Tests: `server/test/osf-student-feedback.test.js`, 5/5 — the mandatory "a draft is never visible
+before publish, then becomes visible" test, length validation, publish's 409 with nothing saved,
+visibility scoping + role denial + audited old/new state, revision history retaining text and
+publish state per save with no unpublish route, and no leak into company routes.
+
+Full suite after this item: 225/225 passed, 0 failed, 0 skipped. Both production builds exit 0.
