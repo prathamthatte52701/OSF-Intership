@@ -72,6 +72,24 @@ test('the investigation view assembles the records and reports only what stored 
   const late = await seeded(async f => { await working(f); await db.collection('challenges').updateOne({ _id: f.challenge }, { $set: { overall_deadline: f.at(4) } }); }, { submission_id: null });
   assert.deepEqual(codes(late), ['EXPIRED_DEADLINE/DEADLINE_PASSED_WITHOUT_SUBMISSION']);
 
+  // The student's own task deadline counts, and a suspended challenge's deadlines are frozen.
+  const ownDeadline = async f => { await working(f); await app(f, { $set: { individual_deadline: f.at(4) } }); };
+  const missed = await seeded(ownDeadline, { submission_id: null });
+  assert.deepEqual(codes(missed), ['EXPIRED_DEADLINE/DEADLINE_PASSED_WITHOUT_SUBMISSION']);
+  assert.deepEqual([missed.body.findings[0].timestamp, missed.body.followUp.stage, missed.body.followUp.owner], [missed.f.at(4), 'CLOSED', 'OSF']);
+  const frozen = await seeded(async f => { await ownDeadline(f); await db.collection('challenges').updateOne({ _id: f.challenge }, { $set: { status: 'SUSPENDED' } }); }, { submission_id: null });
+  assert.deepEqual([codes(frozen), frozen.body.followUp.stage], [['MISSING_LINK/APPLICATION_WITHOUT_SUBMISSION'], 'STUDENT_WORK']);
+
+  // A named challenge that is not the submission's is reported, and the view stays on the submission's records.
+  const mixed = await seeded(f => db.collection('challenges').insertOne({ _id: `other-${f.application}`, company_id: f.company, role_title: 'Another challenge', status: 'PUBLISHED' }));
+  await db.collection('contact_requests').updateOne({ _id: mixed.id }, { $set: { challenge_id: `other-${mixed.f.application}` } });
+  const disagreeing = (await api(`/support/investigations/${mixed.id}`, { cookie })).body;
+  assert.deepEqual([disagreeing.findings.map(x => x.code), disagreeing.challenge.source.id, disagreeing.application.source.id], [['REQUEST_LINKS_DISAGREE'], mixed.f.challenge, mixed.f.application]);
+
+  // A round OSF ended before its deadline is not an unanswered deadline.
+  const closed = await seeded(f => db.collection('cross_questions').insertOne({ _id: `q3-${f.application}`, application_id: f.application, student_id: f.student, round: 2, questions: [], response_deadline: f.at(15), answers: {}, submitted_at: null, created_at: f.at(9) }));
+  assert.deepEqual(codes(closed), []);
+
   // A request that names no work shows the requester and says there is nothing to place it by.
   const general = await seeded(() => {}, { student_id: null, company_id: null, challenge_id: null, submission_id: null });
   assert.deepEqual([codes(general), general.body.application, general.body.followUp.stage], [[], null, 'UNDETERMINED']);

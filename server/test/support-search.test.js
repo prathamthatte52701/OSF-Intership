@@ -45,6 +45,14 @@ test('support search finds each identifier, treats the term literally and hides 
   const capped = await search('stu-9');
   assert.deepEqual([capped.results.students.length, capped.truncated.students, capped.results.students[0].id], [10, true, 'stu-9']);
 
+  // A whole email finds its owner first, however many other addresses contain it.
+  await db.collection('student_users').insertMany(Array.from({ length: 14 }, (_, i) => ({ _id: `a-${i}`, email: `x${i}ann@mail.example` })));
+  await db.collection('students').insertMany(Array.from({ length: 14 }, (_, i) => ({ _id: `ann-${i}`, account_id: `a-${i}`, full_name: `Aaa ${i}` })));
+  await db.collection('student_users').insertOne({ _id: 'z-ann', email: 'ann@mail.example' });
+  await db.collection('students').insertOne({ _id: 'the-ann', account_id: 'z-ann', full_name: 'Zzz Ann' });
+  const byEmail = await search('ann@mail.example');
+  assert.deepEqual([byEmail.results.students[0].id, byEmail.truncated.students], ['the-ann', true]);
+
   assert.equal((await api('/support/search', { cookie })).status, 400);
   assert.equal((await api('/support/search?q=a&q=b', { cookie })).status, 400);
   assert.equal((await api('/support/search?q=meera')).status, 401);

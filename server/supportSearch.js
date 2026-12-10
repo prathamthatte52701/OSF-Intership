@@ -2,13 +2,14 @@ import express from 'express';
 import { InputError } from './validation.js';
 import { escaped } from './osfEvaluation.js';
 import { queryText } from './supportRequests.js';
-import { isRestrictedChallenge } from './supportLinks.js';
+import { isRestrictedChallenge, NEVER_PUBLISHED, PUBLICATION_FIELDS } from './supportLinks.js';
 
 // Contact & Investigation Panel §4: one search over student name, student ID, registered email, company name,
 // company ID, challenge title, challenge ID, request ID and Submission ID. A hit carries only what is needed to
 // open the record; opening it is subject to the same permissions as any other route.
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 export const SEARCH_LIMIT_PER_TYPE = 10;
+const EMAIL_ACCOUNT_LIMIT = 1000;
 
 export function createSupportSearchRouter({ conn, supportAuth }) {
   const r = express.Router(), C = name => conn.db.collection(name);
@@ -25,13 +26,16 @@ export function createSupportSearchRouter({ conn, supportAuth }) {
     const q = queryText(req.query, 'q');
     if (!q) throw new InputError('Enter a name, email or ID to search.', 400, { fields: { q: 'Enter a name, email or ID.' } });
     const text = { $regex: escaped(q), $options: 'i' };
-    const accounts = await C('student_users').find({ email: text }, { projection: { _id: 1 } }).sort({ _id: 1 }).limit(SEARCH_LIMIT_PER_TYPE + 1).toArray();
+    // A whole email address is an exact match, found first however many addresses merely contain it.
+    const wholeEmail = { $regex: `^${escaped(q)}$`, $options: 'i' };
+    const accountIds = async (filter, limit) => (await C('student_users').find({ email: filter }, { projection: { _id: 1 } }).sort({ _id: 1 }).limit(limit).toArray()).map(a => a._id);
+    const [owners, accounts] = await Promise.all([accountIds(wholeEmail, SEARCH_LIMIT_PER_TYPE), accountIds(text, EMAIL_ACCOUNT_LIMIT)]);
     const submitted = { submitted_at: { $ne: null } };
     const found = {
-      students: await find('students', { exact: { _id: q }, partial: { $or: [{ full_name: text }, { account_id: { $in: accounts.map(a => a._id) } }] }, projection: { full_name: 1 }, sort: { full_name: 1, _id: 1 } }),
-      companies: await find('companies', { exact: { _id: q }, partial: { $or: [{ company_name: text }, { email: text }] }, projection: { company_name: 1 }, sort: { company_name: 1, _id: 1 } }),
-      // A draft is reachable by its ID only, and even then reports no more than that it is restricted.
-      challenges: await find('challenges', { exact: { _id: q }, partial: { role_title: text, status: { $ne: 'DRAFT' } }, projection: { role_title: 1, status: 1 }, sort: { role_title: 1, _id: 1 } }),
+      students: await find('students', { exact: { $or: [{ _id: q }, { account_id: { $in: owners } }] }, partial: { $or: [{ full_name: text }, { account_id: { $in: accounts } }] }, projection: { full_name: 1 }, sort: { full_name: 1, _id: 1 } }),
+      companies: await find('companies', { exact: { $or: [{ _id: q }, { email: wholeEmail }] }, partial: { $or: [{ company_name: text }, { email: text }] }, projection: { company_name: 1 }, sort: { company_name: 1, _id: 1 } }),
+      // A never-published challenge is reachable by its ID only, and even then only as restricted.
+      challenges: await find('challenges', { exact: { _id: q }, partial: { role_title: text, $nor: [NEVER_PUBLISHED] }, projection: { role_title: 1, ...PUBLICATION_FIELDS }, sort: { role_title: 1, _id: 1 } }),
       submissions: await find('submissions', { exact: { submission_code: q.toUpperCase(), ...submitted }, partial: { submission_code: { $regex: `^${escaped(q)}`, $options: 'i' }, ...submitted }, projection: { submission_code: 1, project_title: 1 }, sort: { submission_code: 1 } }),
       contactRequests: await find('contact_requests', { exact: { _id: q }, partial: { requester_email: text }, projection: { subject: 1 }, sort: { created_at: -1, _id: 1 } }),
     };

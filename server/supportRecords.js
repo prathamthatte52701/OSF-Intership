@@ -14,7 +14,7 @@ import { roundView } from './crossQuestions.js';
 import { companyEvaluationView } from './companyStage.js';
 import { COMPANY_STAGE_STATUSES, STATUS_LABELS } from './applicationStatus.js';
 import { effectiveDeadline } from './workflowRules.js';
-import { isRestrictedChallenge } from './supportLinks.js';
+import { isRestrictedChallenge, PUBLICATION_FIELDS } from './supportLinks.js';
 
 // Contact & Investigation Panel §3C–§3F: one loader per record, used by its route and by the investigation view.
 // Loaders only read. The existing list reads that expire overdue work are deliberately not used here.
@@ -64,7 +64,7 @@ export function recordLoaders(conn) {
       C('applications').find({ student_id: id }).sort({ applied_at: -1, _id: 1 }).toArray(),
     ]);
     const ids = applications.map(a => a._id);
-    const challenges = byId(await C('challenges').find({ _id: { $in: applications.map(a => a.challenge_id) } }, { projection: { role_title: 1, status: 1, company_id: 1, overall_deadline: 1 } }).toArray());
+    const challenges = byId(await C('challenges').find({ _id: { $in: applications.map(a => a.challenge_id) } }, { projection: { role_title: 1, company_id: 1, overall_deadline: 1, ...PUBLICATION_FIELDS } }).toArray());
     const companies = byId(await C('companies').find({ _id: { $in: [...challenges.values()].map(c => c.company_id) } }, { projection: { company_name: 1 } }).toArray());
     const [submitted, rounds] = await Promise.all([
       C('submissions').find({ application_id: { $in: ids }, submitted_at: { $ne: null } }, { projection: { application_id: 1, submission_code: 1, submitted_at: 1 } }).toArray(),
@@ -73,6 +73,7 @@ export function recordLoaders(conn) {
     return {
       profile, account: account ? { email: account.email, accountStatus: account.account_status } : null, updatedAt: row.updated_at ?? row.created_at ?? null,
       notifications: await notifications('student', id),
+      accountHistory: await entries(row.account_id),
       applications: await Promise.all(applications.map(async a => {
         const challenge = challenges.get(a.challenge_id), company = companies.get(challenge?.company_id), submission = submitted.find(s => s.application_id === a._id);
         const own = rounds.filter(q => q.application_id === a._id);
@@ -133,6 +134,7 @@ export function recordLoaders(conn) {
     const students = byId(await C('students').find({ _id: { $in: applications.map(a => a.student_id) } }, { projection: { full_name: 1 } }).toArray());
     const codes = new Map((await C('submissions').find({ application_id: { $in: applications.map(a => a._id) }, submitted_at: { $ne: null } }, { projection: { application_id: 1, submission_code: 1 } }).toArray()).map(x => [x.application_id, x.submission_code]));
     return {
+      history: await entries(id),
       challenge: challengeResponse(row), company: { id: row.company_id, name: company?.company_name ?? null },
       students: applications.map(a => ({ applicationId: a._id, student: { id: a.student_id, name: students.get(a.student_id)?.full_name ?? null }, status: a.status, submissionId: codes.get(a._id) ?? null })),
     };
@@ -202,9 +204,10 @@ export function recordLoaders(conn) {
         previousValue: auditValue(x.previous_value, drop), newValue: auditValue(x.new_value, drop) };
     });
   }
+  // An application with nothing submitted still has a history; it is named by its application ID.
   async function history(reference) {
-    const found = await submitted(reference);
-    return found && { submissionId: found.row.submission_code ?? null, applicationId: found.application._id, entries: await entries(found.application._id) };
+    const found = await submitted(reference), application = found?.application ?? await C('applications').findOne({ _id: reference });
+    return application && { submissionId: found?.row.submission_code ?? null, applicationId: application._id, entries: await entries(application._id) };
   }
 
   async function submissionFile(reference) {

@@ -52,6 +52,26 @@ test('support reads challenges, submissions, evaluations and history without int
   assert.deepEqual(history.entries.map(e => [e.action, e.actorRole, e.at]), [['application.status', 'admin', f.at(6)], ['osf_evaluation.save', 'admin', f.at(9)], ['shortlist.rank_override', 'admin', f.at(10)]]);
   assert.deepEqual([history.entries[0].previousValue, history.entries[0].newValue.status, history.entries[0].adminRole, history.entries[2].newValue], [{ status: 'SUBMITTED', statusChangedAt: f.at(5) }, 'UNDER_REVIEW', 'SUPER_ADMIN', { rank: 2 }]);
 
+  // History does not need submitted work, and challenge and account status changes are listed with their records.
+  await db.collection('applications').insertOne({ _id: `idle-${f.application}`, challenge_id: f.challenge, student_id: 'idle-student', status: 'EXPIRED' });
+  await db.collection('audit_logs').insertOne({ _id: `idle-log-${f.application}`, action: 'application.status', actor_role: 'system', actor_id: 'deadline', resource_id: `idle-${f.application}`, created_at: f.at(4), previous_value: { status: 'IN_PROGRESS' }, new_value: { status: 'EXPIRED' } });
+  const idle = await get(`/support/submissions/idle-${f.application}/history`);
+  assert.deepEqual([idle.submissionId, idle.entries.map(e => [e.actorRole, e.newValue.status])], [null, [['system', 'EXPIRED']]]);
+  await db.collection('audit_logs').insertMany([['student.status', f.account, 'SUSPENDED'], ['challenge.admin_close', f.challenge, 'CLOSED']].map(([action, resource_id, status]) =>
+    ({ _id: `${action}-${resource_id}`, action, actor_role: 'admin', actor_id: f.admin, resource_id, created_at: f.at(14), new_value: { status } })));
+  assert.deepEqual((await get(`/support/students/${f.student}`)).student.accountHistory.map(e => [e.action, e.adminRole]), [['student.status', 'SUPER_ADMIN']]);
+  assert.deepEqual((await get(`/support/challenges/${f.challenge}`)).history.map(e => e.newValue.status), ['CLOSED']);
+
+  // A draft archived without ever being published stays restricted everywhere; one that was published does not.
+  await db.collection('challenges').insertMany([
+    { _id: 'binned', company_id: f.company, role_title: 'Binned draft', status: 'ARCHIVED', status_revision: 1 },
+    { _id: 'retired', company_id: f.company, role_title: 'Retired challenge', status: 'ARCHIVED', status_revision: 2 },
+  ]);
+  assert.equal((await get('/support/challenges/binned', 403)).code, 'RESTRICTED');
+  assert.equal((await get('/support/challenges/retired')).challenge.roleTitle, 'Retired challenge');
+  assert.deepEqual((await get('/support/search?q=Binned')).results.challenges, []);
+  assert.deepEqual((await get(`/support/companies/${f.company}`)).company.publishedChallenges.map(c => c.roleTitle).sort(), ['Retired challenge', 'Workflow challenge']);
+
   // Missing and restricted records are told apart.
   await db.collection('challenges').insertOne({ _id: 'draft-two', company_id: f.company, role_title: 'Hidden draft', status: 'DRAFT' });
   assert.equal((await get('/support/challenges/draft-two', 403)).code, 'RESTRICTED');

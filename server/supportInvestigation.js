@@ -3,7 +3,7 @@ import { InputError } from './validation.js';
 import { ADMIN_ROLES } from './governance.js';
 import { COMPANY_STAGE_STATUSES, OSF_STAGE_STATUSES, STATUS_LABELS, STATUS_TRANSITIONS } from './applicationStatus.js';
 import { openFor } from './crossQuestions.js';
-import { isExpiredChallenge } from './workflowRules.js';
+import { effectiveDeadline } from './workflowRules.js';
 import { submissionWork } from './platform.js';
 import { submissionView } from './osfEvaluation.js';
 import { contactRequestView } from './contactRequests.js';
@@ -30,6 +30,14 @@ function missingFields(submission, allowsTeam) {
   catch (error) { return Object.keys(error.fields ?? {}).filter(key => REQUIRED_WORK.includes(key)); }
 }
 
+// The deadline an unsubmitted application has missed, if it has missed one: the student's own task deadline, else
+// the challenge's. A suspended challenge is frozen and its deadlines are moved on resume.
+function lapsedDeadline(application, challenge) {
+  if (!challenge || challenge.status === 'SUSPENDED') return null;
+  const at = effectiveDeadline(application, challenge) ?? challenge.overall_deadline ?? null;
+  return application.status === 'EXPIRED' || Date.parse(at) <= Date.now() ? { at } : null;
+}
+
 // The first thing in the recorded history that the status machine says cannot have happened.
 function historyProblem(application) {
   const steps = application.status_history ?? [];
@@ -48,11 +56,15 @@ export function findings({ request, links, application, challenge, submission, e
   }
   if (!application) return out;
   const own = { type: 'application', id: application._id }, work = submission && { type: 'submission', id: submission.submission_code ?? submission._id };
+  const disagreeing = [['student', request.student_id, application.student_id], ['challenge', request.challenge_id, application.challenge_id], ['company', request.company_id, challenge?.company_id]]
+    .filter(([key, named, actual]) => named && actual && named !== actual && links[key].state !== 'NOT_FOUND').map(([key]) => key);
+  if (disagreeing.length) add('INCONSISTENT_STATUS', 'REQUEST_LINKS_DISAGREE', `The request names a different ${disagreeing.join(' and ')} from the one its submission or application belongs to. The records shown are the application's.`, { type: 'contact_request', id: request._id }, request.created_at);
 
   if (!submission && NEEDS_WORK.includes(application.status)) add('INCONSISTENT_STATUS', 'STATUS_WITHOUT_SUBMISSION', `The status is ${label(application.status)}, but no work was ever submitted.`, own, application.status_changed_at);
   else if (submission && BEFORE_WORK.includes(application.status)) add('INCONSISTENT_STATUS', 'SUBMISSION_WITH_EARLIER_STATUS', `Work was submitted, but the status is still ${label(application.status)}.`, own, submission.submitted_at);
   else if (!submission && AWAITING_WORK.includes(application.status)) {
-    if (challenge && isExpiredChallenge(challenge)) add('EXPIRED_DEADLINE', 'DEADLINE_PASSED_WITHOUT_SUBMISSION', 'The challenge deadline passed and no work was submitted.', own, challenge.overall_deadline);
+    const lapsed = lapsedDeadline(application, challenge);
+    if (lapsed) add('EXPIRED_DEADLINE', 'DEADLINE_PASSED_WITHOUT_SUBMISSION', 'The deadline for this task passed and no work was submitted.', own, lapsed.at);
     else add('MISSING_LINK', 'APPLICATION_WITHOUT_SUBMISSION', 'No work has been submitted for this application.', own, application.applied_at);
   }
 
@@ -69,24 +81,29 @@ export function findings({ request, links, application, challenge, submission, e
   }
 
   // openFor() decides whether a round can still be answered; asked of each round on its own, that is its deadline.
+  // A round OSF ended before its deadline was not the student's to miss.
+  const closedByOsf = round => history.some(step => step.from === 'CROSS_QUESTIONING' && step.at >= round.created_at && step.at < round.response_deadline);
   for (const round of rounds) {
-    if (!round.submitted_at && !openFor(round, { status: 'CROSS_QUESTIONING' }, round.round)) add('EXPIRED_DEADLINE', 'CROSS_QUESTIONS_UNANSWERED', `Cross-question round ${round.round} passed its response deadline with no answer.`, { type: 'cross_question', id: round._id }, round.response_deadline);
+    if (!round.submitted_at && !closedByOsf(round) && !openFor(round, { status: 'CROSS_QUESTIONING' }, round.round)) add('EXPIRED_DEADLINE', 'CROSS_QUESTIONS_UNANSWERED', `Cross-question round ${round.round} passed its response deadline with no answer.`, { type: 'cross_question', id: round._id }, round.response_deadline);
   }
 
-  const missing = submission ? missingFields(submission, Boolean(challenge?.allows_team)) : [];
+  // The team setting can change after work is handed in; a challenge edited since then cannot show what was required.
+  const missing = submission ? missingFields(submission, Boolean(challenge?.allows_team) && !(challenge.updated_at > submission.submitted_at)) : [];
   if (missing.length) add('INCOMPLETE_RECORD', 'SUBMISSION_FIELDS_MISSING', `The submitted work is missing: ${missing.join(', ')}.`, work, submission.submitted_at);
   return out;
 }
 
 // Who follows up, read from the record's own state. The admin roles are those the Admin Panel allows to act on it.
-export function followUp({ application, rounds, company }) {
+export function followUp({ application, challenge, rounds, company }) {
   const step = (stage, owner, adminRoles, basis) => ({ stage, owner, adminRoles: [...adminRoles], basis });
   if (!application) {
     const approval = company?.approval.status;
     return approval && approval !== 'APPROVED' ? step('COMPANY_APPROVAL', 'OSF', DECIDERS, `Company approval status ${approval}`) : step('UNDETERMINED', null, [], 'No application is linked to this request');
   }
   const { status } = application, basis = `Application status ${status}`;
-  if (['PENDING', 'ACCEPTED', 'IN_PROGRESS'].includes(status)) return step('STUDENT_WORK', 'STUDENT', [], basis);
+  if (['PENDING', 'ACCEPTED', 'IN_PROGRESS'].includes(status)) {
+    return status !== 'PENDING' && lapsedDeadline(application, challenge) ? step('CLOSED', 'OSF', DECIDERS, `${basis}, task deadline passed`) : step('STUDENT_WORK', 'STUDENT', [], basis);
+  }
   if (['SUBMITTED', 'UNDER_REVIEW'].includes(status)) return step('OSF_EVALUATION', 'OSF', ADMIN_ROLES, basis);
   if (status === 'CROSS_QUESTIONING') {
     const latest = rounds.at(-1), waiting = latest && !latest.submitted_at && openFor(latest, application, latest.round);
@@ -112,12 +129,12 @@ export function createSupportInvestigationRouter({ conn, supportAuth, recordView
 
   async function investigate(request) {
     const links = (await linkResolver(conn.db, [request]))(request), application = await subject(request, links);
-    // A named link wins; the application, then the requester, fill what the request did not name.
+    // The application's own records win, so one view never mixes two; then the named links; then the requester.
     const resolved = key => links[key].state === 'RESOLVED' ? links[key].id : null;
-    const challengeId = resolved('challenge') ?? application?.challenge_id ?? (links.challenge.state === 'RESTRICTED' ? links.challenge.id : null);
+    const challengeId = application?.challenge_id ?? resolved('challenge') ?? (links.challenge.state === 'RESTRICTED' ? links.challenge.id : null);
     const challengeRow = challengeId ? await C('challenges').findOne({ _id: challengeId }) : null;
-    const studentId = resolved('student') ?? application?.student_id ?? (request.requester_type === 'STUDENT' ? links.requester.id : null);
-    const companyId = resolved('company') ?? (request.requester_type === 'COMPANY' ? links.requester.id : null) ?? challengeRow?.company_id ?? null;
+    const studentId = application?.student_id ?? resolved('student') ?? (request.requester_type === 'STUDENT' ? links.requester.id : null);
+    const companyId = (application ? challengeRow?.company_id : null) ?? resolved('company') ?? (request.requester_type === 'COMPANY' ? links.requester.id : null) ?? challengeRow?.company_id ?? null;
 
     const [student, company, challenge, submitted, evaluation, rounds, submissionRow, score, entries] = await Promise.all([
       studentId ? load.student(studentId) : null,
@@ -147,19 +164,19 @@ export function createSupportInvestigationRouter({ conn, supportAuth, recordView
     return {
       requestId: request._id,
       requester: section('contact_request', request._id, request.created_at, { ...contactRequestView(request), links }),
-      student: student && section('student', studentId, student.updatedAt, { profile: student.profile, account: student.account }),
+      student: student && section('student', studentId, student.updatedAt, { profile: student.profile, account: student.account, accountHistory: student.accountHistory }),
       // The student's notifications about this application are part of its timeline below.
       company: company && section('company', companyId, company.approval.changedAt ?? company.profile.registeredAt, { profile: company.profile, approval: company.approval }),
       challenge: challengeRow && (isRestrictedChallenge(challengeRow) ? section('challenge', challengeId, null, { state: 'RESTRICTED' })
         : section('challenge', challengeId, challengeRow.updated_at ?? challengeRow.created_at, { challenge: challenge.challenge, company: challenge.company })),
       application: application && section('application', application._id, application.status_changed_at ?? application.applied_at, {
         status: application.status, statusLabel: label(application.status), appliedAt: application.applied_at ?? null, startedAt: application.started_at ?? null,
-        individualDeadline: application.individual_deadline ?? null, statusChangedAt: application.status_changed_at ?? null }),
+        individualDeadline: effectiveDeadline(application, challengeRow), statusChangedAt: application.status_changed_at ?? null }),
       submission: submitted && section('submission', submitted.submissionId, submissionRow.submitted_at, submitted),
       evaluation: evaluation && score ? section('osf_evaluation', application._id, score.evaluated_at, evaluation) : null,
       timeline,
       findings: findings({ request, links, application, challenge: challengeRow, submission: submissionRow, evaluation: score, rounds, entries }),
-      followUp: followUp({ application, rounds, company }),
+      followUp: followUp({ application, challenge: challengeRow, rounds, company }),
     };
   }
 
