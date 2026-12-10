@@ -148,3 +148,13 @@ Item6: GET `/api/policies` reads docs/POLICIES.md and returns current release ve
 | GET | `/api/admin/challenges/:id/shortlist` | `server/shortlist.js` |
 | POST | `/api/admin/challenges/:id/shortlist` | `server/shortlist.js` |
 | POST | `/api/admin/applications/:id/company-stage` | `server/companyStage.js` |
+| POST | `/api/student/contact-requests` | `server/contactRequests.js` |
+| GET | `/api/student/contact-requests` | `server/contactRequests.js` |
+| PUT | `/api/student/contact-requests/:id/attachment` | `server/contactRequests.js` |
+| POST | `/api/company/contact-requests` | `server/contactRequests.js` |
+| GET | `/api/company/contact-requests` | `server/contactRequests.js` |
+| PUT | `/api/company/contact-requests/:id/attachment` | `server/contactRequests.js` |
+| POST | `/api/support/auth/login` | `server/support.js` |
+| POST | `/api/support/auth/login/verify-2fa` | `server/support.js` |
+| GET | `/api/support/auth/session` | `server/support.js` |
+| POST | `/api/support/auth/logout` | `server/support.js` |

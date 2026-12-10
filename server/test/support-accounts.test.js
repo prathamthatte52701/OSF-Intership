@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { skip } from '../testSupport/mongo.js';
@@ -31,6 +33,12 @@ test('the development script creates two support accounts that can sign in', { s
     const session = await api('/support/auth/session', { cookie: login.setCookie.split(';')[0] });
     assert.deepEqual([session.status, session.body.email, session.body.name], [200, email, name]);
   }
+
+  // A mistyped flag stops the script before it connects; it never becomes the full reset.
+  const script = fileURLToPath(new URL('../scripts/development-data.js', import.meta.url));
+  const typo = spawnSync(process.execPath, [script, '--database=unidentified', '--execute', '--support-account'], { encoding: 'utf8' });
+  assert.notEqual(typo.status, 0);
+  assert.match(typo.stderr, /Unknown argument: --support-account\./);
 
   // The development-database guard: an unknown name, production, or a taken email change nothing.
   const elsewhere = { ...conn, db: { databaseName: 'live', collection: name => db.collection(name) } };

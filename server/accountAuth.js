@@ -59,7 +59,8 @@ export function createAccountAuth({ conn, governance: g, sendCode, realm, sessio
     failedLoginLimiter.reset(req, key);
     const token = newSecret(), expires = Date.now() + sessionPolicy(realm, challenge.remember_me).seconds * 1000;
     await g.transaction(async opts => {
-      const user = await collection('admin_users').findOne({ _id: challenge.admin_id, account_status: 'ACTIVE', two_factor_enabled: true }, opts);
+      // A write, not a read: a concurrent role change or deactivation then conflicts and this retries against it.
+      const user = await collection('admin_users').findOneAndUpdate({ _id: challenge.admin_id, account_status: 'ACTIVE', two_factor_enabled: true }, { $inc: { login_revision: 1 } }, { ...opts, returnDocument: 'after' });
       if (!user) throw new InputError('Credentials changed. Sign in again.', 401);
       // Both sign-in pages store challenges in one collection, so the role is checked here as well.
       if (!allows(user)) throw denied();

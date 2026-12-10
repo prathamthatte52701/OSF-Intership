@@ -87,6 +87,9 @@ export async function installSupportAccounts(conn,{password}){
   return created;
 }
 async function main(){
+  // A mistyped flag must never fall through to the destructive reset.
+  const unknown=process.argv.slice(2).filter(a=>!a.startsWith('--database=')&&a!=='--execute'&&a!=='--support-accounts');
+  if(unknown.length)throw new Error(`Unknown argument: ${unknown.join(' ')}. No data changed.`);
   const name=process.argv.find(a=>a.startsWith('--database='))?.slice(11);if(!name||!process.argv.includes('--execute')){console.log('Dry run only. Specify --database=<verified-development-db> --execute to back up and replace OSF development fixtures, or add --support-accounts to only add the two Support Investigator accounts.');return;}
   if(process.env.NODE_ENV==='production')throw new Error('Refusing production reset.');
   if(process.argv.includes('--support-accounts')){const target=await connectMongo({dbName:name});try{const created=await installSupportAccounts(target,{password:await sharedDevelopmentPassword()});console.log(JSON.stringify({database:name,created,alreadyPresent:SUPPORT_ACCOUNTS.length-created.length}));}finally{await target.close();}return;}

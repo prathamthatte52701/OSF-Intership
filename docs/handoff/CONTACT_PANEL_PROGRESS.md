@@ -15,7 +15,7 @@ Test command: `npm test --workspace @osf/server` (local replica set; on this mac
 | 2 | Support Investigator role, read-only lock | DONE |
 | 3 | Internal evaluator notes hidden by default | DONE |
 | 4 | Demo investigator accounts | DONE |
-| 5 | Verification pass | TODO |
+| 5 | Verification pass | DONE |
 
 ## Item 1 — Contact request records and submission routes (DONE)
 
@@ -102,3 +102,255 @@ were then signed in through `/support/auth/login` against that database (200, se
   terminal output. It was not written to any tracked file.
 
 Test result: full server suite 247 passed, 0 failed, 0 skipped.
+
+## Item 5 — Verification pass (DONE)
+
+- §2, §6, §7 re-read against the code. Every write route is refused to the role; the namespace is read-only apart
+  from its own session routes; there is no export or download route; sessions are individual, HttpOnly,
+  non-persistent, four hours. §7's audit of access to sensitive records has nothing to record yet: no support route
+  reads platform records until the next loop, which must add that audit with the reads.
+- Default deny is a test, not a one-off check: `server/test/support-default-deny.test.js` probes all 188
+  registered routes with a support session and with a forged admin session. No non-GET route is reachable by the role
+  except `POST /support/auth/logout`; the other support auth writes are the sign-in routes.
+- A separate read-only review (access control, specification match, regressions) found no way past the lock.
+  Fixed from it: the 2FA step now writes the account row, so a role change in the same instant cannot yield a
+  session for the old role; the development script now rejects unknown arguments, so a mistyped
+  `--support-accounts` cannot become the full reset.
+- Builds: `npm run build` (public and admin) passed.
+- Final test run: 248 passed, 0 failed, 0 skipped.
+
+## Open points for the product owner and the frontend loop
+
+1. Admin Panel screens were not touched (backend only). The "Assign evaluator" dropdown and filter now list the two
+   support accounts, and choosing one fails with 409. "Edit role" on a support account shows EVALUATOR because the
+   list lacks the new role. Both need a small `.jsx` change.
+2. A student can link a challenge or company only after applying to it. A student who could not accept a challenge
+   has to describe it in the text. Say so if published challenges should be linkable.
+3. The optional email code works for support accounts but no screen or route switches it on for them.
+4. A student with no saved profile is recorded without a requester name (the email is still recorded).
+5. The support panel's sign-in origin: see Item 2.
+
+## Route access table
+
+### Reachable by a Support Investigator session (2)
+
+Its own session: read it, or end it.
+
+```
+GET /support/auth/session
+POST /support/auth/logout
+```
+
+### Public, no sign-in (27)
+
+Open to any anonymous visitor. A support session adds nothing: none of these reads the support cookie to decide access.
+
+```
+GET /challenges
+GET /challenges/:id
+GET /health
+GET /policies
+GET /registration-options
+POST /admin/auth/login
+POST /admin/auth/login/verify-2fa
+POST /auth/forgot-password
+POST /auth/login
+POST /auth/logout
+POST /auth/resend-password-setup
+POST /auth/reset-password
+POST /auth/setup-password
+POST /registration-logo
+POST /registrations
+POST /registrations/:id/resend-otp
+POST /registrations/:id/resend-setup
+POST /registrations/:id/verify-email
+POST /student/auth/forgot-password
+POST /student/auth/login
+POST /student/auth/logout
+POST /student/auth/register
+POST /student/auth/resend-otp
+POST /student/auth/reset-password
+POST /student/auth/verify-email
+POST /support/auth/login
+POST /support/auth/login/verify-2fa
+```
+
+### Refused: Admin Panel routes (403 with a support cookie, 403 with a forged admin session) (59)
+
+The role is not in `ADMIN_ROLES`, and a support cookie is not an admin session.
+
+```
+DELETE /admin/auth/sessions/:id
+GET /admin/applications
+GET /admin/applications/:id
+GET /admin/audit-logs
+GET /admin/audit-logs/export.csv
+GET /admin/auth/sessions
+GET /admin/challenges
+GET /admin/challenges/:id/osf-rubric
+GET /admin/challenges/:id/shortlist
+GET /admin/companies
+GET /admin/companies/:id
+GET /admin/companies/:id/logo
+GET /admin/company-evaluations
+GET /admin/dashboard
+GET /admin/dashboard/evaluation-overview
+GET /admin/evaluations
+GET /admin/evaluations/:id
+GET /admin/evaluations/:id/file
+GET /admin/evaluations/:id/student
+GET /admin/evaluations/export.csv
+GET /admin/export/applications.csv
+GET /admin/export/challenges.csv
+GET /admin/notifications
+GET /admin/notifications/unread-count
+GET /admin/private-data-requests
+GET /admin/settings
+GET /admin/students
+GET /admin/users
+POST /admin/applications/:id/company-stage
+POST /admin/applications/:id/status
+POST /admin/auth/change-password
+POST /admin/auth/logout
+POST /admin/auth/logout-all
+POST /admin/auth/two-factor/confirm
+POST /admin/auth/two-factor/request
+POST /admin/challenges/:id/close
+POST /admin/challenges/:id/shortlist
+POST /admin/companies/:id/approval
+POST /admin/companies/:id/challenges/:challengeId/resume
+POST /admin/evaluations/:id/feedback/publish
+POST /admin/evaluations/:id/open
+POST /admin/evaluations/:id/questions
+POST /admin/evaluations/:id/questions/:round/reviewed
+POST /admin/evaluations/assign
+POST /admin/notifications/:id/read
+POST /admin/notifications/read-all
+POST /admin/private-data-requests/:id/approve
+POST /admin/private-data-requests/:id/deny
+POST /admin/private-data-requests/:id/request-consent
+POST /admin/students/:id/status
+POST /admin/users
+POST /admin/users/:id/deactivate
+PUT /admin/challenges/:id/osf-rubric
+PUT /admin/evaluations/:id
+PUT /admin/evaluations/:id/assignee
+PUT /admin/evaluations/:id/questions/:round
+PUT /admin/evaluations/:id/questions/:round/deadline
+PUT /admin/evaluations/:id/rank-override
+PUT /admin/users/:id/role
+```
+
+### Refused: company and student routes (401) (99)
+
+They need a company or student session, which a support account does not have.
+
+```
+DELETE /company/assessments/:id/questions/:questionId
+DELETE /company/saved-students/:studentId
+DELETE /student/projects/:id
+GET /auth/session
+GET /company/applications/:id
+GET /company/applications/:id/evaluation
+GET /company/applications/:id/file
+GET /company/applications/:id/student
+GET /company/applications/:id/submission
+GET /company/approval
+GET /company/assessment-attempts/:id
+GET /company/assessments
+GET /company/assessments/:id/attempts
+GET /company/challenges
+GET /company/challenges/:id
+GET /company/challenges/:id/applications
+GET /company/challenges/:id/rankings
+GET /company/challenges/:id/results.csv
+GET /company/contact-requests
+GET /company/dashboard
+GET /company/logo
+GET /company/notifications
+GET /company/notifications/unread-count
+GET /company/private-data-requests
+GET /company/private-data-requests/:id/data
+GET /company/profile
+GET /company/saved-students
+GET /company/talent
+GET /company/talent/:id
+GET /student/applications
+GET /student/applications/:id/feedback
+GET /student/applications/:id/file
+GET /student/applications/:id/questions
+GET /student/applications/:id/submission
+GET /student/applications/:id/submission/versions
+GET /student/assessment-attempts
+GET /student/assessment-attempts/:id
+GET /student/assessments
+GET /student/assessments/:id
+GET /student/auth/session
+GET /student/challenges/:id/eligibility
+GET /student/contact-requests
+GET /student/dashboard
+GET /student/notifications
+GET /student/notifications/unread-count
+GET /student/private-data-requests
+GET /student/profile
+GET /students/:id
+POST /auth/change-password
+POST /auth/logout-all
+POST /company/applications/:id/decision
+POST /company/applications/:id/evaluation/publish
+POST /company/approval/resubmit
+POST /company/assessments
+POST /company/assessments/:id/close
+POST /company/assessments/:id/publish
+POST /company/assessments/:id/questions
+POST /company/challenges
+POST /company/challenges/:id/announcements
+POST /company/challenges/:id/archive
+POST /company/challenges/:id/close
+POST /company/challenges/:id/extend-deadline
+POST /company/challenges/:id/pause
+POST /company/challenges/:id/publish
+POST /company/challenges/:id/resume
+POST /company/contact-requests
+POST /company/notifications/:id/read
+POST /company/notifications/read-all
+POST /company/private-data-requests
+POST /company/profile
+POST /company/saved-students/:studentId
+POST /student/applications/:id/start
+POST /student/applications/:id/withdraw
+POST /student/assessments/:id/attempts
+POST /student/auth/change-password
+POST /student/auth/logout-all
+POST /student/challenges/:id/accept
+POST /student/contact-requests
+POST /student/notifications/:id/read
+POST /student/notifications/read-all
+POST /student/private-data-requests/:id/consent
+POST /student/private-data-requests/:id/withdraw
+POST /student/projects
+PUT /company/applications/:id/evaluation
+PUT /company/assessment-attempts/:id/evaluation
+PUT /company/assessments/:id
+PUT /company/assessments/:id/questions/:questionId
+PUT /company/challenges/:id
+PUT /company/contact-requests/:id/attachment
+PUT /company/logo
+PUT /company/registration
+PUT /student/applications/:id/draft
+PUT /student/applications/:id/file
+PUT /student/applications/:id/questions/:round
+PUT /student/applications/:id/submission
+PUT /student/assessment-attempts/:id/answers
+PUT /student/contact-requests/:id/attachment
+PUT /student/profile
+PUT /student/projects/:id
+```
+
+### Refused: admin session probe (401 with a support cookie, 403 with a forged admin session) (1)
+
+Stays 401 so the admin portal shows its sign-in page.
+
+```
+GET /admin/auth/session
+```

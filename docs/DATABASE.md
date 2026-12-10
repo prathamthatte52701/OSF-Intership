@@ -7,7 +7,9 @@ MongoDB is the only database. `server/repositories/mongo/ensureIndexes.js` creat
 | companies, users | Email-case-insensitive uniqueness; one company user; separate email and approval states; approval/date and duplicate-name indexes |
 | otp_challenges, student_otp_challenges | One challenge per account; HMAC hashes, expiry and attempt checks on reads |
 | sessions, student_sessions, admin_sessions | Unique token hashes, TTL expiry dates; ownership indexes; expiration enforced before TTL deletion |
-| admin_users, bootstrap_locks | Unique admin email; first-admin lock; no public registration |
+| admin_users, bootstrap_locks | Unique admin email; first-admin lock; no public registration; role `SUPPORT_INVESTIGATOR` is read-only and outside the Admin Panel |
+| support_sessions | Same unique token hash, TTL and owner indexes as admin_sessions |
+| contact_requests | Student/company support requests; session-derived requester and email; optional owned record links; one attachment; time, requester and link indexes; no status and no edit route |
 | students, student_skills, student_projects | One profile per account; unique student/skill case-insensitively; ordered project access |
 | challenges | Company/date index, status/application-window index; embedded required skills and immutable-after-participation rubric; capacity counter and operation revision |
 | applications | Unique challenge/student; student/challenge history and deadline indexes; acceptance, explicit start and backend deadline |
