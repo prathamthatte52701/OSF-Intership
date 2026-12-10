@@ -5,7 +5,8 @@ import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import {BSON} from 'mongodb';
 import {connectMongo} from '../repositories/mongo/connect.js';
 import {createMongoRepositories} from '../repositories/mongo/index.js';
-import {newId,newUserId,hashPassword} from '../security.js';
+import {newId,newUserId,hashPassword,validatePassword} from '../security.js';
+import {SUPPORT_ROLE} from '../roles.js';
 import {generatePassword} from './seed-demo.js';
 import {registrationV2,POLICIES,COMPANY_SIZES} from '../registration.js';
 import {validateRegistration} from '../validation.js';
@@ -15,13 +16,15 @@ const legacyCompanies=['NimbusLoop Technologies','Kiranaflow Labs','GreenGrid En
 const legacyStudents=['Ananya Verma','Rahul Deshmukh','Sneha Nair','Mohit Agarwal','Priya Rao'];
 const ownedCollections=['companies','users','otp_challenges','sessions','student_users','student_otp_challenges','student_sessions','students','student_skills','student_projects','challenges','applications','submissions','submission_files','evaluations','saved_students','skill_assessments','skill_assessment_questions','skill_assessment_attempts','admin_users','admin_sessions','approval_history','audit_logs','notifications','private_data_requests','private_data_grants','announcements','registration_logos','company_logos','company_password_resets','bootstrap_locks','development_metadata','contact_requests','support_sessions'];
 const slug=s=>s.toLowerCase().replace(/[^a-z]+/g,'');
+const isDevelopmentName=name=>/^osf_(dev|demo|test)_[a-zA-Z0-9_-]+$/.test(name);
+const developmentMarker=db=>db.collection('development_metadata').findOne({_id:'osf-development',repository:'prathamthatte52701/OSF-Intership'});
 export async function identifyDevelopmentDatabase(conn){
   if(process.env.NODE_ENV==='production')throw new Error('Production data must never be reset.');
   const db=conn.db,name=db.databaseName;
-  const marker=await db.collection('development_metadata').findOne({_id:'osf-development',repository:'prathamthatte52701/OSF-Intership'});
+  const marker=await developmentMarker(db);
   const co=await db.collection('companies').find({},{projection:{company_name:1,email:1}}).toArray(),students=await db.collection('students').find({},{projection:{full_name:1}}).toArray(),users=await db.collection('student_users').find({},{projection:{email:1}}).toArray();
   const legacy=co.length===5&&co.every(c=>legacyCompanies.includes(c.company_name)&&c.email===`hr@${slug(c.company_name)}.test`)&&students.length===5&&students.every(s=>legacyStudents.includes(s.full_name))&&users.length===5&&users.every(u=>legacyStudents.some(n=>u.email===`${slug(n)}@student.test`));
-  const named=/^osf_(dev|demo|test)_[a-zA-Z0-9_-]+$/.test(name);
+  const named=isDevelopmentName(name);
   if(!(named||name==='test'&&(marker||legacy)))throw new Error('Target is not a positively identified OSF development database. No data changed.');
   const names=(await db.listCollections({},{nameOnly:true}).toArray()).map(x=>x.name).filter(n=>!n.startsWith('system.'));
   for(const n of names)if(!ownedCollections.includes(n)&&await db.collection(n).countDocuments({}))throw new Error('Unrelated data exists in this database. No data changed.');
@@ -54,9 +57,39 @@ export async function installDevelopmentFixtures(conn){
   const session=conn.client.startSession();try{await session.withTransaction(async()=>{for(const n of ownedCollections)await conn.db.collection(n).deleteMany({},{session});for(const [n,docs]of Object.entries(data))if(docs.length)await conn.db.collection(n).insertMany(docs,{session});});}finally{await session.endSession();}
   return credentials;
 }
+// Two accounts, so the access trail can tell two investigators apart.
+export const SUPPORT_ACCOUNTS=Object.freeze([{name:'Nisha Menon',email:'nisha.menon@support.osf-demo.test'},{name:'Farhan Sheikh',email:'farhan.sheikh@support.osf-demo.test'}]);
+// The shared local password lives only in the ignored credentials file in the repository root.
+export async function sharedDevelopmentPassword(file=resolve(root,'DEMO_ACCOUNTS.md')){
+  const found=(await readFile(file,'utf8')).match(/^## Shared demo password\s+`([^`\r\n]+)`/m);if(!found)throw new Error('No shared password found in the credentials file.');return found[1];
+}
+// Insert-only: nothing is updated or removed, so the reset's unrelated-data sweep does not apply. The target must
+// still be a positively identified development database, and never production.
+export async function installSupportAccounts(conn,{password}){
+  if(process.env.NODE_ENV==='production')throw new Error('Refusing to add development accounts in production.');
+  const db=conn.db;
+  if(!(isDevelopmentName(db.databaseName)||db.databaseName==='test'&&await developmentMarker(db)))throw new Error('Target is not a positively identified OSF development database. No data changed.');
+  if(!conn.supportsTransactions)throw new Error('Account creation requires a replica set.');
+  if(!validatePassword(password))throw new Error('The shared password does not meet the password rules.');
+  const password_hash=await hashPassword(password),ts=new Date().toISOString(),created=[];
+  const session=conn.client.startSession();
+  try{await session.withTransaction(async()=>{
+    created.length=0;
+    for(const {name,email} of SUPPORT_ACCOUNTS){
+      const found=await db.collection('admin_users').findOne({email},{session});
+      if(found){if(found.role!==SUPPORT_ROLE)throw new Error('An account with this email exists with another role. No data changed.');continue;}
+      const id=newId();
+      await db.collection('admin_users').insertOne({_id:id,email,full_name:name,password_hash,role:SUPPORT_ROLE,account_status:'ACTIVE',two_factor_enabled:false,created_at:ts,fixture_kind:'development'},{session});
+      await db.collection('audit_logs').insertOne({_id:newId(),actor_role:'cli',actor_id:'local-operator',action:'development.support_account.create',resource_id:id,created_at:ts},{session});
+      created.push(email);
+    }
+  });}finally{await session.endSession();}
+  return created;
+}
 async function main(){
-  const name=process.argv.find(a=>a.startsWith('--database='))?.slice(11);if(!name||!process.argv.includes('--execute')){console.log('Dry run only. Specify --database=<verified-development-db> --execute to back up and replace OSF development fixtures.');return;}
+  const name=process.argv.find(a=>a.startsWith('--database='))?.slice(11);if(!name||!process.argv.includes('--execute')){console.log('Dry run only. Specify --database=<verified-development-db> --execute to back up and replace OSF development fixtures, or add --support-accounts to only add the two Support Investigator accounts.');return;}
   if(process.env.NODE_ENV==='production')throw new Error('Refusing production reset.');
+  if(process.argv.includes('--support-accounts')){const target=await connectMongo({dbName:name});try{const created=await installSupportAccounts(target,{password:await sharedDevelopmentPassword()});console.log(JSON.stringify({database:name,created,alreadyPresent:SUPPORT_ACCOUNTS.length-created.length}));}finally{await target.close();}return;}
   const conn=await connectMongo({dbName:name});try{const identity=await identifyDevelopmentDatabase(conn);const backup=await backupDevelopmentDatabase(conn,identity);await createMongoRepositories(conn);const credentials=await installDevelopmentFixtures(conn);const credentialPath=resolve(root,'server/data/development-credentials.json');await writeFile(credentialPath,JSON.stringify({database:name,generatedAt:new Date().toISOString(),accounts:credentials},null,2),{mode:0o600});const counts={companies:await conn.db.collection('companies').countDocuments({}),students:await conn.db.collection('student_users').countDocuments({}),admins:await conn.db.collection('admin_users').countDocuments({})};if(counts.companies!==3||counts.students!==3||counts.admins!==1)throw new Error('Final account-count verification failed.');console.log(JSON.stringify({database:name,identity:identity.identity,backup:backup.directory,counts,credentialsFile:credentialPath,indexesPreserved:true},null,2));}finally{await conn.close();}
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href)await main();

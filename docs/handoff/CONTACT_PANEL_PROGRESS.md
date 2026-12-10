@@ -14,7 +14,7 @@ Test command: `npm test --workspace @osf/server` (local replica set; on this mac
 | 1 | Contact request records and submission routes | DONE |
 | 2 | Support Investigator role, read-only lock | DONE |
 | 3 | Internal evaluator notes hidden by default | DONE |
-| 4 | Demo investigator accounts | TODO |
+| 4 | Demo investigator accounts | DONE |
 | 5 | Verification pass | TODO |
 
 ## Item 1 — Contact request records and submission routes (DONE)
@@ -83,3 +83,22 @@ candidate row (`candidateView` in `shortlist.js`). The Admin Panel callers opt i
   sample request in `SUPPORT_REQUESTS` (`server/test/internal-notes.test.js`).
 
 Test result: full server suite 246 passed, 0 failed, 0 skipped.
+
+## Item 4 — Demo investigator accounts and the credentials file (DONE)
+
+Built: `installSupportAccounts` in `server/scripts/development-data.js`, run with
+`--database=<db> --execute --support-accounts`. It only inserts, in one transaction, with `role`
+`SUPPORT_INVESTIGATOR`, `account_status` `ACTIVE` and two-factor off; running it twice adds nothing.
+
+Done on the `test` development database: two accounts, Nisha Menon and Farhan Sheikh. Their rows were appended to
+the ignored `DEMO_ACCOUNTS.md`; the shared password is read from that file and is in no tracked file. Both accounts
+were then signed in through `/support/auth/login` against that database (200, session 200) and refused by
+`/admin/auth/login` (403).
+
+- INTERPRETATION: the full reset refuses a database holding collections it does not list, and it deletes data. The
+  new path deletes nothing, so it keeps the same development-database identification (marker, or an `osf_*` test
+  name, never production) without the delete-protection sweep.
+- Note: while checking the credentials file layout, the shared local password was shown once in the agent's own
+  terminal output. It was not written to any tracked file.
+
+Test result: full server suite 247 passed, 0 failed, 0 skipped.
