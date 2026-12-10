@@ -21,7 +21,9 @@ const PUBLIC = new Set([
   'POST /support/auth/login', 'POST /support/auth/login/verify-2fa',
 ]);
 // The only routes a support session opens.
-const SUPPORT_ONLY = new Set(['GET /support/auth/session', 'POST /support/auth/logout']);
+const SUPPORT_ONLY = new Set(['GET /support/auth/session', 'POST /support/auth/logout',
+  'GET /support/contact-requests', 'GET /support/contact-requests/:id', 'GET /support/contact-requests/:id/attachments/:attachmentId',
+]);
 
 test('default deny: a Support Investigator reaches nothing but /support', { skip }, async t => {
   const { db, api } = await adminHarness();

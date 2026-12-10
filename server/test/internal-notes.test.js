@@ -21,6 +21,9 @@ const noteKeys = value => value && typeof value === 'object'
 // with a request that returns real records, so its response is checked for internal notes.
 const SUPPORT_REQUESTS = {
   '/support/auth/session': () => '/support/auth/session',
+  '/support/contact-requests': () => '/support/contact-requests',
+  '/support/contact-requests/:id': s => `/support/contact-requests/${s.request}`,
+  '/support/contact-requests/:id/attachments/:attachmentId': s => `/support/contact-requests/${s.request}/attachments/${s.attachment}`,
 };
 
 test('internal notes are opt-in and never reach the support namespace', { skip }, async t => {
@@ -71,14 +74,25 @@ test('internal notes are opt-in and never reach the support namespace', { skip }
     const secret = `Aa1!${randomBytes(18).toString('base64url')}`, email = `${newId()}@example.test`;
     await db.collection('admin_users').insertOne({ _id: newId(), email, role: 'SUPPORT_INVESTIGATOR', account_status: 'ACTIVE', password_hash: await hashPassword(secret) });
     const cookie = (await api('/support/auth/login', { method: 'POST', body: { email, password: secret } })).setCookie.split(';')[0];
+    // Real records behind every route: a contact request that links them all, with an attachment.
+    const seeded = { ...f };
+    const request = await api('/student/contact-requests', { method: 'POST', cookie: f.studentCookie, body: { subject: 'Review question', description: 'Where is my result?', studentId: f.student, companyId: f.company, challengeId: f.challenge, submissionId: 'OSF-NOTES001' } });
+    assert.equal(request.status, 201, request.text);
+    seeded.request = request.body.request.id;
+    const upload = await api(`/student/contact-requests/${seeded.request}/attachment`, { method: 'PUT', cookie: f.studentCookie, headers: { 'content-type': 'text/plain', 'x-file-name': 'note.txt' }, rawBody: Buffer.from('attached text') });
+    assert.equal(upload.status, 201, upload.text);
+    seeded.attachment = upload.body.attachment.id;
+    const { removeUpload } = await import('../platform.js');
+
     const { app } = await import('../index.js');
     const reads = registeredRoutes(app).filter(r => r.method === 'GET' && /^\/support(\/|$)/i.test(r.path)).map(r => r.path);
     assert.deepEqual(reads.filter(path => !SUPPORT_REQUESTS[path]), [], 'add each new support route to SUPPORT_REQUESTS');
     for (const path of reads) {
-      const response = await api(SUPPORT_REQUESTS[path](f), { cookie });
+      const response = await api(SUPPORT_REQUESTS[path](seeded), { cookie });
       assert.equal(response.status, 200, `${path}: ${response.text}`);
       assert.deepEqual(noteKeys(response.body), [], path);
       assert.equal(response.text.includes(NOTE) || response.text.includes(COMPANY_NOTE), false, path);
     }
+    for (const a of (await db.collection('contact_requests').findOne({ _id: seeded.request })).attachments) await removeUpload(a.storage_key);
   });
 });
