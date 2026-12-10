@@ -97,7 +97,7 @@ export function followUp({ application, rounds, company }) {
   return step('CLOSED', 'OSF', DECIDERS, basis);
 }
 
-export function createSupportInvestigationRouter({ conn, supportAuth }) {
+export function createSupportInvestigationRouter({ conn, supportAuth, recordView }) {
   const r = express.Router(), C = name => conn.db.collection(name), load = recordLoaders(conn);
 
   // The one application a request is about: its submission, or else the student's application for its challenge.
@@ -163,7 +163,9 @@ export function createSupportInvestigationRouter({ conn, supportAuth }) {
   r.get('/support/investigations/:requestId', supportAuth, route(async (req, res) => {
     const request = await C('contact_requests').findOne({ _id: req.params.requestId });
     if (!request) throw new InputError('Contact request not found.', 404);
-    res.json(await investigate(request));
+    const view = await investigate(request);
+    await recordView(req, 'investigation', 'contact_request', request._id);
+    res.json(view);
   }));
   return r;
 }

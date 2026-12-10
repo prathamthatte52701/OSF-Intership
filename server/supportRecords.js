@@ -206,31 +206,44 @@ export function recordLoaders(conn) {
   return { student, company, challenge, submission, evaluation, entries, history, submissionFile };
 }
 
-export function createSupportRecordRouter({ conn, supportAuth }) {
+export function createSupportRecordRouter({ conn, supportAuth, recordView }) {
   const r = express.Router(), load = recordLoaders(conn);
   const found = (record, name) => { if (!record) throw new InputError(`${name} record not found.`, 404); return record; };
 
+  // Opening a student, company, submission or evaluation record is recorded once; a miss records nothing.
   r.get('/support/students/:id', supportAuth, route(async (req, res) => {
-    res.json({ student: found(await load.student(req.params.id), 'Student') });
+    const student = found(await load.student(req.params.id), 'Student');
+    await recordView(req, 'student', 'student', req.params.id);
+    res.json({ student });
   }));
   r.get('/support/companies/:id', supportAuth, route(async (req, res) => {
-    res.json({ company: found(await load.company(req.params.id), 'Company') });
+    const company = found(await load.company(req.params.id), 'Company');
+    await recordView(req, 'company', 'company', company.id);
+    res.json({ company });
   }));
   r.get('/support/challenges/:id', supportAuth, route(async (req, res) => {
     res.json(found(await load.challenge(req.params.id), 'Challenge'));
   }));
   r.get('/support/submissions/:id', supportAuth, route(async (req, res) => {
-    res.json(found(await load.submission(req.params.id), 'Submission'));
+    const record = found(await load.submission(req.params.id), 'Submission');
+    await recordView(req, 'submission', 'application', record.applicationId);
+    res.json(record);
   }));
   // The same checked file serving the submission routes use elsewhere.
   r.get('/support/submissions/:id/file', supportAuth, route(async (req, res) => {
-    sendSubmissionFile(res, found(await load.submissionFile(req.params.id), 'Submission').file);
+    const record = found(await load.submissionFile(req.params.id), 'Submission');
+    if (record.file) await recordView(req, 'submission_file', 'application', record.applicationId);
+    sendSubmissionFile(res, record.file);
   }));
   r.get('/support/submissions/:id/evaluation', supportAuth, route(async (req, res) => {
-    res.json(found(await load.evaluation(req.params.id), 'Submission'));
+    const record = found(await load.evaluation(req.params.id), 'Submission');
+    await recordView(req, 'evaluation', 'application', record.applicationId);
+    res.json(record);
   }));
   r.get('/support/submissions/:id/history', supportAuth, route(async (req, res) => {
-    res.json(found(await load.history(req.params.id), 'Submission'));
+    const record = found(await load.history(req.params.id), 'Submission');
+    await recordView(req, 'history', 'application', record.applicationId);
+    res.json(record);
   }));
   return r;
 }

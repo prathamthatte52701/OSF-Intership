@@ -33,13 +33,19 @@ export function createSupportRouter({ conn, governance, sendAdminOtp }) {
     next();
   });
   r.use('/support', (_req, res, next) => { res.set('Cache-Control', 'private, no-store'); next(); });
+  // §7: who opened which sensitive record. The actor comes from the session only. A read never fails because
+  // this write did; the failure is logged for the operator instead.
+  const recordView = async (req, view, recordType, recordId) => {
+    try { await governance.audit({ role: 'support', id: req.support.id }, `support.view.${view}`, recordId, { record_type: recordType, record_id: recordId }); }
+    catch (error) { console.warn(`Support access to ${recordType} ${recordId} could not be recorded (${error?.name || 'Error'}).`); }
+  };
   r.post('/support/auth/login', auth.login);
   r.post('/support/auth/login/verify-2fa', auth.verifyTwoFactor);
   r.get('/support/auth/session', supportAuth, (req, res) => res.json({ authenticated: true, email: req.support.email, name: req.support.name, role: req.support.role }));
   r.post('/support/auth/logout', supportAuth, auth.logout);
   r.use(createSupportRequestRouter({ conn, supportAuth }));
   r.use(createSupportSearchRouter({ conn, supportAuth }));
-  r.use(createSupportRecordRouter({ conn, supportAuth }));
-  r.use(createSupportInvestigationRouter({ conn, supportAuth }));
+  r.use(createSupportRecordRouter({ conn, supportAuth, recordView }));
+  r.use(createSupportInvestigationRouter({ conn, supportAuth, recordView }));
   return { router: r, supportAuth };
 }

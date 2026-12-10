@@ -371,7 +371,7 @@ Start condition checked: every Loop 1 item `DONE`, 248 tests passing, clean tree
 | 5 | Company records | DONE |
 | 6 | Challenge, submission, evaluation, history | DONE |
 | 7 | Investigation view | DONE |
-| 8 | Access trail | TODO |
+| 8 | Access trail | DONE |
 | 9 | Verification pass | TODO |
 
 ## Item 0 — Carried-over fixes (DONE)
@@ -498,3 +498,27 @@ Panel lets act on that stage.
 | no application otherwise | UNDETERMINED | none | none |
 
 Test result: 255 passed, 0 failed, 0 skipped.
+
+## Loop 2 · Item 8 — Access trail (DONE)
+
+INTERPRETATION: §7 asks for the access to be recorded and is done now. The §8 Phase 2 item is the reporting screen
+over these records, which is not built.
+
+One `audit_logs` entry per successful view, with actor from the session, `record_type` and `record_id`:
+
+| Action | Route | Resource ID |
+| --- | --- | --- |
+| support.view.student | `/support/students/:id` | student ID |
+| support.view.company | `/support/companies/:id` | company ID |
+| support.view.submission | `/support/submissions/:id` | application ID |
+| support.view.submission_file | `/support/submissions/:id/file` | application ID |
+| support.view.evaluation | `/support/submissions/:id/evaluation` | application ID |
+| support.view.history | `/support/submissions/:id/history` | application ID |
+| support.view.investigation | `/support/investigations/:requestId` | request ID |
+
+INTERPRETATION: the §7 "sensitive records" are the five the loop names plus the submission's file and history.
+Not recorded: overview, lists, search, one contact request and its attachment, and challenge records.
+
+If the audit write fails the read still succeeds and a warning is logged.
+
+Test result: 256 passed, 0 failed, 0 skipped.
