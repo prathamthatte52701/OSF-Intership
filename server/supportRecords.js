@@ -184,19 +184,18 @@ export function recordLoaders(conn) {
   }
 
   // When each status changed and which role did it. Access entries made by this panel are not record history.
+  async function entries(applicationId) {
+    const rows = await C('audit_logs').find({ resource_id: applicationId, action: { $not: /^support\./ } }).sort({ created_at: 1, _id: 1 }).toArray();
+    const admins = byId(await C('admin_users').find({ _id: { $in: rows.filter(x => x.actor_role === 'admin').map(x => x.actor_id) } }, { projection: { role: 1 } }).toArray());
+    return rows.map(x => {
+      const drop = x.action === 'shortlist.rank_override' ? ['reason', 'by'] : [], admin = x.actor_role === 'admin' ? admins.get(x.actor_id) : null;
+      return { id: x._id, action: x.action, at: x.created_at, actorRole: x.actor_role, adminRole: admin ? admin.role ?? 'SUPER_ADMIN' : null,
+        previousValue: auditValue(x.previous_value, drop), newValue: auditValue(x.new_value, drop) };
+    });
+  }
   async function history(reference) {
     const found = await submitted(reference);
-    if (!found) return null;
-    const rows = await C('audit_logs').find({ resource_id: found.application._id, action: { $not: /^support\./ } }).sort({ created_at: 1, _id: 1 }).toArray();
-    const admins = byId(await C('admin_users').find({ _id: { $in: rows.filter(x => x.actor_role === 'admin').map(x => x.actor_id) } }, { projection: { role: 1 } }).toArray());
-    return {
-      submissionId: found.row.submission_code ?? null, applicationId: found.application._id,
-      entries: rows.map(x => {
-        const drop = x.action === 'shortlist.rank_override' ? ['reason', 'by'] : [], admin = x.actor_role === 'admin' ? admins.get(x.actor_id) : null;
-        return { id: x._id, action: x.action, at: x.created_at, actorRole: x.actor_role, adminRole: admin ? admin.role ?? 'SUPER_ADMIN' : null,
-          previousValue: auditValue(x.previous_value, drop), newValue: auditValue(x.new_value, drop) };
-      }),
-    };
+    return found && { submissionId: found.row.submission_code ?? null, applicationId: found.application._id, entries: await entries(found.application._id) };
   }
 
   async function submissionFile(reference) {
@@ -204,7 +203,7 @@ export function recordLoaders(conn) {
     return found && { file: await fileOf(found), applicationId: found.application._id };
   }
 
-  return { student, company, challenge, submission, evaluation, history, submissionFile };
+  return { student, company, challenge, submission, evaluation, entries, history, submissionFile };
 }
 
 export function createSupportRecordRouter({ conn, supportAuth }) {

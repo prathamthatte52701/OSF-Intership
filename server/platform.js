@@ -96,7 +96,7 @@ function optionalText(value, label, max) {
 }
 // FRD section 5: all field errors at once, keyed by field so the form marks the right input.
 // GitHub / Live demo / Video are optional; Individual Contribution is required only for team challenges.
-function submissionWork(body, { allowsTeam, draft = false }) {
+export function submissionWork(body, { allowsTeam, draft = false }) {
   const fields = {}, out = {};
   const text = (key, column, label, max, required) => {
     const v = body[key];

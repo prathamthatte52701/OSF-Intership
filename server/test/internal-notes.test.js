@@ -24,6 +24,7 @@ const SUPPORT_REQUESTS = {
   '/support/overview': () => '/support/overview',
   '/support/students/:id': s => `/support/students/${s.student}`,
   '/support/companies/:id': s => `/support/companies/${s.company}`,
+  '/support/investigations/:requestId': s => `/support/investigations/${s.request}`,
   '/support/challenges/:id': s => `/support/challenges/${s.challenge}`,
   '/support/submissions/:id': () => '/support/submissions/OSF-NOTES001',
   '/support/submissions/:id/file': () => '/support/submissions/OSF-NOTES001/file',

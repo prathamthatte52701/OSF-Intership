@@ -370,7 +370,7 @@ Start condition checked: every Loop 1 item `DONE`, 248 tests passing, clean tree
 | 4 | Student records | DONE |
 | 5 | Company records | DONE |
 | 6 | Challenge, submission, evaluation, history | DONE |
-| 7 | Investigation view | TODO |
+| 7 | Investigation view | DONE |
 | 8 | Access trail | TODO |
 | 9 | Verification pass | TODO |
 
@@ -456,3 +456,45 @@ Test result: 253 passed, 0 failed, 0 skipped.
 - Earlier submission versions list their text and links; replaced files are not kept by the platform.
 
 Test result: 254 passed, 0 failed, 0 skipped.
+
+## Loop 2 · Item 7 — Issue investigation view (DONE)
+
+`GET /support/investigations/:requestId` → `{ requestId, requester, student, company, challenge, application,
+submission, evaluation, timeline, findings, followUp }`.
+
+- INTERPRETATION: provenance is `{ source: { type, id, timestamp }, data }` on each record and on each timeline
+  entry, and covers every field inside it.
+- INTERPRETATION: the request is about one application: the one holding the named submission, otherwise the
+  student's application for the named challenge.
+
+Findings (each with type, explanation, record and timestamp):
+
+| Type | Code | Shown when stored data has |
+| --- | --- | --- |
+| MISSING_LINK | LINKED_RECORD_NOT_FOUND | a named ID that resolves to nothing |
+| MISSING_LINK | APPLICATION_WITHOUT_SUBMISSION | an accepted or started application with no submission, deadline still ahead |
+| MISSING_LINK | SUBMISSION_WITHOUT_EVALUATION | submitted work with no OSF evaluation (also normal while it waits) |
+| INCONSISTENT_STATUS | STATUS_WITHOUT_SUBMISSION / SUBMISSION_WITH_EARLIER_STATUS | status and submission contradict each other |
+| INCONSISTENT_STATUS | FEEDBACK_WITHOUT_EVALUATION | a publish entry with no evaluation |
+| INCONSISTENT_STATUS | COMPANY_STAGE_WITHOUT_SHORTLIST | a company-stage status never shortlisted |
+| INCONSISTENT_STATUS | STATUS_HISTORY_MISMATCH | history the status machine does not allow |
+| EXPIRED_DEADLINE | CROSS_QUESTIONS_UNANSWERED | an unanswered round past its deadline |
+| EXPIRED_DEADLINE | DEADLINE_PASSED_WITHOUT_SUBMISSION | the challenge deadline passed with nothing submitted (reported instead of the missing submission) |
+| INCOMPLETE_RECORD | SUBMISSION_FIELDS_MISSING | required submission fields empty, checked by the submission form's own validator |
+
+INTERPRETATION: follow-up stage and owner come from the application status; the admin roles are those the Admin
+Panel lets act on that stage.
+
+| Application status | Stage | Owner | Admin roles |
+| --- | --- | --- | --- |
+| PENDING, ACCEPTED, IN_PROGRESS | STUDENT_WORK | student | none |
+| SUBMITTED, UNDER_REVIEW | OSF_EVALUATION | OSF | EVALUATOR, OSF_ADMIN, SUPER_ADMIN |
+| CROSS_QUESTIONING, round open and unanswered | CROSS_QUESTIONING | student | none |
+| CROSS_QUESTIONING, otherwise | CROSS_QUESTIONING | OSF | EVALUATOR, OSF_ADMIN, SUPER_ADMIN |
+| SHORTLISTED and company stage | COMPANY_STAGE | OSF | OSF_ADMIN, SUPER_ADMIN |
+| NOT_SHORTLISTED, SELECTED, NOT_SELECTED | DECIDED | OSF | OSF_ADMIN, SUPER_ADMIN |
+| EXPIRED, REJECTED, WITHDRAWN | CLOSED | OSF | OSF_ADMIN, SUPER_ADMIN |
+| no application, company not approved | COMPANY_APPROVAL | OSF | OSF_ADMIN, SUPER_ADMIN |
+| no application otherwise | UNDETERMINED | none | none |
+
+Test result: 255 passed, 0 failed, 0 skipped.

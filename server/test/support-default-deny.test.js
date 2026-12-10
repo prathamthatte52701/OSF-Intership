@@ -24,6 +24,7 @@ const PUBLIC = new Set([
 const SUPPORT_ONLY = new Set(['GET /support/auth/session', 'POST /support/auth/logout',
   'GET /support/challenges/:id', 'GET /support/submissions/:id', 'GET /support/submissions/:id/file',
   'GET /support/submissions/:id/evaluation', 'GET /support/submissions/:id/history',
+  'GET /support/investigations/:requestId',
   'GET /support/companies/:id', 'GET /support/students/:id', 'GET /support/search', 'GET /support/overview', 'GET /support/contact-requests', 'GET /support/contact-requests/:id', 'GET /support/contact-requests/:id/attachments/:attachmentId',
 ]);
 
