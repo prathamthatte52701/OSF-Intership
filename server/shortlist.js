@@ -71,6 +71,14 @@ function computedRanks(candidates) {
   return candidates.map(c => ({ ...c, computedRank: byId.get(c.id) ?? null }));
 }
 
+// One Top 10 candidate row. Internal notes are left out unless the caller is authorized and asks.
+export function candidateView(application, { name = null, evaluation, answered = false }, { includeInternalNotes = false } = {}) {
+  const e = osfEvaluationView(evaluation, { includeInternalNotes });
+  return { id: application._id, status: application.status, student: { id: application.student_id, fullName: name },
+    evaluation: e ? { total: e.total, maximum: e.maximum, outcome: e.outcome, ...(includeInternalNotes ? { internalNotes: e.internalNotes } : {}) } : null,
+    answeredQuestions: answered, rankOverride: application.rank_override ?? null };
+}
+
 export function createShortlistRouter({ conn, governance: g, adminAuth }) {
   const r = express.Router(), C = name => conn.db.collection(name);
   r.get('/admin/challenges/:id/shortlist', osfOnly, adminAuth, route(async (req, res) => {
@@ -84,13 +92,7 @@ export function createShortlistRouter({ conn, governance: g, adminAuth }) {
     // INTERPRETATION: "flags" is the document's own evaluator outcome signal (RECOMMEND_SHORTLIST /
     // DO_NOT_SHORTLIST / NEEDS_CLARIFICATION); "notes" is the existing internal notes, read-only here.
     // No new flags/tagging data model was created.
-    let candidates = apps.map(a => {
-      const e = osfEvaluationView(evs.get(a._id));
-      const override = a.rank_override ?? null;
-      return { id: a._id, status: a.status, student: { id: a.student_id, fullName: names.get(a.student_id) ?? null },
-        evaluation: e ? { total: e.total, maximum: e.maximum, outcome: e.outcome, internalNotes: e.internalNotes } : null,
-        answeredQuestions: answered.has(a._id), rankOverride: override };
-    });
+    let candidates = apps.map(a => candidateView(a, { name: names.get(a.student_id) ?? null, evaluation: evs.get(a._id), answered: answered.has(a._id) }, { includeInternalNotes: true }));
     candidates = computedRanks(candidates).map(cand => ({ ...cand, rank: cand.rankOverride?.rank ?? cand.computedRank ?? null }));
     candidates.sort((x, y) => (x.rank ?? Infinity) - (y.rank ?? Infinity) || (y.evaluation?.total ?? -1) - (x.evaluation?.total ?? -1));
     const shortlistedCount = await C('applications').countDocuments({ challenge_id: c._id, status: { $in: HELD } });

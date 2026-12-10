@@ -14,10 +14,11 @@ export const osfScoreSummary = e => {
   const state = currentOsfScore(e);
   return state ? { total: state.weighted_total, maximum: OSF_SCORE_MAXIMUM, outcome: state.outcome, evaluatedAt: state.evaluated_at } : null;
 };
-export const osfEvaluationView = e => {
+// Internal evaluator notes are for personnel authorized to see them (Contact Panel §3F): a caller must ask.
+export const osfEvaluationView = (e, { includeInternalNotes = false } = {}) => {
   const state = currentOsfScore(e);
   return state ? { ...osfScoreSummary(state), scores: state.criterion_scores.map(s => ({ criterionId: s.criterion_id, marks: s.marks, rationale: s.rationale })),
-    rubricRevision: state.rubric_revision, rubricSnapshot: state.rubric_snapshot ?? null, internalNotes: state.internal_notes || '', evaluatedBy: state.evaluated_by, revision: state.score_revision,
+    rubricRevision: state.rubric_revision, rubricSnapshot: state.rubric_snapshot ?? null, ...(includeInternalNotes ? { internalNotes: state.internal_notes || '' } : {}), evaluatedBy: state.evaluated_by, revision: state.score_revision,
     studentFeedback: state.student_feedback || '', studentFeedbackPublished: state.student_feedback_published === true, studentFeedbackPublishedAt: state.student_feedback_published_at ?? null } : null;
 };
 

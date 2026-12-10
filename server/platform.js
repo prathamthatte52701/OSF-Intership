@@ -437,7 +437,7 @@ export function createPlatformRouter({ student, challenges, applications, assess
   // Company applicant, submission, and evaluation views always join through owned challenges.
   router.get('/company/challenges/:id/applications', companyAuth, asyncRoute(async (req, res) => {
     const challenge = await challengeOwnedByCompany(challenges, req.params.id, req.session.company_id);
-    let rows=await applications.listForChallenge(challenge.id, nowMs(), nowIso());
+    let rows=await applications.listForChallenge(challenge.id, nowMs(), nowIso(), { includeInternalNotes: true });
     if(req.query.status)rows=rows.filter(a=>a.status===String(req.query.status));
     if(req.query.evaluated==='true')rows=rows.filter(a=>a.evaluationStatus==='PUBLISHED');
     if(req.query.evaluated==='false')rows=rows.filter(a=>a.evaluationStatus!=='PUBLISHED');

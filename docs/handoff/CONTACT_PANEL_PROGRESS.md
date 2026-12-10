@@ -13,7 +13,7 @@ Test command: `npm test --workspace @osf/server` (local replica set; on this mac
 | --- | --- | --- |
 | 1 | Contact request records and submission routes | DONE |
 | 2 | Support Investigator role, read-only lock | DONE |
-| 3 | Internal evaluator notes hidden by default | TODO |
+| 3 | Internal evaluator notes hidden by default | DONE |
 | 4 | Demo investigator accounts | TODO |
 | 5 | Verification pass | TODO |
 
@@ -70,3 +70,16 @@ For the frontend loop:
 
 Test result: full server suite 242 passed, 0 failed, 0 skipped. With the role added to `ADMIN_ROLES` and the write
 guard removed, all the new tests fail (checked, then restored).
+
+## Item 3 — Internal evaluator notes hidden by default (DONE)
+
+Built: `includeInternalNotes` (default `false`) on `osfEvaluationView`, `scoreRevisionView` and the Top 10
+candidate row (`candidateView` in `shortlist.js`). The Admin Panel callers opt in; their responses are unchanged.
+
+- INTERPRETATION: the same rule covers the company's private applicant notes, which `listForChallenge` returns as
+  `internalNotes`. Only the owning company's applicant list asks for them.
+- When the flag is off the key is absent, not blank.
+- A test sweeps every registered `/support` GET route for note fields and fails if a route is added without a
+  sample request in `SUPPORT_REQUESTS` (`server/test/internal-notes.test.js`).
+
+Test result: full server suite 246 passed, 0 failed, 0 skipped.

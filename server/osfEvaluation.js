@@ -12,6 +12,8 @@ import { weightedScore } from './workflowRules.js';
 import { OSF_SCORE_MAXIMUM, currentOsfScore, osfEvaluationView, osfScoreSummary, upgradeLegacyOsfScore } from './osfScores.js';
 import { appendScoreRevision, retainExistingScoreRevisions, scoredRubricSnapshot, scoreRevisionView } from './osfScoreHistory.js';
 
+// Every caller below is an Admin Panel route, which is authorized to read internal evaluator notes.
+const WITH_NOTES = Object.freeze({ includeInternalNotes: true });
 // FRD section 6, decisions D2/D3: OSF (existing admins) evaluates every submission. OSF scores live in
 // their own collection, never in the company-facing `evaluations`, so neither side can leak into the other.
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -201,8 +203,8 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth, stud
       company: { id: c?.company_id ?? null, name: company?.company_name ?? null },
       student: { id: a.student_id, fullName: student?.full_name ?? null },
       submission: { ...submissionView(sub), versionCount: versions, file: file ? { id: file._id, name: file.original_name, mimeType: file.mime_type, sizeBytes: file.size_bytes, uploadedAt: file.created_at } : null },
-      evaluation: osfEvaluationView(e && { ...e, rubric_snapshot: snapshot }),
-      scoreHistory: history.map(scoreRevisionView),
+      evaluation: osfEvaluationView(e && { ...e, rubric_snapshot: snapshot }, WITH_NOTES),
+      scoreHistory: history.map(row => scoreRevisionView(row, WITH_NOTES)),
       crossQuestions: rounds.map(x => roundView(x, a, rounds.at(-1).round)),
       rubric, criteria: rubric.criteria, maximum: OSF_SCORE_MAXIMUM, outcomes: OSF_OUTCOMES,
       evaluable: EVALUABLE.includes(a.status),
@@ -250,7 +252,7 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth, stud
         new_value: { total, outcome: input.outcome } }, opts);
       return doc;
     });
-    res.json({ evaluation: osfEvaluationView(saved) });
+    res.json({ evaluation: osfEvaluationView(saved, WITH_NOTES) });
   }));
 
   // Item 3: the only way a student ever sees feedback. Publishing is scoped by the same
@@ -269,7 +271,7 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth, stud
         { previous_value: { studentFeedbackPublished: upgraded.student_feedback_published === true }, new_value: { studentFeedbackPublished: true } }, opts);
       return doc;
     });
-    res.json({ evaluation: osfEvaluationView(saved) });
+    res.json({ evaluation: osfEvaluationView(saved, WITH_NOTES) });
   }));
 
   // Item 3 point 7: the student's own read, scoped strictly to their own application, same

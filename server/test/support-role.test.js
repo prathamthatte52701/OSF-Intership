@@ -7,6 +7,7 @@ import { randomBytes } from 'node:crypto';
 import { skip } from '../testSupport/mongo.js';
 import { adminHarness } from '../testSupport/adminHarness.js';
 import { workflowFixture } from '../testSupport/workflowFixture.js';
+import { registeredRoutes } from '../testSupport/routes.js';
 import { hashOtp, hashPassword, newId, newSecret, sha256 } from '../security.js';
 
 const password = () => `Aa1!${randomBytes(18).toString('base64url')}`;
@@ -144,12 +145,9 @@ test('the Support Investigator role is read-only and separate from the Admin Pan
     assert.equal((await api('/support/nothing/here', { cookie })).status, 404);
 
     const { app } = await import('../index.js');
-    const routes = [];
-    const walk = stack => { for (const layer of stack) { if (layer.route) routes.push(layer.route); else if (layer.handle?.stack) walk(layer.handle.stack); } };
-    walk(app.router.stack);
-    const support = routes.filter(r => [r.path].flat().some(p => /^\/support(\/|$)/i.test(p)));
+    const support = registeredRoutes(app).filter(r => /^\/support(\/|$)/i.test(r.path));
     assert.ok(support.length >= 4, 'support routes were found');
-    const writes = support.flatMap(r => Object.keys(r.methods).filter(m => m !== 'get').map(m => `${m.toUpperCase()} ${r.path}`)).sort();
+    const writes = support.filter(r => r.method !== 'GET').map(r => `${r.method} ${r.path}`).sort();
     assert.deepEqual(writes, ['POST /support/auth/login', 'POST /support/auth/login/verify-2fa', 'POST /support/auth/logout']);
   });
 

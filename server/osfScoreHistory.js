@@ -33,8 +33,8 @@ export async function retainExistingScoreRevisions(db, raw, opts) {
   }
   return added;
 }
-export const scoreRevisionView = row => ({ id: row._id, revision: row.revision,
+export const scoreRevisionView = (row, { includeInternalNotes = false } = {}) => ({ id: row._id, revision: row.revision,
   scores: row.criterion_scores.map(s => ({ criterionId: s.criterion_id, marks: s.marks, rationale: s.rationale })),
-  total: row.weighted_total, maximum: OSF_SCORE_MAXIMUM, internalNotes: row.internal_notes, outcome: row.outcome,
+  total: row.weighted_total, maximum: OSF_SCORE_MAXIMUM, ...(includeInternalNotes ? { internalNotes: row.internal_notes } : {}), outcome: row.outcome,
   studentFeedback: row.student_feedback || '', studentFeedbackPublished: row.student_feedback_published === true, studentFeedbackPublishedAt: row.student_feedback_published_at ?? null,
   savedBy: row.saved_by, savedAt: row.saved_at, rubricSnapshot: row.rubric_snapshot });

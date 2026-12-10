@@ -123,7 +123,8 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
       }
       return out;
     },
-    async listForChallenge(challengeId, now, ts) {
+    // internalNotes are the owning company's private notes; only its own applicant list asks for them.
+    async listForChallenge(challengeId, now, ts, { includeInternalNotes = false } = {}) {
       const challenge = await challenges.findOne({_id:challengeId});
       const companySuspended=challenge&&Boolean(await companies.findOne({_id:challenge.company_id,$or:[{approval_status:'SUSPENDED'},{suspended_at:{$type:'string'}}]},{projection:{_id:1}}));
       const docs = await apps.find({ challenge_id: challengeId }).sort({ applied_at: -1 }).toArray();
@@ -141,7 +142,7 @@ export function createApplicationsRepo({ db, client, supportsTransactions }) {
         if (!companySuspended && isExpired(a, challenge, null, now)) { const current = await markExpired(a._id, now); if (current) status = current.status; }
         out.push({
           id: a._id, studentId: a.student_id, appliedAt: a.applied_at, individualDeadline: a.individual_deadline, status,
-          fullName: s.full_name, outcome: a.candidate_outcome ?? null, internalNotes:a.candidate_notes??'',
+          fullName: s.full_name, outcome: a.candidate_outcome ?? null, ...(includeInternalNotes ? { internalNotes: a.candidate_notes ?? '' } : {}),
           evaluationStatus:evById.get(a._id)?.publication_status??null,weightedTotal:evById.get(a._id)?.publication_status==='PUBLISHED'?evById.get(a._id).weighted_total:null,
           submittedAt: subById.get(a._id)?.submitted_at ?? null, isShortlisted: Boolean(evById.get(a._id)?.is_shortlisted), skills: skills.get(a.student_id) || [],
         });
