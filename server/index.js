@@ -25,6 +25,7 @@ import { createOsfEvaluationRouter } from './osfEvaluation.js';
 import { createCrossQuestionRouter } from './crossQuestions.js';
 import { createShortlistRouter } from './shortlist.js';
 import { createCompanyStageRouter } from './companyStage.js';
+import { createContactRequestRouter } from './contactRequests.js';
 
 // MongoDB is the only database (MONGODB_URI). See server/README.md and repositories/index.js.
 const { conn, auth, challenges, student, applications, assessments, governance } = await createRepositories();
@@ -330,6 +331,8 @@ app.use('/api', createShortlistRouter({ conn, governance, adminAuth: governanceR
 app.use('/api', createCompanyStageRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth }));
 app.use('/api', createCrossQuestionRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth, studentAuth: requireStudent(student) }));
 app.use('/api', createCompanyRecoveryRouter({conn,governance}));
+// Contact requests stay open to a company in any approval state: a held or rejected company still needs support.
+app.use('/api', createContactRequestRouter({ conn, governance, companyAuth: requireAuth, studentAuth: requireStudent(student) }));
 const workflow = createWorkflowRepo(conn, governance);
 const v2Context = { conn, governance, workflow, companyAuth: requireApproved, studentAuth: requireStudent(student), adminAuth: governanceRoutes.adminAuth };
 app.use('/api', createConsentRouter(v2Context));

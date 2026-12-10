@@ -182,6 +182,27 @@ function contentMatchesType(extension, buffer) {
   return false;
 }
 
+// The one upload mechanism for private files (submission work and contact request attachments):
+// raw bytes plus X-File-Name, checked by extension, MIME type and content, stored under a random key.
+export const uploadBody = express.raw({
+  type: ['application/octet-stream', ...[...publicFileTypes.values()].flatMap(types => [...types])], limit: '10mb',
+});
+export async function storeUpload(req) {
+  if (!Buffer.isBuffer(req.body) || req.body.length === 0) throw new InputError('Upload a non-empty file.');
+  const fileNameHeader = req.get('x-file-name');
+  if (!fileNameHeader || fileNameHeader.length > 180) throw new InputError('Provide a file name of 180 characters or fewer in X-File-Name.');
+  const originalName = basename(fileNameHeader.replace(/\\/g, '/')).replace(/[\r\n\0]/g, '').slice(0, 180);
+  const extension = extname(originalName).toLowerCase();
+  const allowedMime = publicFileTypes.get(extension);
+  const mimeType = String(req.get('x-file-mime') || req.get('content-type') || '').split(';')[0].trim().toLowerCase();
+  if (!allowedMime || !allowedMime.has(mimeType) || !contentMatchesType(extension, req.body)) throw new InputError('File extension, MIME type, or file contents are not supported or do not match. Supported files: PDF, TXT, ZIP, PNG, JPG.');
+  const storageKey = `${randomBytes(16).toString('hex')}${extension}`;
+  await mkdir(uploadDir, { recursive: true });
+  await writeFile(resolve(uploadDir, storageKey), req.body, { flag: 'wx', mode: 0o600 });
+  return { storageKey, originalName, mimeType, sizeBytes: req.body.length };
+}
+export const removeUpload = storageKey => unlink(resolve(uploadDir, storageKey)).catch(() => {});
+
 function challengeView(row) { // row comes from the challenges repository (already carries requiredSkills)
   return {
     id: row.id, companyId: row.company_id,
@@ -446,35 +467,22 @@ export function createPlatformRouter({ student, challenges, applications, assess
     await assertApplicationOwner(applications, req.params.id, req.student.student_id);
     sendSubmissionFile(res, await applications.getSubmissionFile(req.params.id));
   }));
-  router.put('/student/applications/:id/file', studentAuth, express.raw({
-    type: ['application/octet-stream', ...[...publicFileTypes.values()].flatMap(types => [...types])], limit: '10mb',
-  }), asyncRoute(async (req, res) => {
+  router.put('/student/applications/:id/file', studentAuth, uploadBody, asyncRoute(async (req, res) => {
     const application = await requireApplicationSubmissionState(applications, req.params.id, req.student.student_id);
-    if (!Buffer.isBuffer(req.body) || req.body.length === 0) throw new InputError('Upload a non-empty file.');
-    const fileNameHeader = req.get('x-file-name');
-    if (!fileNameHeader || fileNameHeader.length > 180) throw new InputError('Provide a file name of 180 characters or fewer in X-File-Name.');
-    const originalName = basename(fileNameHeader.replace(/\\/g, '/')).replace(/[\r\n\0]/g, '').slice(0, 180);
-    const extension = extname(originalName).toLowerCase();
-    const allowedMime = publicFileTypes.get(extension);
-    const mimeType = String(req.get('x-file-mime') || req.get('content-type') || '').split(';')[0].trim().toLowerCase();
-    if (!allowedMime || !allowedMime.has(mimeType) || !contentMatchesType(extension, req.body)) throw new InputError('File extension, MIME type, or file contents are not supported or do not match. Supported files: PDF, TXT, ZIP, PNG, JPG.');
-    const storageKey = `${randomBytes(16).toString('hex')}${extension}`;
-    await mkdir(uploadDir, { recursive: true });
-    const filePath = resolve(uploadDir, storageKey);
-    await writeFile(filePath, req.body, { flag: 'wx', mode: 0o600 });
+    const { storageKey, originalName, mimeType, sizeBytes } = await storeUpload(req);
     const id = newId(); const timestamp = nowIso();
     let saved;
     try {
       saved = await applications.saveFile({ fileId: id, submissionId: newId(), applicationId: application.id, studentId: req.student.student_id,
-        storageKey, originalName, mimeType, sizeBytes: req.body.length, now: nowMs(), ts: timestamp });
+        storageKey, originalName, mimeType, sizeBytes, now: nowMs(), ts: timestamp });
       if (!saved.ok) throw new InputError('Start your task before uploading work, or check its individual deadline.', 409);
     } catch (error) {
-      await unlink(filePath).catch(() => {});
+      await removeUpload(storageKey);
       throw error;
     }
     // Replacing a file removed every older metadata row; unlink their disk files now that the change is committed.
-    for (const old of saved.replaced) await unlink(resolve(uploadDir, old.storage_key)).catch(() => {});
-    res.status(201).json({ file: { id, name: originalName, mimeType, sizeBytes: req.body.length } });
+    for (const old of saved.replaced) await removeUpload(old.storage_key);
+    res.status(201).json({ file: { id, name: originalName, mimeType, sizeBytes } });
   }));
   router.put('/student/applications/:id/draft', studentAuth, asyncRoute(async (req, res) => {
     const application = await requireApplicationSubmissionState(applications, req.params.id, req.student.student_id);

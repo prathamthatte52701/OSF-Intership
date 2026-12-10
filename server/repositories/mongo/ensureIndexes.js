@@ -72,5 +72,11 @@ export async function ensureIndexes(db) {
     { key: { assessment_id: 1, student_id: 1 }, unique: true, name: 'attempts_assessment_student_uq' },
     { key: { student_id: 1, started_at: -1 }, name: 'attempts_student_idx' },
   ]);
+  // Contact requests: newest-first listing, a requester's own list, and lookup by any linked record.
+  await idx('contact_requests', [
+    { key: { created_at: -1, _id: 1 }, name: 'contact_requests_time_idx' },
+    { key: { requester_type: 1, requester_id: 1, created_at: -1 }, name: 'contact_requests_requester_idx' },
+    ...['student_id', 'company_id', 'challenge_id', 'submission_id'].map(column => ({ key: { [column]: 1 }, partialFilterExpression: { [column]: { $type: 'string' } }, name: `contact_requests_${column}_idx` })),
+  ]);
   await idx('saved_students', [{ key: { company_id: 1, student_id: 1 }, unique: true, name: 'saved_company_student_uq' }, { key: { student_id: 1 }, name: 'saved_student_idx' }]);
 }

@@ -13,7 +13,7 @@ import {challengeInput} from '../workflowRules.js';
 const root=fileURLToPath(new URL('../..',import.meta.url));
 const legacyCompanies=['NimbusLoop Technologies','Kiranaflow Labs','GreenGrid Energy Tech','Quillstack Media','Bharat Bytes Pvt Ltd'];
 const legacyStudents=['Ananya Verma','Rahul Deshmukh','Sneha Nair','Mohit Agarwal','Priya Rao'];
-const ownedCollections=['companies','users','otp_challenges','sessions','student_users','student_otp_challenges','student_sessions','students','student_skills','student_projects','challenges','applications','submissions','submission_files','evaluations','saved_students','skill_assessments','skill_assessment_questions','skill_assessment_attempts','admin_users','admin_sessions','approval_history','audit_logs','notifications','private_data_requests','private_data_grants','announcements','registration_logos','company_logos','company_password_resets','bootstrap_locks','development_metadata'];
+const ownedCollections=['companies','users','otp_challenges','sessions','student_users','student_otp_challenges','student_sessions','students','student_skills','student_projects','challenges','applications','submissions','submission_files','evaluations','saved_students','skill_assessments','skill_assessment_questions','skill_assessment_attempts','admin_users','admin_sessions','approval_history','audit_logs','notifications','private_data_requests','private_data_grants','announcements','registration_logos','company_logos','company_password_resets','bootstrap_locks','development_metadata','contact_requests'];
 const slug=s=>s.toLowerCase().replace(/[^a-z]+/g,'');
 export async function identifyDevelopmentDatabase(conn){
   if(process.env.NODE_ENV==='production')throw new Error('Production data must never be reset.');
