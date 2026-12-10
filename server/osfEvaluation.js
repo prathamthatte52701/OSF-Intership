@@ -17,7 +17,7 @@ const WITH_NOTES = Object.freeze({ includeInternalNotes: true });
 // FRD section 6, decisions D2/D3: OSF (existing admins) evaluates every submission. OSF scores live in
 // their own collection, never in the company-facing `evaluations`, so neither side can leak into the other.
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
-const escaped = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+export const escaped = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 export const OSF_OUTCOMES = Object.freeze(['RECOMMEND_SHORTLIST', 'DO_NOT_SHORTLIST', 'NEEDS_CLARIFICATION']);
 const EVALUABLE = ['SUBMITTED', 'UNDER_REVIEW', 'CROSS_QUESTIONING'];
 const LISTED = Object.freeze(['SUBMITTED', 'UNDER_REVIEW', 'CROSS_QUESTIONING', 'SHORTLISTED', 'NOT_SHORTLISTED',

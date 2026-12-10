@@ -366,7 +366,7 @@ Start condition checked: every Loop 1 item `DONE`, 248 tests passing, clean tree
 | 0 | Five carried-over fixes (0a–0e) | DONE |
 | 1 | Contact request list and detail | DONE |
 | 2 | Overview counts | DONE |
-| 3 | Search | TODO |
+| 3 | Search | DONE |
 | 4 | Student records | TODO |
 | 5 | Company records | TODO |
 | 6 | Challenge, submission, evaluation, history | TODO |
@@ -404,3 +404,15 @@ Test result: 250 passed, 0 failed, 0 skipped.
 INTERPRETATION: "recently received" is the newest five, in the same shape as the list.
 
 Test result: 250 passed, 0 failed, 0 skipped.
+
+## Loop 2 · Item 3 — Search (DONE)
+
+`GET /support/search?q=` → `{ query, limitPerType: 10, results: { students, companies, challenges, submissions,
+contactRequests }, truncated }`, each hit `{ type, id, label, state }`.
+
+- INTERPRETATION: "registered email" finds students and companies by account email, and also the requests sent
+  from that email.
+- INTERPRETATION: a Submission ID matches by prefix, as the admin queue does. A draft challenge is never matched by
+  title; its exact ID returns `RESTRICTED` with no label.
+
+Test result: 251 passed, 0 failed, 0 skipped.
