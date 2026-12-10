@@ -21,6 +21,7 @@ const noteKeys = value => value && typeof value === 'object'
 // with a request that returns real records, so its response is checked for internal notes.
 const SUPPORT_REQUESTS = {
   '/support/auth/session': () => '/support/auth/session',
+  '/support/overview': () => '/support/overview',
   '/support/contact-requests': () => '/support/contact-requests',
   '/support/contact-requests/:id': s => `/support/contact-requests/${s.request}`,
   '/support/contact-requests/:id/attachments/:attachmentId': s => `/support/contact-requests/${s.request}/attachments/${s.attachment}`,

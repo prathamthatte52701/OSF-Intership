@@ -365,7 +365,7 @@ Start condition checked: every Loop 1 item `DONE`, 248 tests passing, clean tree
 | --- | --- | --- |
 | 0 | Five carried-over fixes (0a–0e) | DONE |
 | 1 | Contact request list and detail | DONE |
-| 2 | Overview counts | TODO |
+| 2 | Overview counts | DONE |
 | 3 | Search | TODO |
 | 4 | Student records | TODO |
 | 5 | Company records | TODO |
@@ -395,5 +395,12 @@ were checked by build only; no browser run.
 - INTERPRETATION: the only restricted linked record is a draft challenge (§3D grants published challenges).
 - INTERPRETATION: besides the four optional links, `links.requester` points at the requester's own student or
   company record, so §5.3 (verify and identify the requester) can be followed.
+
+Test result: 250 passed, 0 failed, 0 skipped.
+
+## Loop 2 · Item 2 — Overview counts (DONE)
+
+`GET /support/overview` → `{ totalRequests, byRequesterType: { STUDENT, COMPANY }, recentRequests }`.
+INTERPRETATION: "recently received" is the newest five, in the same shape as the list.
 
 Test result: 250 passed, 0 failed, 0 skipped.

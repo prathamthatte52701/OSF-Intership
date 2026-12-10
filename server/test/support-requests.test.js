@@ -30,6 +30,17 @@ test('support reads contact requests: fields, filters, link states and the attac
   const get = path => api(path, { cookie });
   const ids = async query => { const response = await get(`/support/contact-requests${query}`); assert.equal(response.status, 200, response.text); return response.body.requests.map(r => r.id); };
 
+  // §3A Overview: totals by requester type and the newest requests, never more than five.
+  const overview = (await get('/support/overview')).body;
+  assert.deepEqual(Object.keys(overview).sort(), ['byRequesterType', 'recentRequests', 'totalRequests']);
+  assert.deepEqual([overview.totalRequests, overview.byRequesterType], [4, { STUDENT: 2, COMPANY: 2 }]);
+  assert.deepEqual(overview.recentRequests.map(r => r.id), [id, 'draft', 'dangling', 'bare']);
+  assert.ok(overview.recentRequests.every(r => r.createdAt));
+  await db.collection('contact_requests').insertMany([1, 2].map(n => ({ ...base, _id: `old-${n}`, requester_type: 'COMPANY', requester_id: f.company, subject: 'Older', created_at: `2025-01-0${n}T08:00:00.000Z` })));
+  const bounded = (await get('/support/overview')).body;
+  assert.deepEqual([bounded.totalRequests, bounded.recentRequests.map(r => r.id)], [6, [id, 'draft', 'dangling', 'bare', 'old-2']]);
+  await db.collection('contact_requests').deleteMany({ _id: { $in: ['old-1', 'old-2'] } });
+
   const list = (await get('/support/contact-requests')).body;
   assert.deepEqual([list.total, list.page, list.limit, list.requests.map(r => r.id)], [4, 1, 25, [id, 'draft', 'dangling', 'bare']]);
   const [first] = list.requests;

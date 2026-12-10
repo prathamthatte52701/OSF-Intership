@@ -8,6 +8,7 @@ import { linkResolver } from './supportLinks.js';
 // Contact & Investigation Panel §3B and §4: the request list and one request, read only. There is no status
 // field and no way to change a request.
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const RECENT_REQUESTS = 5;
 
 export function queryText(query, key) {
   const value = query[key];
@@ -36,6 +37,16 @@ export function createSupportRequestRouter({ conn, supportAuth }) {
     if (!found) throw new InputError('Contact request not found.', 404);
     return found;
   };
+
+  // §3A: the total, the split by requester type and the latest requests. Search, the fourth bullet, is its own route.
+  r.get('/support/overview', supportAuth, route(async (_req, res) => {
+    const [total, student, company, recent] = await Promise.all([
+      requests.countDocuments({}), requests.countDocuments({ requester_type: 'STUDENT' }), requests.countDocuments({ requester_type: 'COMPANY' }),
+      requests.find({}).sort({ created_at: -1, _id: 1 }).limit(RECENT_REQUESTS).toArray(),
+    ]);
+    const links = await linkResolver(conn.db, recent);
+    res.json({ totalRequests: total, byRequesterType: { STUDENT: student, COMPANY: company }, recentRequests: recent.map(row => requestSummary(row, links(row))) });
+  }));
 
   r.get('/support/contact-requests', supportAuth, route(async (req, res) => {
     const filter = listFilter(req.query);

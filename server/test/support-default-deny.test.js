@@ -22,7 +22,7 @@ const PUBLIC = new Set([
 ]);
 // The only routes a support session opens.
 const SUPPORT_ONLY = new Set(['GET /support/auth/session', 'POST /support/auth/logout',
-  'GET /support/contact-requests', 'GET /support/contact-requests/:id', 'GET /support/contact-requests/:id/attachments/:attachmentId',
+  'GET /support/overview', 'GET /support/contact-requests', 'GET /support/contact-requests/:id', 'GET /support/contact-requests/:id/attachments/:attachmentId',
 ]);
 
 test('default deny: a Support Investigator reaches nothing but /support', { skip }, async t => {
