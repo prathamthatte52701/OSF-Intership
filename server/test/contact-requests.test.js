@@ -96,6 +96,12 @@ test('contact requests: submission, ownership of links, own-only lists and the a
   assert.deepEqual(seen.attachments, [attached.body.attachment]);
   assert.equal(JSON.stringify(seen).includes('storage'), false);
 
+  // A student who has not made a profile is named by the registered email, never by anything in the body.
+  await db.collection('students').deleteOne({ _id: other.student });
+  const nameless = await post('student', other.studentCookie, { subject: 'No profile yet', description: 'Cannot finish sign-up.', requesterName: 'Typed Name' });
+  assert.equal(nameless.status, 201, nameless.text);
+  assert.deepEqual([nameless.body.request.requesterName, nameless.body.request.requesterEmail], [`${other.account}@example.test`, `${other.account}@example.test`]);
+
   // There is no way to edit or re-status a submitted request.
   for (const method of ['PUT', 'PATCH', 'DELETE']) assert.equal((await api(`/student/contact-requests/${request.id}`, { method, cookie: mine.studentCookie, body: { subject: 'new' } })).status, 404);
 });

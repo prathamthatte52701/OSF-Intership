@@ -354,3 +354,34 @@ Stays 401 so the admin portal shows its sign-in page.
 ```
 GET /admin/auth/session
 ```
+
+---
+
+# Backend Loop 2 — the read APIs
+
+Start condition checked: every Loop 1 item `DONE`, 248 tests passing, clean tree.
+
+| Item | Subject | Status |
+| --- | --- | --- |
+| 0 | Five carried-over fixes (0a–0e) | DONE |
+| 1 | Contact request list and detail | TODO |
+| 2 | Overview counts | TODO |
+| 3 | Search | TODO |
+| 4 | Student records | TODO |
+| 5 | Company records | TODO |
+| 6 | Challenge, submission, evaluation, history | TODO |
+| 7 | Investigation view | TODO |
+| 8 | Access trail | TODO |
+| 9 | Verification pass | TODO |
+
+## Item 0 — Carried-over fixes (DONE)
+
+- 0a: the role editor lists `SUPPORT_INVESTIGATOR` and always includes the account's current role (one `.jsx`).
+- 0b: the evaluator dropdowns list only roles that can hold an assignment (one `.jsx`). `GET /admin/users` unchanged.
+- 0c: INTERPRETATION: a student may link any challenge that exists. This includes one still in draft, whose ID is
+  random and not published; the link reveals only that it exists. A student's company link still needs an application.
+- 0d: `SUPPORT_APP_ORIGIN` for `/api/support` writes. INTERPRETATION: default `http://localhost:4500`.
+- 0e: a student with no profile is named by their registered email.
+
+Test result: 249 passed, 0 failed, 0 skipped; admin build passed after 0a and 0b. The screen changes in 0a and 0b
+were checked by build only; no browser run.

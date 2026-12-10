@@ -67,7 +67,8 @@ export function createContactRequestRouter({ conn, governance: g, companyAuth, s
     student: { type: 'STUDENT', guard: studentAuth, ownerId: req => req.student.account_id, actorId: req => req.student.student_id ?? req.student.account_id,
       async who(req, opts) {
         const profile = req.student.student_id && await db.collection('students').findOne({ _id: req.student.student_id }, { ...opts, projection: { full_name: 1 } });
-        return { type: 'STUDENT', studentId: req.student.student_id ?? null, name: profile?.full_name ?? null, email: req.student.email };
+        // A student with no profile yet is named by their registered email, so the request is never nameless.
+        return { type: 'STUDENT', studentId: req.student.student_id ?? null, name: profile?.full_name || req.student.email, email: req.student.email };
       } },
     company: { type: 'COMPANY', guard: companyAuth, ownerId: req => req.session.company_id, actorId: req => req.session.account_id,
       async who(req, opts) {
