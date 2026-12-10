@@ -367,7 +367,7 @@ Start condition checked: every Loop 1 item `DONE`, 248 tests passing, clean tree
 | 1 | Contact request list and detail | DONE |
 | 2 | Overview counts | DONE |
 | 3 | Search | DONE |
-| 4 | Student records | TODO |
+| 4 | Student records | DONE |
 | 5 | Company records | TODO |
 | 6 | Challenge, submission, evaluation, history | TODO |
 | 7 | Investigation view | TODO |
@@ -416,3 +416,14 @@ contactRequests }, truncated }`, each hit `{ type, id, label, state }`.
   title; its exact ID returns `RESTRICTED` with no label.
 
 Test result: 251 passed, 0 failed, 0 skipped.
+
+## Loop 2 · Item 4 — Student record (DONE)
+
+`GET /support/students/:id` → `{ student: { profile, account, updatedAt, applications: [...] } }`. Each application
+has its challenge, company, status and label, dates, Submission ID, version list, cross-question rounds as the
+student sees them, and the company-stage view as the student sees it.
+
+- INTERPRETATION: no assessment-eligibility field exists in the schema, so nothing is returned for it.
+- INTERPRETATION: statuses are the stored application statuses. OSF scores are not here; they are under §3F.
+
+Test result: 252 passed, 0 failed, 0 skipped.

@@ -5,6 +5,7 @@ import { InputError } from './validation.js';
 import { SUPPORT_ROLE } from './roles.js';
 import { createSupportRequestRouter } from './supportRequests.js';
 import { createSupportSearchRouter } from './supportSearch.js';
+import { createSupportRecordRouter } from './supportRecords.js';
 
 // Contact & Investigation Panel §2, §6, §7: a read-only namespace, enforced here and not by hiding buttons.
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -37,5 +38,6 @@ export function createSupportRouter({ conn, governance, sendAdminOtp }) {
   r.post('/support/auth/logout', supportAuth, auth.logout);
   r.use(createSupportRequestRouter({ conn, supportAuth }));
   r.use(createSupportSearchRouter({ conn, supportAuth }));
+  r.use(createSupportRecordRouter({ conn, supportAuth }));
   return { router: r, supportAuth };
 }

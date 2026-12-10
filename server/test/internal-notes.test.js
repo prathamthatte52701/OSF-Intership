@@ -22,6 +22,7 @@ const noteKeys = value => value && typeof value === 'object'
 const SUPPORT_REQUESTS = {
   '/support/auth/session': () => '/support/auth/session',
   '/support/overview': () => '/support/overview',
+  '/support/students/:id': s => `/support/students/${s.student}`,
   '/support/search': s => `/support/search?q=${s.student}`,
   '/support/contact-requests': () => '/support/contact-requests',
   '/support/contact-requests/:id': s => `/support/contact-requests/${s.request}`,
