@@ -372,7 +372,7 @@ Start condition checked: every Loop 1 item `DONE`, 248 tests passing, clean tree
 | 6 | Challenge, submission, evaluation, history | DONE |
 | 7 | Investigation view | DONE |
 | 8 | Access trail | DONE |
-| 9 | Verification pass | TODO |
+| 9 | Verification pass | DONE |
 
 ## Item 0 — Carried-over fixes (DONE)
 
@@ -522,3 +522,47 @@ Not recorded: overview, lists, search, one contact request and its attachment, a
 If the audit write fails the read still succeeds and a warning is logged.
 
 Test result: 256 passed, 0 failed, 0 skipped.
+
+## Loop 2 · Item 9 — Verification pass (DONE)
+
+- Document §3A–§3G, §4, §6, §7 re-read against the code. One gap no item listed was filled: §2 and §5.4 name
+  notifications. Student and company records now list the latest 50, and the investigation timeline includes the
+  student's notifications about the application.
+- Item 0 (0a–0e) still in place and tested.
+- Every `/support` route is a GET behind `supportAuth`, apart from Loop 1's session writes. None passes the
+  internal-notes flag; the only files served are a request attachment and a submission file; no export.
+- The only `.jsx` changes are 0a and 0b; `server/adminControls.js` is unchanged.
+- A separate read-only review (data leaks, document match, logic) led to seven fixes: archived never-published
+  challenges are restricted; deadline findings use the task deadline and skip suspended challenges; the
+  investigation stays on the application's records and reports disagreeing links; rounds OSF closed early are not
+  "unanswered"; history works without a submission, and account and challenge status changes are listed; whole
+  email addresses match first; the team field is not reported when the challenge changed after submission.
+- Left as is: skill-assessment attempts are not shown. §3C asks for assessment *eligibility*, and nothing stores one.
+
+Final: 256 tests passed, 0 failed, 0 skipped. `npm run build` (public and admin) passed. No browser run.
+
+## For the frontend loop
+
+Sign in: `POST /api/support/auth/login` (`/verify-2fa`), `GET …/auth/session`, `POST …/auth/logout`; origin
+`SUPPORT_APP_ORIGIN` (default `http://localhost:4500`); cookie `osf_support_session`.
+
+Link = `{ id, state, name? }`, state `RESOLVED | NOT_LINKED | NOT_FOUND | RESTRICTED`. Errors carry `code`
+(`NOT_FOUND`, `RESTRICTED`, …) and `error`. `Entry` = `{ id, action, at, actorRole, adminRole, previousValue, newValue }`.
+
+| GET `/api/support/…` | Response |
+| --- | --- |
+| `overview` | `{ totalRequests, byRequesterType: { STUDENT, COMPANY }, recentRequests: [Summary] }` |
+| `contact-requests?requesterType&from&to&challengeId&submissionId&page&limit` | `{ requests: [Summary], total, page, limit }`; Summary = id, requesterType, requesterName, requesterEmail, subject, createdAt, studentId, companyId, challengeId, submissionId, links { requester, student, company, challenge, submission } |
+| `contact-requests/:id` | `{ request: Summary + description, attachments: [{ id, name, mimeType, sizeBytes, uploadedAt }] }` |
+| `contact-requests/:id/attachments/:attachmentId` | the file |
+| `search?q=` | `{ query, limitPerType, results: { students, companies, challenges, submissions, contactRequests: [{ type, id, label, state }] }, truncated }` |
+| `students/:id` | `{ student: { profile, account, updatedAt, notifications, accountHistory: [Entry], applications: [{ applicationId, challenge, company, status, statusLabel, appliedAt, acceptedAt, startedAt, individualDeadline, statusChangedAt, submissionId, submittedAt, submissionVersions, crossQuestions, companyEvaluation }] } }` |
+| `companies/:id` | `{ company: { id, profile, approval: { status, reason, changedAt, history }, publishedChallenges, applicants: [{ applicationId, challengeId, student, status, outcome, appliedAt, forwarded, companyEvaluation, submittedFeedback }], privateDataRequests, notifications } }` |
+| `challenges/:id` | `{ challenge, company, students: [{ applicationId, student, status, submissionId }], history: [Entry] }` |
+| `submissions/:id` | `{ submissionId, applicationId, status, challenge, company, student, submission, file, versions }` |
+| `submissions/:id/file` | the file |
+| `submissions/:id/evaluation` | `{ submissionId, applicationId, status, challenge, company, student, assignedEvaluator, submittedAt, statusChangedAt, evaluation, scoreHistory, crossQuestions, shortlist: { outcome, rank }, companyEvaluation }` |
+| `submissions/:id/history` | `{ submissionId, applicationId, entries: [Entry] }` |
+| `investigations/:requestId` | `{ requestId, requester, student, company, challenge, application, submission, evaluation (each { source: { type, id, timestamp }, data } or null), timeline: [{ event, at, source, detail }], findings: [{ type, code, explanation, record, timestamp }], followUp: { stage, owner, adminRoles, basis } }` |
+
+`:id` for submissions is the Submission ID or the application ID.

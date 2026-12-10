@@ -158,3 +158,16 @@ Item6: GET `/api/policies` reads docs/POLICIES.md and returns current release ve
 | POST | `/api/support/auth/login/verify-2fa` | `server/support.js` |
 | GET | `/api/support/auth/session` | `server/support.js` |
 | POST | `/api/support/auth/logout` | `server/support.js` |
+| GET | `/api/support/overview` | `server/supportRequests.js` |
+| GET | `/api/support/contact-requests` | `server/supportRequests.js` |
+| GET | `/api/support/contact-requests/:id` | `server/supportRequests.js` |
+| GET | `/api/support/contact-requests/:id/attachments/:attachmentId` | `server/supportRequests.js` |
+| GET | `/api/support/search` | `server/supportSearch.js` |
+| GET | `/api/support/students/:id` | `server/supportRecords.js` |
+| GET | `/api/support/companies/:id` | `server/supportRecords.js` |
+| GET | `/api/support/challenges/:id` | `server/supportRecords.js` |
+| GET | `/api/support/submissions/:id` | `server/supportRecords.js` |
+| GET | `/api/support/submissions/:id/file` | `server/supportRecords.js` |
+| GET | `/api/support/submissions/:id/evaluation` | `server/supportRecords.js` |
+| GET | `/api/support/submissions/:id/history` | `server/supportRecords.js` |
+| GET | `/api/support/investigations/:requestId` | `server/supportInvestigation.js` |
