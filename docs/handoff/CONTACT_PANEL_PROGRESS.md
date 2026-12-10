@@ -368,7 +368,7 @@ Start condition checked: every Loop 1 item `DONE`, 248 tests passing, clean tree
 | 2 | Overview counts | DONE |
 | 3 | Search | DONE |
 | 4 | Student records | DONE |
-| 5 | Company records | TODO |
+| 5 | Company records | DONE |
 | 6 | Challenge, submission, evaluation, history | TODO |
 | 7 | Investigation view | TODO |
 | 8 | Access trail | TODO |
@@ -427,3 +427,16 @@ student sees them, and the company-stage view as the student sees it.
 - INTERPRETATION: statuses are the stored application statuses. OSF scores are not here; they are under §3F.
 
 Test result: 252 passed, 0 failed, 0 skipped.
+
+## Loop 2 · Item 5 — Company record (DONE)
+
+`GET /support/companies/:id` → `{ company: { profile, approval: { status, reason, changedAt, history },
+publishedChallenges, applicants, privateDataRequests } }`.
+
+- INTERPRETATION: "published" means any status except draft (an archived challenge that was never published would
+  also show; nothing records that).
+- INTERPRETATION: registration details are the company's own profile view, including PAN and MSME numbers.
+- INTERPRETATION: "submitted feedback" is the company's published evaluations only. Private-data requests show the
+  requested field names and decisions, never the values.
+
+Test result: 253 passed, 0 failed, 0 skipped.

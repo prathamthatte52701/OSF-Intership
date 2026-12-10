@@ -2,9 +2,12 @@ import express from 'express';
 import { InputError } from './validation.js';
 import { buildStudentProfile } from './repositories/mongo/student.js';
 import { createApplicationsRepo } from './repositories/mongo/applications.js';
+import { companyProfileView } from './repositories/mongo/auth.js';
+import { challengeResponse } from './workflow.js';
+import { privateRequestView } from './consent.js';
 import { roundView } from './crossQuestions.js';
 import { companyEvaluationView } from './companyStage.js';
-import { STATUS_LABELS } from './applicationStatus.js';
+import { COMPANY_STAGE_STATUSES, STATUS_LABELS } from './applicationStatus.js';
 import { effectiveDeadline } from './workflowRules.js';
 import { isRestrictedChallenge } from './supportLinks.js';
 
@@ -17,6 +20,8 @@ export function challengeRef(challenge, id = challenge?._id) {
   return isRestrictedChallenge(challenge) ? { id: challenge._id, title: null, state: 'RESTRICTED' } : { id: challenge._id, title: challenge.role_title ?? null, state: 'RESOLVED' };
 }
 const byId = rows => new Map(rows.map(row => [row._id, row]));
+// Forwarded to the company: shortlisted by OSF, or anywhere in the company stage after it.
+const FORWARDED = Object.freeze(['SHORTLISTED', ...COMPANY_STAGE_STATUSES]);
 
 export function recordLoaders(conn) {
   const C = name => conn.db.collection(name), submissions = createApplicationsRepo(conn);
@@ -55,7 +60,38 @@ export function recordLoaders(conn) {
     };
   }
 
-  return { student };
+  // §3D. A student appears here by name only. Their restricted fields stay behind the consent flow: this shows
+  // that an access request exists and how it was decided, never the released values.
+  async function company(id) {
+    const row = await C('companies').findOne({ _id: id });
+    if (!row) return null;
+    const [user, history, challenges, requests] = await Promise.all([
+      C('users').findOne({ company_id: id }, { projection: { email_verified: 1 } }),
+      C('approval_history').find({ company_id: id }).sort({ created_at: -1 }).toArray(),
+      C('challenges').find({ company_id: id }).sort({ created_at: -1, _id: 1 }).toArray(),
+      C('private_data_requests').find({ company_id: id }).sort({ created_at: -1 }).toArray(),
+    ]);
+    const published = challenges.filter(c => !isRestrictedChallenge(c));
+    const applications = await C('applications').find({ challenge_id: { $in: published.map(c => c._id) } }).sort({ applied_at: -1, _id: 1 }).toArray();
+    const students = byId(await C('students').find({ _id: { $in: applications.map(a => a.student_id) } }, { projection: { full_name: 1 } }).toArray());
+    return {
+      id: row._id, profile: companyProfileView(row, user),
+      approval: { status: row.approval_status || 'PENDING_APPROVAL', reason: row.approval_reason || '', changedAt: row.approval_changed_at ?? null,
+        history: history.map(h => ({ previousStatus: h.previous_status, newStatus: h.new_status, reason: h.reason || '', actorRole: h.actor_role, createdAt: h.created_at })) },
+      publishedChallenges: published.map(challengeResponse),
+      applicants: await Promise.all(applications.map(async a => {
+        const evaluation = await submissions.getEvaluation(a._id);
+        return { applicationId: a._id, challengeId: a.challenge_id, student: { id: a.student_id, name: students.get(a.student_id)?.full_name ?? null },
+          status: a.status, outcome: a.candidate_outcome ?? null, appliedAt: a.applied_at ?? null, forwarded: FORWARDED.includes(a.status),
+          companyEvaluation: companyEvaluationView(a, row.company_name),
+          // Only feedback the company actually published; its drafts and private notes are not read.
+          submittedFeedback: evaluation && 'feedback' in evaluation ? evaluation : null };
+      })),
+      privateDataRequests: requests.map(privateRequestView),
+    };
+  }
+
+  return { student, company };
 }
 
 export function createSupportRecordRouter({ conn, supportAuth }) {
@@ -64,6 +100,9 @@ export function createSupportRecordRouter({ conn, supportAuth }) {
 
   r.get('/support/students/:id', supportAuth, route(async (req, res) => {
     res.json({ student: found(await load.student(req.params.id), 'Student') });
+  }));
+  r.get('/support/companies/:id', supportAuth, route(async (req, res) => {
+    res.json({ company: found(await load.company(req.params.id), 'Company') });
   }));
   return r;
 }

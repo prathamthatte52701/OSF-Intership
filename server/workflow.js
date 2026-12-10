@@ -4,7 +4,7 @@ import { field } from './registration.js';
 import { InputError } from './validation.js';
 import { challengeEligibility, eligibilityView } from './eligibility.js';
 const route=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
-function challengeResponse(c) {
+export function challengeResponse(c) {
   return {id:c._id,companyId:c.company_id,roleTitle:c.role_title,taskDescription:c.task_description,requiredSkills:c.required_skills,status:c.status,isActive:isActiveChallenge(c),isExpired:isExpiredChallenge(c),
     challengeType:c.challenge_type,domain:c.domain,objective:c.objective??null,allowsTeam:Boolean(c.allows_team),shortlistSize:c.shortlist_size??10,expectedDeliverables:c.expected_deliverables,difficulty:c.difficulty,opportunityType:c.opportunity_type,
     allowedSubmissionFormats:c.allowed_submission_formats,isPaid:Boolean(c.is_paid),compensationDetails:c.compensation_details,candidateCount:c.candidate_count,

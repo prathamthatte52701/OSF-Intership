@@ -5,7 +5,8 @@ import { allowedPrivateFields } from './privacy.js';
 import { field } from './registration.js';
 import { requireRole } from './governance.js';
 const route=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
-const view=d=>({id:d._id,companyId:d.company_id,companyName:d.company_name,studentId:d.student_id,fields:d.fields,reason:d.reason,status:d.status,createdAt:d.created_at,history:d.history,withdrawalNotice:'Withdrawal prevents future platform access. Information already obtained externally cannot automatically be recalled.'});
+export const privateRequestView=d=>({id:d._id,companyId:d.company_id,companyName:d.company_name,studentId:d.student_id,fields:d.fields,reason:d.reason,status:d.status,createdAt:d.created_at,history:d.history,withdrawalNotice:'Withdrawal prevents future platform access. Information already obtained externally cannot automatically be recalled.'});
+const view=privateRequestView;
 export function createConsentRouter({conn,governance:g,workflow:w,companyAuth,studentAuth,adminAuth}) {
   const r=express.Router(),db=conn.db,C=n=>db.collection(n);
   async function assertSelectedHiring(d,opts){const challenges=await C('challenges').find({company_id:d.company_id,challenge_type:'HIRING'},opts).project({_id:1}).toArray();if(!await C('applications').findOne({student_id:d.student_id,candidate_outcome:'SELECTED',challenge_id:{$in:challenges.map(c=>c._id)}},opts))throw new InputError('An active hiring selection is required for private-data release.',409);}

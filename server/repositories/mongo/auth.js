@@ -5,6 +5,13 @@ import { InputError } from '../../validation.js';
 
 const SETUP_ELIGIBLE = { email_verified: 1, password_setup_status: 'PENDING', must_change_password: 1, password_hash: null };
 
+// A company's registration and representative details, as the company itself reads them.
+export function companyProfileView(c, user) {
+  return { companyName: c.company_name, pan: c.pan, msme: c.msme, address1: c.address1, address2: c.address2, country: c.country, countryCode: c.country_code,
+    state: c.state, city: c.city, postal: c.postal, contactName: c.contact_name, email: c.email, phone: c.phone_e164, registeredAt: c.created_at, emailVerified: user?.email_verified ?? 0,
+    industry:c.industry,industryOther:c.industry_other,companySize:c.company_size,description:c.description,website:c.website,linkedin:c.linkedin,designation:c.designation,approvalStatus:c.approval_status||'PENDING_APPROVAL',policyAcceptance:c.policy_acceptance };
+}
+
 export function createAuthRepo({ db, client, supportsTransactions }) {
   const companies = db.collection('companies');
   const users = db.collection('users');
@@ -165,9 +172,7 @@ export function createAuthRepo({ db, client, supportsTransactions }) {
       const user = await users.findOne({ _id: accountId, company_id: companyId });
       const c = user && await companies.findOne({ _id: companyId });
       if (!c) return undefined;
-      return { companyName: c.company_name, pan: c.pan, msme: c.msme, address1: c.address1, address2: c.address2, country: c.country, countryCode: c.country_code,
-        state: c.state, city: c.city, postal: c.postal, contactName: c.contact_name, email: c.email, phone: c.phone_e164, registeredAt: c.created_at, emailVerified: user.email_verified,
-        industry:c.industry,industryOther:c.industry_other,companySize:c.company_size,description:c.description,website:c.website,linkedin:c.linkedin,designation:c.designation,approvalStatus:c.approval_status||'PENDING_APPROVAL',policyAcceptance:c.policy_acceptance,
+      return { ...companyProfileView(c, user),
         logoUrl:await db.collection('company_logos').findOne({_id:companyId},{projection:{_id:1}})?'/api/company/logo':null };
     },
     async getCompanyLocation(companyId) { const c = await companies.findOne({ _id: companyId }); return c ? { email: c.email, country: c.country, country_code: c.country_code } : undefined; },
