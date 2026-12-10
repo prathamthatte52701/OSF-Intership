@@ -5,6 +5,11 @@ import { createApplicationsRepo } from './repositories/mongo/applications.js';
 import { companyProfileView } from './repositories/mongo/auth.js';
 import { challengeResponse } from './workflow.js';
 import { privateRequestView } from './consent.js';
+import { submissionView } from './osfEvaluation.js';
+import { osfEvaluationView } from './osfScores.js';
+import { scoredRubricSnapshot, scoreRevisionView } from './osfScoreHistory.js';
+import { shortlistCandidates } from './shortlist.js';
+import { sendSubmissionFile } from './platform.js';
 import { roundView } from './crossQuestions.js';
 import { companyEvaluationView } from './companyStage.js';
 import { COMPANY_STAGE_STATUSES, STATUS_LABELS } from './applicationStatus.js';
@@ -22,6 +27,22 @@ export function challengeRef(challenge, id = challenge?._id) {
 const byId = rows => new Map(rows.map(row => [row._id, row]));
 // Forwarded to the company: shortlisted by OSF, or anywhere in the company stage after it.
 const FORWARDED = Object.freeze(['SHORTLISTED', ...COMPANY_STAGE_STATUSES]);
+
+export const restricted = () => new InputError('This record is restricted for this role.', 403, { code: 'RESTRICTED' });
+
+// "Authorized score information": marks, totals and outcome. The evaluator's written rationale is internal text,
+// and feedback the student has not been sent is a draft, so neither leaves OSF through this panel.
+const authorizedScore = view => view && { ...view, scores: view.scores.map(({ rationale: _rationale, ...score }) => score),
+  studentFeedback: view.studentFeedbackPublished ? view.studentFeedback : null };
+
+// Audit values are stored snake_case; the API answers in camelCase and drops internal text.
+const INTERNAL_KEY = /^(internal_?notes|candidate_?notes|rationale)$/i;
+function auditValue(value, drop = []) {
+  if (Array.isArray(value)) return value.map(item => auditValue(item, drop));
+  if (!value || typeof value !== 'object') return value ?? null;
+  return Object.fromEntries(Object.entries(value).filter(([key]) => !INTERNAL_KEY.test(key) && !drop.includes(key))
+    .map(([key, child]) => [key.replace(/_([a-z])/g, (_, letter) => letter.toUpperCase()), auditValue(child, drop)]));
+}
 
 export function recordLoaders(conn) {
   const C = name => conn.db.collection(name), submissions = createApplicationsRepo(conn);
@@ -91,7 +112,99 @@ export function recordLoaders(conn) {
     };
   }
 
-  return { student, company };
+  // §3E. A draft is not a published challenge and stays closed.
+  async function challenge(id) {
+    const row = await C('challenges').findOne({ _id: id });
+    if (!row) return null;
+    if (isRestrictedChallenge(row)) throw restricted();
+    const [company, applications] = await Promise.all([
+      C('companies').findOne({ _id: row.company_id }, { projection: { company_name: 1 } }),
+      C('applications').find({ challenge_id: id }).sort({ applied_at: -1, _id: 1 }).toArray(),
+    ]);
+    const students = byId(await C('students').find({ _id: { $in: applications.map(a => a.student_id) } }, { projection: { full_name: 1 } }).toArray());
+    const codes = new Map((await C('submissions').find({ application_id: { $in: applications.map(a => a._id) }, submitted_at: { $ne: null } }, { projection: { application_id: 1, submission_code: 1 } }).toArray()).map(x => [x.application_id, x.submission_code]));
+    return {
+      challenge: challengeResponse(row), company: { id: row.company_id, name: company?.company_name ?? null },
+      students: applications.map(a => ({ applicationId: a._id, student: { id: a.student_id, name: students.get(a.student_id)?.full_name ?? null }, status: a.status, submissionId: codes.get(a._id) ?? null })),
+    };
+  }
+
+  // A submitted piece of work, named by its Submission ID or by the application it belongs to. Drafts are not records yet.
+  async function submitted(reference) {
+    const row = await C('submissions').findOne({ $or: [{ submission_code: String(reference).toUpperCase() }, { application_id: reference }], submitted_at: { $ne: null } });
+    const application = row && await C('applications').findOne({ _id: row.application_id });
+    return application ? { row, application } : null;
+  }
+  async function context(application) {
+    const challenge = await C('challenges').findOne({ _id: application.challenge_id });
+    const [company, student] = await Promise.all([
+      C('companies').findOne({ _id: challenge?.company_id }, { projection: { company_name: 1 } }),
+      C('students').findOne({ _id: application.student_id }, { projection: { full_name: 1 } }),
+    ]);
+    return { challenge: challengeRef(challenge, application.challenge_id), company: { id: challenge?.company_id ?? null, name: company?.company_name ?? null },
+      student: { id: application.student_id, name: student?.full_name ?? null } };
+  }
+  const fileOf = ({ row, application }) => row.file_reference ? C('submission_files').findOne({ _id: row.file_reference, application_id: application._id }) : null;
+
+  async function submission(reference) {
+    const found = await submitted(reference);
+    if (!found) return null;
+    const { row, application } = found, file = await fileOf(found);
+    return {
+      submissionId: row.submission_code ?? null, applicationId: application._id, status: application.status, ...await context(application),
+      submission: submissionView(row), file: file ? { id: file._id, name: file.original_name, mimeType: file.mime_type, sizeBytes: file.size_bytes, uploadedAt: file.created_at } : null,
+      versions: await submissions.listVersions(application._id),
+    };
+  }
+
+  // §3F.
+  async function evaluation(reference) {
+    const found = await submitted(reference);
+    if (!found) return null;
+    const { row, application } = found;
+    const [score, revisions, rounds, evaluator, related] = await Promise.all([
+      C('osf_evaluations').findOne({ application_id: application._id }),
+      C('osf_score_revisions').find({ application_id: application._id }).sort({ revision: -1 }).toArray(),
+      C('cross_questions').find({ application_id: application._id }).sort({ round: 1 }).toArray(),
+      application.assigned_evaluator_id ? C('admin_users').findOne({ _id: application.assigned_evaluator_id }, { projection: { full_name: 1, name: 1 } }) : null,
+      context(application),
+    ]);
+    const candidate = (await shortlistCandidates(conn.db, application.challenge_id)).find(c => c.id === application._id);
+    const snapshot = score && await scoredRubricSnapshot(conn.db, score);
+    return {
+      submissionId: row.submission_code ?? null, applicationId: application._id, status: application.status, ...related,
+      assignedEvaluator: evaluator ? { id: evaluator._id, name: evaluator.full_name || evaluator.name || 'OSF Admin' } : null,
+      submittedAt: row.submitted_at, statusChangedAt: application.status_changed_at ?? null,
+      evaluation: authorizedScore(osfEvaluationView(score && { ...score, rubric_snapshot: snapshot })),
+      scoreHistory: revisions.map(revision => authorizedScore(scoreRevisionView(revision))),
+      crossQuestions: rounds.map(q => roundView(q, application, rounds.at(-1).round)),
+      shortlist: { outcome: FORWARDED.includes(application.status) ? 'SHORTLISTED' : application.status === 'NOT_SHORTLISTED' ? 'NOT_SHORTLISTED' : 'PENDING', rank: candidate?.rank ?? null },
+      companyEvaluation: companyEvaluationView(application, related.company.name),
+    };
+  }
+
+  // When each status changed and which role did it. Access entries made by this panel are not record history.
+  async function history(reference) {
+    const found = await submitted(reference);
+    if (!found) return null;
+    const rows = await C('audit_logs').find({ resource_id: found.application._id, action: { $not: /^support\./ } }).sort({ created_at: 1, _id: 1 }).toArray();
+    const admins = byId(await C('admin_users').find({ _id: { $in: rows.filter(x => x.actor_role === 'admin').map(x => x.actor_id) } }, { projection: { role: 1 } }).toArray());
+    return {
+      submissionId: found.row.submission_code ?? null, applicationId: found.application._id,
+      entries: rows.map(x => {
+        const drop = x.action === 'shortlist.rank_override' ? ['reason', 'by'] : [], admin = x.actor_role === 'admin' ? admins.get(x.actor_id) : null;
+        return { id: x._id, action: x.action, at: x.created_at, actorRole: x.actor_role, adminRole: admin ? admin.role ?? 'SUPER_ADMIN' : null,
+          previousValue: auditValue(x.previous_value, drop), newValue: auditValue(x.new_value, drop) };
+      }),
+    };
+  }
+
+  async function submissionFile(reference) {
+    const found = await submitted(reference);
+    return found && { file: await fileOf(found), applicationId: found.application._id };
+  }
+
+  return { student, company, challenge, submission, evaluation, history, submissionFile };
 }
 
 export function createSupportRecordRouter({ conn, supportAuth }) {
@@ -103,6 +216,22 @@ export function createSupportRecordRouter({ conn, supportAuth }) {
   }));
   r.get('/support/companies/:id', supportAuth, route(async (req, res) => {
     res.json({ company: found(await load.company(req.params.id), 'Company') });
+  }));
+  r.get('/support/challenges/:id', supportAuth, route(async (req, res) => {
+    res.json(found(await load.challenge(req.params.id), 'Challenge'));
+  }));
+  r.get('/support/submissions/:id', supportAuth, route(async (req, res) => {
+    res.json(found(await load.submission(req.params.id), 'Submission'));
+  }));
+  // The same checked file serving the submission routes use elsewhere.
+  r.get('/support/submissions/:id/file', supportAuth, route(async (req, res) => {
+    sendSubmissionFile(res, found(await load.submissionFile(req.params.id), 'Submission').file);
+  }));
+  r.get('/support/submissions/:id/evaluation', supportAuth, route(async (req, res) => {
+    res.json(found(await load.evaluation(req.params.id), 'Submission'));
+  }));
+  r.get('/support/submissions/:id/history', supportAuth, route(async (req, res) => {
+    res.json(found(await load.history(req.params.id), 'Submission'));
   }));
   return r;
 }

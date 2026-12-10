@@ -369,7 +369,7 @@ Start condition checked: every Loop 1 item `DONE`, 248 tests passing, clean tree
 | 3 | Search | DONE |
 | 4 | Student records | DONE |
 | 5 | Company records | DONE |
-| 6 | Challenge, submission, evaluation, history | TODO |
+| 6 | Challenge, submission, evaluation, history | DONE |
 | 7 | Investigation view | TODO |
 | 8 | Access trail | TODO |
 | 9 | Verification pass | TODO |
@@ -440,3 +440,19 @@ publishedChallenges, applicants, privateDataRequests } }`.
   requested field names and decisions, never the values.
 
 Test result: 253 passed, 0 failed, 0 skipped.
+
+## Loop 2 · Item 6 — Challenge, submission, evaluation and history (DONE)
+
+`GET /support/challenges/:id`, `…/submissions/:id`, `…/:id/file`, `…/:id/evaluation`, `…/:id/history`.
+`:id` is the Submission ID or the application ID. A draft challenge answers 403 `RESTRICTED`; a missing record 404
+`NOT_FOUND`. The Top 10 ranking is now one function, `shortlistCandidates`, used by the admin board and here.
+
+- INTERPRETATION: "requirements" is the challenge's required skills (with its description and objective), "deadline"
+  its final deadline, in the same shape the company routes return.
+- INTERPRETATION: "authorized score information" is marks, totals and outcome. Per-criterion rationale, the written
+  reason of a rank override, and feedback not yet published to the student are internal text and are not returned.
+- INTERPRETATION: history is the audit entries of that application, without this panel's own access entries.
+  `adminRole` is the acting administrator's current role.
+- Earlier submission versions list their text and links; replaced files are not kept by the platform.
+
+Test result: 254 passed, 0 failed, 0 skipped.

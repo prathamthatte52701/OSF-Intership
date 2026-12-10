@@ -24,6 +24,11 @@ const SUPPORT_REQUESTS = {
   '/support/overview': () => '/support/overview',
   '/support/students/:id': s => `/support/students/${s.student}`,
   '/support/companies/:id': s => `/support/companies/${s.company}`,
+  '/support/challenges/:id': s => `/support/challenges/${s.challenge}`,
+  '/support/submissions/:id': () => '/support/submissions/OSF-NOTES001',
+  '/support/submissions/:id/file': () => '/support/submissions/OSF-NOTES001/file',
+  '/support/submissions/:id/evaluation': () => '/support/submissions/OSF-NOTES001/evaluation',
+  '/support/submissions/:id/history': () => '/support/submissions/OSF-NOTES001/history',
   '/support/search': s => `/support/search?q=${s.student}`,
   '/support/contact-requests': () => '/support/contact-requests',
   '/support/contact-requests/:id': s => `/support/contact-requests/${s.request}`,
@@ -86,6 +91,13 @@ test('internal notes are opt-in and never reach the support namespace', { skip }
     const upload = await api(`/student/contact-requests/${seeded.request}/attachment`, { method: 'PUT', cookie: f.studentCookie, headers: { 'content-type': 'text/plain', 'x-file-name': 'note.txt' }, rawBody: Buffer.from('attached text') });
     assert.equal(upload.status, 201, upload.text);
     seeded.attachment = upload.body.attachment.id;
+    // The submission gets a stored file so its download route answers with real content.
+    const key = `${'ab'.repeat(16)}.txt`, { writeFile, mkdir } = await import('node:fs/promises');
+    await mkdir(new URL('../uploads/', import.meta.url), { recursive: true });
+    await writeFile(new URL(`../uploads/${key}`, import.meta.url), 'submitted file');
+    t.after(async () => (await import('../platform.js')).removeUpload(key));
+    await db.collection('submission_files').insertOne({ _id: 'notes-file', application_id: f.application, storage_key: key, original_name: 'work.txt', mime_type: 'text/plain', size_bytes: 14, created_at: ts });
+    await db.collection('submissions').updateOne({ application_id: f.application }, { $set: { file_reference: 'notes-file' } });
     const { removeUpload } = await import('../platform.js');
 
     const { app } = await import('../index.js');

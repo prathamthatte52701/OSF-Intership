@@ -23,7 +23,7 @@ const EVALUABLE = ['SUBMITTED', 'UNDER_REVIEW', 'CROSS_QUESTIONING'];
 const LISTED = Object.freeze(['SUBMITTED', 'UNDER_REVIEW', 'CROSS_QUESTIONING', 'SHORTLISTED', 'NOT_SHORTLISTED',
   'PENDING_COMPANY_EVALUATION', 'UNDER_COMPANY_REVIEW', 'FURTHER_DISCUSSION_REQUIRED', 'SELECTED', 'NOT_SELECTED']);
 
-const submissionView = s => s && ({ submissionCode: s.submission_code ?? null, projectTitle: s.project_title ?? null, solutionDescription: s.solution_description ?? null,
+export const submissionView = s => s && ({ submissionCode: s.submission_code ?? null, projectTitle: s.project_title ?? null, solutionDescription: s.solution_description ?? null,
   approach: s.approach ?? null, finalResults: s.final_results ?? null, githubUrl: s.github_url ?? null, deployedUrl: s.deployed_url ?? null, videoUrl: s.video_url ?? null,
   individualContribution: s.individual_contribution ?? null, supportingInformation: s.supporting_information ?? null, submittedAt: s.submitted_at ?? null, updatedAt: s.updated_at ?? null });
 

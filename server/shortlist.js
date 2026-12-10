@@ -79,22 +79,28 @@ export function candidateView(application, { name = null, evaluation, answered =
     answeredQuestions: answered, rankOverride: application.rank_override ?? null };
 }
 
+// A challenge's Top 10 board in rank order. The Admin Panel and the support panel read the same ranking.
+export async function shortlistCandidates(db, challengeId, filter = {}, { includeInternalNotes = false } = {}) {
+  const C = name => db.collection(name);
+  const apps = await C('applications').find({ ...filter, challenge_id: challengeId, status: { $in: [...DECIDABLE, 'NOT_SHORTLISTED', ...HELD] } }).toArray();
+  const ids = apps.map(a => a._id);
+  const evs = new Map((await C('osf_evaluations').find({ application_id: { $in: ids } }).toArray()).map(e => [e.application_id, e]));
+  const names = new Map((await C('students').find({ _id: { $in: apps.map(a => a.student_id) } }, { projection: { full_name: 1 } }).toArray()).map(s => [s._id, s.full_name]));
+  const answered = new Set(await C('cross_questions').distinct('application_id', { application_id: { $in: ids }, submitted_at: { $ne: null } }));
+  // INTERPRETATION: "flags" is the document's own evaluator outcome signal (RECOMMEND_SHORTLIST /
+  // DO_NOT_SHORTLIST / NEEDS_CLARIFICATION); "notes" is the existing internal notes, read-only here.
+  // No new flags/tagging data model was created.
+  let candidates = apps.map(a => candidateView(a, { name: names.get(a.student_id) ?? null, evaluation: evs.get(a._id), answered: answered.has(a._id) }, { includeInternalNotes }));
+  candidates = computedRanks(candidates).map(cand => ({ ...cand, rank: cand.rankOverride?.rank ?? cand.computedRank ?? null }));
+  return candidates.sort((x, y) => (x.rank ?? Infinity) - (y.rank ?? Infinity) || (y.evaluation?.total ?? -1) - (x.evaluation?.total ?? -1));
+}
+
 export function createShortlistRouter({ conn, governance: g, adminAuth }) {
   const r = express.Router(), C = name => conn.db.collection(name);
   r.get('/admin/challenges/:id/shortlist', osfOnly, adminAuth, route(async (req, res) => {
     const c = await C('challenges').findOne({ _id: req.params.id });
     if (!c) throw new InputError('Challenge not found.', 404);
-    const apps = await C('applications').find({ ...applicationVisibility(req.admin), challenge_id: c._id, status: { $in: [...DECIDABLE, 'NOT_SHORTLISTED', ...HELD] } }).toArray();
-    const ids = apps.map(a => a._id);
-    const evs = new Map((await C('osf_evaluations').find({ application_id: { $in: ids } }).toArray()).map(e => [e.application_id, e]));
-    const names = new Map((await C('students').find({ _id: { $in: apps.map(a => a.student_id) } }, { projection: { full_name: 1 } }).toArray()).map(s => [s._id, s.full_name]));
-    const answered = new Set(await C('cross_questions').distinct('application_id', { application_id: { $in: ids }, submitted_at: { $ne: null } }));
-    // INTERPRETATION: "flags" is the document's own evaluator outcome signal (RECOMMEND_SHORTLIST /
-    // DO_NOT_SHORTLIST / NEEDS_CLARIFICATION); "notes" is the existing internal notes, read-only here.
-    // No new flags/tagging data model was created.
-    let candidates = apps.map(a => candidateView(a, { name: names.get(a.student_id) ?? null, evaluation: evs.get(a._id), answered: answered.has(a._id) }, { includeInternalNotes: true }));
-    candidates = computedRanks(candidates).map(cand => ({ ...cand, rank: cand.rankOverride?.rank ?? cand.computedRank ?? null }));
-    candidates.sort((x, y) => (x.rank ?? Infinity) - (y.rank ?? Infinity) || (y.evaluation?.total ?? -1) - (x.evaluation?.total ?? -1));
+    const candidates = await shortlistCandidates(conn.db, c._id, applicationVisibility(req.admin), { includeInternalNotes: true });
     const shortlistedCount = await C('applications').countDocuments({ challenge_id: c._id, status: { $in: HELD } });
     res.json({ challenge: { id: c._id, title: c.role_title, shortlistSize: c.shortlist_size ?? DEFAULT_SHORTLIST_SIZE }, shortlistedCount, candidates });
   }));

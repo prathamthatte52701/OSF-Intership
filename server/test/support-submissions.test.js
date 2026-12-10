@@ -1,0 +1,62 @@
+// Contact & Investigation Panel §3E and §3F: challenge, submission, evaluation and history, read only.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { skip } from '../testSupport/mongo.js';
+import { supportHarness } from '../testSupport/supportHarness.js';
+import { assertNothingInternal, investigatedRecord } from '../testSupport/supportRecords.js';
+
+test('support reads challenges, submissions, evaluations and history without internal text', { skip }, async t => {
+  const { db, api, support } = await supportHarness(), { cookie } = await support(), f = await investigatedRecord(db);
+  const get = async (path, status = 200) => {
+    const response = await api(path, { cookie });
+    assert.equal(response.status, status, `${path}: ${response.text}`);
+    assertNothingInternal(assert, response);
+    return response.body;
+  };
+  const key = `${'cd'.repeat(16)}.txt`, { writeFile, mkdir } = await import('node:fs/promises');
+  await mkdir(new URL('../uploads/', import.meta.url), { recursive: true });
+  await writeFile(new URL(`../uploads/${key}`, import.meta.url), 'the submitted document');
+  t.after(async () => (await import('../platform.js')).removeUpload(key));
+  await db.collection('submission_files').insertOne({ _id: `file-${f.application}`, application_id: f.application, storage_key: key, original_name: 'report.txt', mime_type: 'text/plain', size_bytes: 22, created_at: f.at(5) });
+  await db.collection('submissions').updateOne({ application_id: f.application }, { $set: { file_reference: `file-${f.application}` } });
+  const entry = (n, action, actor_role, actor_id, previous_value, new_value) => ({ _id: `log-${n}-${f.application}`, action, actor_role, actor_id, resource_id: f.application, created_at: f.at(n), previous_value, new_value });
+  await db.collection('audit_logs').insertMany([
+    entry(6, 'application.status', 'admin', f.admin, { status: 'SUBMITTED', status_changed_at: f.at(5) }, { status: 'UNDER_REVIEW', status_changed_at: f.at(6) }),
+    entry(9, 'osf_evaluation.save', 'admin', f.admin, null, { total: 80, outcome: 'RECOMMEND_SHORTLIST', internal_notes: 'SENTINEL-INTERNAL-NOTE' }),
+    entry(10, 'shortlist.rank_override', 'admin', f.admin, null, { rank: 2, reason: 'SENTINEL-OVERRIDE-REASON', by: f.admin }),
+    entry(13, 'support.view.submission', 'support', 'someone', null, null),
+  ]);
+
+  await db.collection('challenges').updateOne({ _id: f.challenge }, { $set: { domain: 'Software', expected_deliverables: 'Source and a demo.' } });
+  const challenge = await get(`/support/challenges/${f.challenge}`);
+  assert.deepEqual([challenge.challenge.roleTitle, challenge.challenge.taskDescription, challenge.challenge.requiredSkills, challenge.challenge.status], ['Workflow challenge', 'Build and document a useful application.', ['Node'], 'PUBLISHED']);
+  assert.deepEqual([challenge.challenge.domain, challenge.challenge.expectedDeliverables], ['Software', 'Source and a demo.']);
+  assert.ok(Date.parse(challenge.challenge.overallDeadline));
+  assert.deepEqual(challenge.students, [{ applicationId: f.application, student: { id: f.student, name: 'Workflow Student' }, status: 'PENDING_COMPANY_EVALUATION', submissionId: f.code }]);
+
+  const submission = await get(`/support/submissions/${f.code.toLowerCase()}`);
+  assert.deepEqual([submission.submissionId, submission.applicationId, submission.status, submission.student.id, submission.challenge.id, submission.company.id], [f.code, f.application, 'PENDING_COMPANY_EVALUATION', f.student, f.challenge, f.company]);
+  assert.deepEqual([submission.submission.projectTitle, submission.submission.githubUrl, submission.submission.deployedUrl, submission.submission.submittedAt], ['Submitted project', 'https://github.com/example/repo', 'https://live.example/app', f.at(5)]);
+  assert.ok('individualContribution' in submission.submission);
+  assert.deepEqual([submission.file.name, submission.versions.map(v => v.version)], ['report.txt', [1]]);
+  assert.deepEqual((await get(`/support/submissions/${f.application}`)).submissionId, f.code, 'the application ID names the same record');
+  const file = await api(`/support/submissions/${f.code}/file`, { cookie });
+  assert.deepEqual([file.status, file.text], [200, 'the submitted document']);
+
+  const evaluation = await get(`/support/submissions/${f.code}/evaluation`);
+  assert.deepEqual([evaluation.status, evaluation.evaluation.total, evaluation.evaluation.outcome, evaluation.evaluation.scores.map(s => s.marks), evaluation.evaluation.studentFeedback], ['PENDING_COMPANY_EVALUATION', 80, 'RECOMMEND_SHORTLIST', [8, 7, 9], null]);
+  assert.deepEqual([evaluation.assignedEvaluator.id, evaluation.evaluation.evaluatedAt, evaluation.statusChangedAt, evaluation.scoreHistory.length], [f.admin, f.at(9), f.at(12), 1]);
+  assert.deepEqual([evaluation.crossQuestions[0].answers.a, evaluation.shortlist, evaluation.companyEvaluation.status], ['It was the simplest.', { outcome: 'SHORTLISTED', rank: 2 }, 'PENDING_COMPANY_EVALUATION']);
+
+  const history = await get(`/support/submissions/${f.code}/history`);
+  assert.deepEqual(history.entries.map(e => [e.action, e.actorRole, e.at]), [['application.status', 'admin', f.at(6)], ['osf_evaluation.save', 'admin', f.at(9)], ['shortlist.rank_override', 'admin', f.at(10)]]);
+  assert.deepEqual([history.entries[0].previousValue, history.entries[0].newValue.status, history.entries[0].adminRole, history.entries[2].newValue], [{ status: 'SUBMITTED', statusChangedAt: f.at(5) }, 'UNDER_REVIEW', 'SUPER_ADMIN', { rank: 2 }]);
+
+  // Missing and restricted records are told apart.
+  await db.collection('challenges').insertOne({ _id: 'draft-two', company_id: f.company, role_title: 'Hidden draft', status: 'DRAFT' });
+  assert.equal((await get('/support/challenges/draft-two', 403)).code, 'RESTRICTED');
+  assert.equal((await get('/support/challenges/nothing', 404)).code, 'NOT_FOUND');
+  for (const tail of ['', '/file', '/evaluation', '/history']) assert.equal((await get(`/support/submissions/OSF-NOTHING${tail}`, 404)).error, 'Submission record not found.');
+  await db.collection('submissions').updateOne({ application_id: f.application }, { $set: { submitted_at: null } });
+  await get(`/support/submissions/${f.code}`, 404);
+});
