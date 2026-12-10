@@ -22,7 +22,8 @@ test('the investigation view assembles the records and reports only what stored 
   const app = (f, update) => db.collection('applications').updateOne({ _id: f.application }, update);
 
   // A sound record: everything is there, each part says where it came from, and nothing is wrong.
-  const clean = await seeded();
+  const clean = await seeded(f => db.collection('notifications').insertOne({ _id: `note-${f.application}`, role: 'student', account_id: f.student, event: 'APPLICATION_STATUS', message: 'Questions to answer.', destination: `/student/applications/${f.application}`, created_at: f.at(7), read_at: null }));
+  assert.deepEqual(clean.body.timeline.filter(e => e.event === 'notification').map(e => [e.at, e.detail.message, e.source.type]), [[clean.f.at(7), 'Questions to answer.', 'notification']]);
   assert.deepEqual(codes(clean), []);
   for (const [name, type] of [['requester', 'contact_request'], ['student', 'student'], ['company', 'company'], ['challenge', 'challenge'], ['application', 'application'], ['submission', 'submission'], ['evaluation', 'osf_evaluation']]) {
     const part = clean.body[name];

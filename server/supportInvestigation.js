@@ -140,12 +140,15 @@ export function createSupportInvestigationRouter({ conn, supportAuth, recordView
       ...(submitted?.versions ?? []).map(v => event('submission.version', v.submittedAt, 'submission', submitted.submissionId, { version: v.version })),
       ...rounds.flatMap(q => [event('cross_questions.asked', q.created_at, 'cross_question', q._id, { round: q.round, responseDeadline: q.response_deadline }),
         ...(q.submitted_at ? [event('cross_questions.answered', q.submitted_at, 'cross_question', q._id, { round: q.round })] : [])]),
+      ...(student?.notifications ?? []).filter(x => application && x.destination === `/student/applications/${application._id}`)
+        .map(x => event('notification', x.createdAt, 'notification', x.id, { message: x.message, readAt: x.readAt })),
     ].sort((a, b) => String(a.at).localeCompare(String(b.at)));
 
     return {
       requestId: request._id,
       requester: section('contact_request', request._id, request.created_at, { ...contactRequestView(request), links }),
       student: student && section('student', studentId, student.updatedAt, { profile: student.profile, account: student.account }),
+      // The student's notifications about this application are part of its timeline below.
       company: company && section('company', companyId, company.approval.changedAt ?? company.profile.registeredAt, { profile: company.profile, approval: company.approval }),
       challenge: challengeRow && (isRestrictedChallenge(challengeRow) ? section('challenge', challengeId, null, { state: 'RESTRICTED' })
         : section('challenge', challengeId, challengeRow.updated_at ?? challengeRow.created_at, { challenge: challenge.challenge, company: challenge.company })),

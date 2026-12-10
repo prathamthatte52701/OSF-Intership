@@ -15,9 +15,11 @@ test('support reads a company record without gaining any student private data', 
   await db.collection('private_data_requests').insertOne({ _id: 'pr-1', company_id: f.company, company_name: 'Workflow Company', student_id: f.student, fields: ['college', 'resumeReference'], reason: 'Hiring paperwork.', status: 'APPROVED', history: [{ status: 'APPROVED', actor_role: 'admin', actor_id: f.admin, at: f.at(14) }], created_at: f.at(13) });
   await db.collection('private_data_grants').insertOne({ _id: 'pr-1', request_id: 'pr-1', student_id: f.student, company_id: f.company, fields: ['college', 'resumeReference'], active: true });
 
+  await db.collection('notifications').insertOne({ _id: `n-${f.company}`, role: 'company', account_id: f.company, event: 'APPROVAL', message: 'Company status: APPROVED', destination: '/dashboard/approval', created_at: f.at(1), read_at: f.at(2) });
   const response = await api(`/support/companies/${f.company}`, { cookie });
   assert.equal(response.status, 200, response.text);
   const company = response.body.company;
+  assert.deepEqual(company.notifications.map(n => [n.message, n.readAt]), [['Company status: APPROVED', f.at(2)]]);
   assert.deepEqual([company.profile.companyName, company.profile.contactName, company.profile.designation, company.profile.approvalStatus], ['Workflow Company', 'Asha Representative', 'Founder', 'APPROVED']);
   assert.deepEqual([company.approval.status, company.approval.history], ['APPROVED', [{ previousStatus: 'UNDER_REVIEW', newStatus: 'APPROVED', reason: '', actorRole: 'admin', createdAt: f.at(1) }]]);
   assert.deepEqual(company.publishedChallenges.map(c => c.roleTitle), ['Workflow challenge']);

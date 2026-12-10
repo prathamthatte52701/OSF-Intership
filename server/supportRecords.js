@@ -27,6 +27,7 @@ export function challengeRef(challenge, id = challenge?._id) {
 const byId = rows => new Map(rows.map(row => [row._id, row]));
 // Forwarded to the company: shortlisted by OSF, or anywhere in the company stage after it.
 const FORWARDED = Object.freeze(['SHORTLISTED', ...COMPANY_STAGE_STATUSES]);
+const NOTIFICATION_LIMIT = 50;
 
 export const restricted = () => new InputError('This record is restricted for this role.', 403, { code: 'RESTRICTED' });
 
@@ -47,6 +48,12 @@ function auditValue(value, drop = []) {
 export function recordLoaders(conn) {
   const C = name => conn.db.collection(name), submissions = createApplicationsRepo(conn);
 
+  // §2 and §5.4: the notifications the platform stored for this student or company, newest first.
+  async function notifications(role, accountId) {
+    const rows = await C('notifications').find({ role, account_id: accountId }).sort({ created_at: -1, _id: 1 }).limit(NOTIFICATION_LIMIT).toArray();
+    return rows.map(n => ({ id: n._id, event: n.event, message: n.message, destination: n.destination ?? null, createdAt: n.created_at, readAt: n.read_at ?? null }));
+  }
+
   // §3C. Statuses and cross-question rounds are exactly what the student sees; OSF's internal evaluation is §3F.
   async function student(id) {
     const row = await C('students').findOne({ _id: id });
@@ -65,6 +72,7 @@ export function recordLoaders(conn) {
     ]);
     return {
       profile, account: account ? { email: account.email, accountStatus: account.account_status } : null, updatedAt: row.updated_at ?? row.created_at ?? null,
+      notifications: await notifications('student', id),
       applications: await Promise.all(applications.map(async a => {
         const challenge = challenges.get(a.challenge_id), company = companies.get(challenge?.company_id), submission = submitted.find(s => s.application_id === a._id);
         const own = rounds.filter(q => q.application_id === a._id);
@@ -109,6 +117,7 @@ export function recordLoaders(conn) {
           submittedFeedback: evaluation && 'feedback' in evaluation ? evaluation : null };
       })),
       privateDataRequests: requests.map(privateRequestView),
+      notifications: await notifications('company', id),
     };
   }
 
