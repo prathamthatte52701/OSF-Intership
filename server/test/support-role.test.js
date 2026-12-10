@@ -154,6 +154,21 @@ test('the Support Investigator role is read-only and separate from the Admin Pan
     assert.deepEqual(writes, ['POST /support/auth/login', 'POST /support/auth/login/verify-2fa', 'POST /support/auth/logout']);
   });
 
+  await t.test('support writes are accepted from the support panel origin only', async () => {
+    const origins = { support: process.env.SUPPORT_APP_ORIGIN || 'http://localhost:4500', admin: process.env.ADMIN_APP_ORIGIN || 'http://localhost:4000', public: process.env.APP_ORIGIN || 'http://localhost:3000' };
+    const user = await account('SUPPORT_INVESTIGATOR'), body = { email: user.email, password: user.password };
+    for (const path of ['/support/auth/login', '/SUPPORT/auth/login']) {
+      for (const [name, origin] of Object.entries(origins)) {
+        const response = await api(path, { method: 'POST', body, headers: { origin } });
+        assert.equal(response.status, name === 'support' ? 200 : 403, `${name} on ${path}: ${response.text}`);
+        if (name !== 'support') assert.equal(response.body.code, 'ORIGIN_NOT_ALLOWED');
+      }
+    }
+    // The other panels keep their own origins, and reads are not origin-checked.
+    assert.equal((await api('/admin/auth/login', { method: 'POST', body, headers: { origin: origins.support } })).body.code, 'ORIGIN_NOT_ALLOWED');
+    for (const origin of Object.values(origins)) assert.equal((await api('/support/auth/session', { headers: { origin } })).status, 401);
+  });
+
   await t.test('the optional email code works for support, and a code never crosses between the two panels', async t => {
     const { createGovernanceRepo } = await import('../repositories/mongo/governance.js');
     const { createSupportRouter } = await import('../support.js');
