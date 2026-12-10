@@ -2,8 +2,8 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { sha256, cookieValue } from './security.js';
 
 const windowMs = 15 * 60 * 1000;
-const sessionCollections = { osf_session: 'sessions', osf_student_session: 'student_sessions', osf_admin_session: 'admin_sessions' };
-const exemptPaths = new Set(['/api/health', '/api/auth/session', '/api/student/auth/session', '/api/admin/auth/session']);
+const sessionCollections = { osf_session: 'sessions', osf_student_session: 'student_sessions', osf_admin_session: 'admin_sessions', osf_support_session: 'support_sessions' };
+const exemptPaths = new Set(['/api/health', '/api/auth/session', '/api/student/auth/session', '/api/admin/auth/session', '/api/support/auth/session']);
 
 export function sendTooMany(res, retryAfterSeconds, message = 'Too many requests. Please try again later.') {
   const seconds = Math.max(1, Math.ceil(retryAfterSeconds));

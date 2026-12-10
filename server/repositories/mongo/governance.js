@@ -1,5 +1,6 @@
 import { newId } from '../../security.js';
 import { InputError } from '../../validation.js';
+import { SUPPORT_ROLE } from '../../roles.js';
 
 const APPROVAL_TRANSITIONS = Object.freeze({
   PENDING_APPROVAL: ['UNDER_REVIEW'], UNDER_REVIEW: ['MORE_INFORMATION_REQUIRED', 'APPROVED', 'REJECTED'],
@@ -23,7 +24,7 @@ export function createGovernanceRepo(conn) {
     await db.collection('notifications').updateOne({ _id: id }, { $setOnInsert: { role, account_id: accountId, event, resource_id: resourceId, message, destination, read_at: null, created_at: new Date().toISOString() } }, { upsert: true, ...opts });
   }
   async function admins(event, resource, message, opts, destination) {
-    const list = await db.collection('admin_users').find({ account_status: 'ACTIVE' }, opts).project({ _id: 1 }).toArray();
+    const list = await db.collection('admin_users').find({ account_status: 'ACTIVE', role: { $ne: SUPPORT_ROLE } }, opts).project({ _id: 1 }).toArray();
     for (const a of list) await notify('admin', a._id, event, resource, message, destination || (event.includes('CONSENT') || event.includes('PRIVATE_DATA') ? `/admin/privacy/requests/${resource}` : `/admin/companies/${resource}`), opts);
   }
   async function audit(actor, action, resource, details = {}, opts = {}) {

@@ -15,7 +15,7 @@ export async function adminHarness() {
   async function api(path, { method = 'GET', cookie, body, rawBody, headers = {} } = {}) {
     const res = await fetch(`http://127.0.0.1:${server.address().port}/api${path}`, { method, headers: { 'content-type': 'application/json', 'x-forwarded-for': `198.51.100.${++ip % 240 + 1}`, ...(cookie ? { cookie } : {}), ...headers }, ...(rawBody !== undefined ? { body: rawBody } : body === undefined ? {} : { body: JSON.stringify(body) }) });
     const text = await res.text(); let parsed; try { parsed = JSON.parse(text); } catch { parsed = text; }
-    return { status: res.status, body: parsed, text };
+    return { status: res.status, body: parsed, text, setCookie: res.headers.get('set-cookie') };
   }
   async function admin(role = 'SUPER_ADMIN', accountStatus = 'ACTIVE') {
     const id = newId(), token = newSecret();

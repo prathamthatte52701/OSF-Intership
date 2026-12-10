@@ -1,15 +1,18 @@
 import express from 'express';
-import { cookieValue, newId, newSecret, newOtp, hashOtp, otpMatches, sha256, hashPassword, verifyPassword, verifyLoginPassword, validatePassword } from './security.js';
-import { sessionCookie, sessionPolicy } from './sessions.js';
+import { cookieValue, newId, newOtp, hashOtp, otpMatches, sha256, hashPassword, verifyPassword, validatePassword } from './security.js';
+import { COOKIE_NAMES, sessionCookie } from './sessions.js';
+import { createAccountAuth } from './accountAuth.js';
+import { SUPPORT_ROLE } from './roles.js';
 import { InputError, validateCompanyProfile } from './validation.js';
 import { field, registrationV2, POLICIES } from './registration.js';
-import { failedLoginLimiter, sendTooMany } from './rateLimits.js';
 import { sessionErrorOptions } from './errors.js';
 import { csvCell, dateFilter } from './analytics.js';
 
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 export const ADMIN_ROLES = Object.freeze(['EVALUATOR', 'OSF_ADMIN', 'SUPER_ADMIN']);
 export const adminRole = user => user.role === undefined ? 'SUPER_ADMIN' : user.role;
+// Every role an account may hold. Only ADMIN_ROLES opens the Admin Panel.
+const ACCOUNT_ROLES = Object.freeze([...ADMIN_ROLES, SUPPORT_ROLE]);
 export function requireRole(...roles) {
   return (req, _res, next) => {
     if (!ADMIN_ROLES.includes(req.admin?.role) || !roles.includes(req.admin.role)) return next(new InputError('Your admin role does not permit this action.', 403));
@@ -19,43 +22,21 @@ export function requireRole(...roles) {
 export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth, requireStudentAuth, sendAdminOtp = async()=>{} }) {
   const r = express.Router(); const { db } = conn;
   const collection = n => db.collection(n);
+  const signIn = createAccountAuth({ conn, governance: g, sendCode: sendAdminOtp, realm: 'admin', sessions: 'admin_sessions',
+    allows: user => ADMIN_ROLES.includes(adminRole(user)), refusal: 'This account does not have OSF admin access.' });
   const adminAuth = route(async (req, res, next) => {
-    const token = cookieValue(req, 'osf_admin_session');
-    const session = token && await collection('admin_sessions').findOne({ token_hash: sha256(token), expires_at: { $gt: Date.now() } });
-    const user = session && await collection('admin_users').findOne({ _id: session.admin_id, account_status: 'ACTIVE' });
-    if (!user) throw new InputError('Admin sign-in required.', 401, sessionErrorOptions(req, 'admin'));
+    const { token, session, user } = await signIn.resolve(req);
+    if (!user) {
+      // A support-panel session is never an admin session. The session probe keeps its 401, so the admin portal
+      // still shows its sign-in page in a browser that also holds the support cookie (cookies ignore ports).
+      if (!token && cookieValue(req, COOKIE_NAMES.support) && req.path !== '/admin/auth/session') throw new InputError('This action is available to OSF administrators only.', 403);
+      throw new InputError('Admin sign-in required.', 401, sessionErrorOptions(req, 'admin'));
+    }
     req.admin = { id: user._id, email: user.email, name: user.full_name || user.name || 'OSF Admin', role: adminRole(user), sessionId: session._id };
     requireRole(...ADMIN_ROLES)(req, res, next);
   });
-  r.post('/admin/auth/login', route(async (req, res) => {
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
-    sessionPolicy('admin', req.body?.rememberMe ?? false);
-    const wait = failedLoginLimiter.blockedFor(req, `admin:${email}`); if (wait) return sendTooMany(res, wait);
-    const user = await collection('admin_users').findOne({ email, account_status: 'ACTIVE' });
-    const password = typeof req.body?.password === 'string' ? req.body.password : '';
-    const verified = await verifyLoginPassword(user?.password_hash, password).catch(() => false);
-    if (!user?.password_hash || !password || !verified) { failedLoginLimiter.fail(req, `admin:${email}`); throw new InputError('Email or password is incorrect.', 401); }
-    failedLoginLimiter.reset(req, `admin:${email}`);
-    if(user.two_factor_enabled===true){
-      const code=newOtp(),pending=newSecret(),expires=Date.now()+5*60*1000;
-      await collection('admin_login_challenges').insertOne({_id:newId(),token_hash:sha256(pending),admin_id:user._id,otp_hash:hashOtp(code).toString('hex'),expires_at:expires,expires_at_date:new Date(expires),remember_me:req.body?.rememberMe===true,created_at:new Date().toISOString()});
-      try{await sendAdminOtp({to:user.email,otp:code});}catch{await collection('admin_login_challenges').deleteOne({token_hash:sha256(pending)});throw new InputError('The sign-in code could not be sent. Try again later.',503);}
-      return res.json({twoFactorRequired:true,pendingToken:pending,expiresAt:new Date(expires).toISOString()});
-    }
-    const token = newSecret(); const expires = Date.now() + sessionPolicy('admin').seconds * 1000;
-    await g.transaction(async opts=>{const current=await collection('admin_users').updateOne({_id:user._id,password_hash:user.password_hash,account_status:'ACTIVE'},{$inc:{login_revision:1}},opts);if(!current.matchedCount)throw new InputError('Credentials changed. Sign in again.',401);await collection('admin_sessions').insertOne({ _id: newId(), admin_id: user._id, token_hash: sha256(token), expires_at: expires, expires_at_date: new Date(expires), created_at: new Date().toISOString(), user_agent: (req.get('user-agent') || '').slice(0, 300) },opts);});
-    res.setHeader('Set-Cookie', sessionCookie('admin', token)); res.json({ authenticated: true, expiresAt: new Date(expires).toISOString() });
-  }));
-  r.post('/admin/auth/login/verify-2fa',route(async(req,res)=>{
-    const pending=String(req.body?.pendingToken||''),code=String(req.body?.code||'');
-    const challenge=pending.length<=128&&await collection('admin_login_challenges').findOne({token_hash:sha256(pending),expires_at:{$gt:Date.now()}});
-    const key=`admin-2fa:${challenge?.admin_id||sha256(pending)}`;
-    const wait=failedLoginLimiter.blockedFor(req,key);if(wait)return sendTooMany(res,wait);
-    if(!challenge||!/^[0-9]{6}$/.test(code)||!otpMatches(code,challenge.otp_hash)){failedLoginLimiter.fail(req,key);throw new InputError('The sign-in code is incorrect or expired.',401);}
-    failedLoginLimiter.reset(req,key);const token=newSecret(),expires=Date.now()+sessionPolicy('admin',challenge.remember_me).seconds*1000;
-    await g.transaction(async opts=>{const user=await collection('admin_users').findOne({_id:challenge.admin_id,account_status:'ACTIVE',two_factor_enabled:true},opts);if(!user)throw new InputError('Credentials changed. Sign in again.',401);const used=await collection('admin_login_challenges').deleteOne({_id:challenge._id,expires_at:{$gt:Date.now()}},opts);if(!used.deletedCount)throw new InputError('The sign-in code was already used.',401);await collection('admin_sessions').insertOne({_id:newId(),admin_id:user._id,token_hash:sha256(token),expires_at:expires,expires_at_date:new Date(expires),created_at:new Date().toISOString(),user_agent:(req.get('user-agent')||'').slice(0,300)},opts);});
-    res.setHeader('Set-Cookie',sessionCookie('admin',token));res.json({authenticated:true,expiresAt:new Date(expires).toISOString()});
-  }));
+  r.post('/admin/auth/login', signIn.login);
+  r.post('/admin/auth/login/verify-2fa', signIn.verifyTwoFactor);
   r.get('/admin/auth/session', adminAuth, (req, res) => res.json({ authenticated: true, email: req.admin.email, name: req.admin.name, role: req.admin.role }));
   r.post('/admin/auth/logout', adminAuth, route(async (req, res) => { const token = cookieValue(req, 'osf_admin_session'); if (token) await collection('admin_sessions').deleteOne({ token_hash: sha256(token) }); res.setHeader('Set-Cookie', sessionCookie('admin', '', false, true)); res.json({ loggedOut: true }); }));
   r.post('/admin/auth/logout-all', adminAuth, route(async (req, res) => { await collection('admin_sessions').deleteMany({ admin_id: req.admin.id }); res.setHeader('Set-Cookie', sessionCookie('admin', '', false, true)); res.json({ loggedOut: true }); }));
@@ -96,7 +77,7 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
   r.post('/admin/users', adminAuth, requireRole('SUPER_ADMIN'), route(async (req, res) => {
     const email = field(req.body?.email, 'Email', 3, 254).toLowerCase();
     const name = field(req.body?.name, 'Name', 1, 100), role = req.body?.role;
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !ADMIN_ROLES.includes(role)) throw new InputError('Supply a valid email and admin role.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || !ACCOUNT_ROLES.includes(role)) throw new InputError('Supply a valid email and admin role.');
     if (!validatePassword(req.body?.password)) throw new InputError('Supply a strong password.');
     const user = { _id: newId(), email, full_name: name, role, account_status: 'ACTIVE', password_hash: await hashPassword(req.body.password), created_at: new Date().toISOString() };
     try {
@@ -112,14 +93,16 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
     const user = await collection('admin_users').findOne({ _id: req.params.id }, opts);
     if (!user) throw new InputError('Admin not found.', 404);
     const role = deactivate ? adminRole(user) : req.body?.role;
-    if (!deactivate && !ADMIN_ROLES.includes(role)) throw new InputError('Invalid admin role.');
+    if (!deactivate && !ACCOUNT_ROLES.includes(role)) throw new InputError('Invalid admin role.');
     if (user.account_status === 'ACTIVE' && adminRole(user) === 'SUPER_ADMIN' && (deactivate || role !== 'SUPER_ADMIN')) {
       const count = await collection('admin_users').countDocuments({ account_status: 'ACTIVE', $or: [{ role: 'SUPER_ADMIN' }, { role: { $exists: false } }] }, opts);
       if (count <= 1) throw new InputError('At least one active Super Admin is required.', 409);
     }
     const patch = deactivate ? { account_status: 'INACTIVE' } : { role };
     await collection('admin_users').updateOne({ _id: user._id }, { $set: patch }, opts);
-    if (deactivate) await collection('admin_sessions').deleteMany({ admin_id: user._id }, opts);
+    // Moving an account into or out of the support role ends the sessions of the panel it no longer belongs to.
+    if (deactivate || role === SUPPORT_ROLE) await collection('admin_sessions').deleteMany({ admin_id: user._id }, opts);
+    if (deactivate || role !== SUPPORT_ROLE) await collection('support_sessions').deleteMany({ admin_id: user._id }, opts);
     const changed = { ...user, ...patch };
     await g.audit({ role: 'admin', id: req.admin.id }, deactivate ? 'admin.deactivate' : 'admin.role', user._id,
       { previous_value: Object.fromEntries(Object.keys(patch).map(key => [key, key === 'role' ? adminRole(user) : user[key] ?? null])), new_value: patch }, opts);

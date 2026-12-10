@@ -15,6 +15,7 @@ export async function bootstrapAdmin(conn, {email,password,reset=false,role='SUP
       const admin=await db.collection('admin_users').findOne({email},opts);if(!admin)throw new Error('No matching admin account.');
       await db.collection('admin_users').updateOne({_id:admin._id},{$set:{password_hash:await hashPassword(password),password_changed_at:new Date().toISOString()}},opts);
       await db.collection('admin_sessions').deleteMany({admin_id:admin._id},opts);
+      await db.collection('support_sessions').deleteMany({admin_id:admin._id},opts);
       await db.collection('audit_logs').insertOne({_id:newId(),actor_role:'cli',actor_id:'local-operator',action:'admin.password.reset',resource_id:admin._id,created_at:new Date().toISOString()},opts);
     }else{
       const lock=await db.collection('bootstrap_locks').findOneAndUpdate({_id:'first-admin'},{$setOnInsert:{created_at:new Date().toISOString()}},{...opts,upsert:true,returnDocument:'before'});

@@ -26,6 +26,7 @@ import { createCrossQuestionRouter } from './crossQuestions.js';
 import { createShortlistRouter } from './shortlist.js';
 import { createCompanyStageRouter } from './companyStage.js';
 import { createContactRequestRouter } from './contactRequests.js';
+import { createSupportRouter, supportReadOnly } from './support.js';
 
 // MongoDB is the only database (MONGODB_URI). See server/README.md and repositories/index.js.
 const { conn, auth, challenges, student, applications, assessments, governance } = await createRepositories();
@@ -59,6 +60,8 @@ if (process.env.TRUST_PROXY) {
 }
 app.use('/api/', createGeneralLimiter(conn.db));
 app.use('/api/', protectOrigin);
+// The read-only lock comes before every router: nothing under /api/support can be written to.
+app.use('/api/support', supportReadOnly);
 app.use('/api',createLogoUploadRouter(conn));
 const passwordSetupIpLimiter = rateLimit({
   windowMs: resendWindowMs, limit: maxResends, standardHeaders: 'draft-8', legacyHeaders: false,
@@ -325,6 +328,7 @@ app.post('/api/auth/change-password', requireAuth, asyncRoute(async (req, res) =
 
 const governanceRoutes = createGovernanceRouter({ conn, governance, requireCompanyAuth: requireAuth, requireStudentAuth: requireStudent(student), sendAdminOtp: sendAdminOtpEmail });
 app.use('/api', governanceRoutes.router);
+app.use('/api', createSupportRouter({ conn, governance, sendAdminOtp: sendAdminOtpEmail }).router);
 app.use('/api', createAdminControlsRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth }));
 app.use('/api', createOsfEvaluationRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth, studentAuth: requireStudent(student), student }));
 app.use('/api', createShortlistRouter({ conn, governance, adminAuth: governanceRoutes.adminAuth }));

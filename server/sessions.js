@@ -1,20 +1,21 @@
 import { InputError } from './validation.js';
 import { cookieValue } from './security.js';
-const COOKIE_NAMES = { company: 'osf_session', student: 'osf_student_session', admin: 'osf_admin_session' };
+export const COOKIE_NAMES = Object.freeze({ company: 'osf_session', student: 'osf_student_session', admin: 'osf_admin_session', support: 'osf_support_session' });
 
 // Role classification only: adminAuth must still validate the admin token and account.
 // Keep cookie parsing in the session layer and give signed-in other roles a consistent403.
 export function osfOnly(req, _res, next) {
-  if (!cookieValue(req, COOKIE_NAMES.admin) && (cookieValue(req, COOKIE_NAMES.company) || cookieValue(req, COOKIE_NAMES.student))) {
+  if (!cookieValue(req, COOKIE_NAMES.admin) && (cookieValue(req, COOKIE_NAMES.company) || cookieValue(req, COOKIE_NAMES.student) || cookieValue(req, COOKIE_NAMES.support))) {
     return next(new InputError('This action is available to OSF administrators only.', 403));
   }
   next();
 }
 export function sessionPolicy(role, rememberMe = false) {
   if (typeof rememberMe !== 'boolean') throw new InputError('Remember Me must be true or false.');
-  if (role === 'admin' && rememberMe) throw new InputError('Remember Me is not available for admins.');
-  const seconds = role === 'admin' ? 4 * 3600 : rememberMe ? 30 * 86400 : 12 * 3600;
-  return { seconds, persistent: role !== 'admin' && rememberMe };
+  const staff = role === 'admin' || role === 'support'; // short, non-persistent sessions only
+  if (staff && rememberMe) throw new InputError('Remember Me is not available for admins.');
+  const seconds = staff ? 4 * 3600 : rememberMe ? 30 * 86400 : 12 * 3600;
+  return { seconds, persistent: !staff && rememberMe };
 }
 export function sessionCookie(role, token, rememberMe = false, clear = false) {
   const p = sessionPolicy(role, rememberMe);

@@ -11,7 +11,7 @@ const defaults = {
   500: ['SERVER_ERROR', 'Try again. If it continues, share the request id.'],
 };
 export function sessionErrorOptions(req, role) {
-  const name = { company: 'osf_session', student: 'osf_student_session', admin: 'osf_admin_session' }[role];
+  const name = { company: 'osf_session', student: 'osf_student_session', admin: 'osf_admin_session', support: 'osf_support_session' }[role];
   const present = (req.headers.cookie || '').split(';').some(part => part.trim().startsWith(`${name}=`));
   return present
     ? { code: 'SESSION_EXPIRED', next: 'Log in again. Your unsaved work can be restored.' }

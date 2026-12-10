@@ -12,7 +12,7 @@ Test command: `npm test --workspace @osf/server` (local replica set; on this mac
 | Item | Subject | Status |
 | --- | --- | --- |
 | 1 | Contact request records and submission routes | DONE |
-| 2 | Support Investigator role, read-only lock | TODO |
+| 2 | Support Investigator role, read-only lock | DONE |
 | 3 | Internal evaluator notes hidden by default | TODO |
 | 4 | Demo investigator accounts | TODO |
 | 5 | Verification pass | TODO |
@@ -43,3 +43,30 @@ shared helper (`uploadBody`, `storeUpload`, `removeUpload`) used by both.
   Panel; admins have no contact-request screen, and the investigator sees new requests in the panel (§3A).
 
 Test result: full server suite 237 passed, 0 failed, 0 skipped.
+
+## Item 2 — Support Investigator role, locked read-only at the backend (DONE)
+
+Built: role `SUPPORT_INVESTIGATOR` (`roles.js`), kept out of `ADMIN_ROLES`; cookie `osf_support_session`;
+`support_sessions` collection; `POST /support/auth/login`, `…/verify-2fa`, `…/logout`, `GET /support/auth/session`;
+`supportAuth`; a write guard on all of `/api/support`. Admin sign-in and 2FA moved into `accountAuth.js` and are
+shared by both panels (same hashing, lockout counter, OTP challenges, 4-hour non-persistent session).
+
+- INTERPRETATION: keeping the role out of `ADMIN_ROLES` means every existing admin route refuses it by default.
+- INTERPRETATION: correct credentials on the wrong panel get 403 with a plain message; wrong ones stay 401.
+- INTERPRETATION: a support cookie with no admin cookie gets 403 on admin routes, except
+  `GET /admin/auth/session`, which stays 401 so the admin portal still shows its sign-in page (cookies ignore
+  ports, so one browser can hold both).
+- INTERPRETATION: a Super Admin may create or assign the role. Moving an account into or out of it ends the
+  sessions of the panel it leaves; deactivating or resetting the password ends both.
+- INTERPRETATION: admin notifications skip support accounts, which cannot open the Admin Panel.
+- INTERPRETATION: support sessions use the same signed-in rate limit as other sessions.
+
+For the frontend loop:
+- Support sign-in is a POST on a non-admin path, so `protectOrigin` expects `APP_ORIGIN` (port 3000). A panel served
+  from another origin needs that origin allowed.
+- The admin evaluator dropdown is filled from `/admin/users`, which now includes support accounts. The server
+  refuses to assign one (409); the dropdown should filter them out.
+- Two-factor can be on for a support account, but there is no route for the investigator to switch it.
+
+Test result: full server suite 242 passed, 0 failed, 0 skipped. With the role added to `ADMIN_ROLES` and the write
+guard removed, all the new tests fail (checked, then restored).
