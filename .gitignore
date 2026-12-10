@@ -49,3 +49,6 @@ dist-admin/
 
 # Local originals dropped in the repo root
 /*.png
+
+# Local demo login credentials
+/DEMO_ACCOUNTS.md
