@@ -101,6 +101,9 @@ test('the Support Investigator role is read-only and separate from the Admin Pan
     const created = await asBoss('/admin/users', 'POST', { email: 'new.investigator@example.test', name: 'New Investigator', role: 'SUPPORT_INVESTIGATOR', password: password() });
     assert.equal(created.status, 201, created.text);
     assert.equal((await asBoss('/admin/users', 'POST', { email: 'unknown@example.test', name: 'Unknown', role: 'SUPPORT', password: password() })).status, 400);
+    // A role change must name the role: nothing is filled in for the caller.
+    for (const body of [{}, { role: '' }, { role: null }, { role: 'SUPPORT' }]) assert.equal((await asBoss(`/admin/users/${created.body.user.id}/role`, 'PUT', body)).status, 400, JSON.stringify(body));
+    assert.equal((await db.collection('admin_users').findOne({ _id: created.body.user.id })).role, 'SUPPORT_INVESTIGATOR');
     assert.equal((await api('/admin/users', { cookie: boss.cookie })).body.users.find(u => u.id === created.body.user.id).role, 'SUPPORT_INVESTIGATOR');
 
     const mover = await admin('EVALUATOR');
