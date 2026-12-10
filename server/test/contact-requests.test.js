@@ -47,13 +47,20 @@ test('contact requests: submission, ownership of links, own-only lists and the a
   // Nobody can attach a record that belongs to someone else, and nothing is stored when they try.
   const before = await db.collection('contact_requests').countDocuments({});
   const foreign = { ...ownLinks(other), submissionId: 'OSF-OTHER001' };
-  for (const [side, cookie] of [['student', mine.studentCookie], ['company', mine.companyCookie]]) {
+  for (const [side, cookie, rejected] of [['student', mine.studentCookie, ['companyId', 'studentId', 'submissionId']], ['company', mine.companyCookie, ['challengeId', 'companyId', 'studentId', 'submissionId']]]) {
     const refused = await post(side, cookie, { subject: 'Foreign', description: 'Foreign records.', ...foreign });
     assert.equal(refused.status, 400, `${side}: ${refused.text}`);
-    assert.deepEqual(Object.keys(refused.body.fields).sort(), ['challengeId', 'companyId', 'studentId', 'submissionId']);
+    assert.deepEqual(Object.keys(refused.body.fields).sort(), rejected);
     const unknown = await post(side, cookie, { subject: 'Unknown', description: 'Unknown record.', submissionId: 'OSF-NOPE0000' });
     assert.equal(unknown.body.fields.submissionId, refused.body.fields.submissionId, 'unknown and foreign records read the same');
   }
+  // A student may link a challenge they never applied to, as long as it exists. Nothing else about ownership moves.
+  const elsewhere = await post('student', mine.studentCookie, { subject: 'Cannot apply', description: 'The challenge will not accept me.', challengeId: other.challenge });
+  assert.equal(elsewhere.status, 201, elsewhere.text);
+  assert.equal(elsewhere.body.request.challengeId, other.challenge);
+  const missing = await post('student', mine.studentCookie, { subject: 'Missing', description: 'No such challenge.', challengeId: 'no-such-challenge' });
+  assert.deepEqual([missing.status, Object.keys(missing.body.fields)], [400, ['challengeId']]);
+  await db.collection('contact_requests').deleteOne({ _id: elsewhere.body.request.id });
   // Per-field validation.
   const empty = await post('student', mine.studentCookie, {});
   assert.equal(empty.status, 400);

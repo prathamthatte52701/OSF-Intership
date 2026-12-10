@@ -44,7 +44,8 @@ async function unownedLinks(db, who, values, opts) {
   const owns = {
     student_id: async id => who.type === 'STUDENT' ? id === who.studentId : Boolean(await one('applications', { ...ownApplication, student_id: id })),
     company_id: async id => who.type === 'COMPANY' ? id === who.companyId : Boolean(await one('challenges', { _id: { $in: challengeIds }, company_id: id })),
-    challenge_id: async id => challengeIds.includes(id),
+    // A student may name any challenge that exists: "I cannot apply to this one" is a support request too.
+    challenge_id: async id => who.type === 'STUDENT' ? Boolean(await one('challenges', { _id: id })) : challengeIds.includes(id),
     submission_id: async code => {
       const submission = await C('submissions').findOne({ submission_code: code, submitted_at: { $ne: null } }, { ...opts, projection: { application_id: 1 } });
       return Boolean(submission && await one('applications', { ...ownApplication, _id: submission.application_id }));
