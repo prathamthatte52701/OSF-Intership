@@ -71,7 +71,8 @@ export default function Evaluations({ go, role }) {
   // §5 evaluator filter dropdown: only Super Admin may list admins; others get a plain ID input,
   // never an error on the whole page (point 6).
   const evaluators = useRequest('/admin/users', request, { enabled: isSuperAdmin });
-  const activeEvaluators = (evaluators.data?.users || []).filter((u) => u.accountStatus === 'ACTIVE');
+  // Only these roles can hold an assignment; the user list also returns support accounts.
+  const activeEvaluators = (evaluators.data?.users || []).filter((u) => u.accountStatus === 'ACTIVE' && ['EVALUATOR', 'OSF_ADMIN', 'SUPER_ADMIN'].includes(u.role));
   const query = new URLSearchParams({
     page: String(page),
     limit: String(limit),
