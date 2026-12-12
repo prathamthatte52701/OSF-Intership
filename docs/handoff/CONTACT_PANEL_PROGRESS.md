@@ -580,7 +580,7 @@ Link = `{ id, state, name? }`, state `RESOLVED | NOT_LINKED | NOT_FOUND | RESTRI
 | 5 | Overview and contact requests | DONE |
 | 6 | Search | DONE |
 | 7 | Student and company records | DONE |
-| 8 | Challenge, submission, evaluation, history | TODO |
+| 8 | Challenge, submission, evaluation, history | DONE |
 | 9 | Investigation view | TODO |
 | 10 | States pass and final verification | TODO |
 
@@ -705,4 +705,25 @@ history, and notifications. Shared `HistoryList` and `Notifications` are in `com
 - INTERPRETATION: Back returns to the previous page, so a record reached from a request or from search returns there.
 
 Needs a human to look at in a browser: the long application cards on the student record.
+Test result: 258 passed, 0 failed, 0 skipped; public, admin and support builds passed.
+
+## Item 8 — Challenge, Submission, Evaluation and History (DONE)
+
+`support/src/pages/Challenges.jsx` (doc §3E) on `GET /support/challenges/:id`: title, domain, problem statement,
+requirements, deliverables, deadline, status, the students on the challenge (each linking to their record and
+submission) and the challenge's status changes.
+`support/src/pages/Submissions.jsx` (doc §3E, §3F) on `GET /support/submissions/:id`, `…/evaluation`, `…/history` and
+`…/file`: one screen with the Submission ID and the linked student, challenge and company; the submitted project,
+links, individual contribution and file (download through the file route); earlier versions; the evaluation (status,
+score, outcome, assigned evaluator, timestamps, the Top 10 outcome and rank, the company-evaluation status, the state
+of the student's feedback), the score history, the cross-questions with the student's responses, and the status and
+audit history with each change's time and acting role. Each of the three sections loads on its own, so one failing
+does not hide the others.
+
+- Evaluator-only text is not requested, displayed or named anywhere in `support/src` (checked by search); there is no
+  field, placeholder or empty section for it.
+- INTERPRETATION: "requirements" is the challenge's required skills, shown beside the problem statement and objective.
+- INTERPRETATION: marks are named with the rubric the score was given under (as the server returns it).
+
+Needs a human to look at in a browser: the submission screen's length with all three sections open.
 Test result: 258 passed, 0 failed, 0 skipped; public, admin and support builds passed.

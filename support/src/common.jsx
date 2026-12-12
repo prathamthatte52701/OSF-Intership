@@ -61,7 +61,12 @@ export const yesNo = (value) => (value ? 'Yes' : 'No');
 export const words = (value) => String(value || '').replaceAll('_', ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 const show = (value) => (value === null || value === undefined ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value));
 // "key: old → new" for what an entry changed.
-const changes = (entry) => {
+export const FEEDBACK = Object.freeze({
+  NOT_WRITTEN: 'No feedback has been written for the student.',
+  DRAFT_NOT_PUBLISHED: 'Feedback has been written but has not been published to the student.',
+  PUBLISHED: 'Feedback was published to the student.',
+});
+export const changes = (entry) => {
   const next = entry.newValue && typeof entry.newValue === 'object' ? entry.newValue : {};
   const old = entry.previousValue && typeof entry.previousValue === 'object' ? entry.previousValue : {};
   return Object.keys(next).map((key) => `${words(key.replace(/([A-Z])/g, ' $1'))}: ${show(old[key])} → ${show(next[key])}`);
