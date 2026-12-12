@@ -1,6 +1,6 @@
 import express from 'express';
 import { InputError } from './validation.js';
-import { csvCell } from './analytics.js';
+import { csvCell, EXPORT_LIMIT } from './analytics.js';
 import { sendSubmissionFile } from './platform.js';
 import { roundView } from './crossQuestions.js';
 import { ADMIN_SET_STATUSES, STATUS_TRANSITIONS, changeApplicationStatus } from './applicationStatus.js';
@@ -168,7 +168,6 @@ export function createOsfEvaluationRouter({ conn, governance: g, adminAuth, stud
 
   // Item 1: §5 "export CSV" key action; §2 export reports is Super-Admin-only. The same filters the
   // queue UI applies produce the exported rows — no separate query shape.
-  const EXPORT_LIMIT = 5000;
   r.get('/admin/evaluations/export.csv', guard, requireRole('SUPER_ADMIN'), route(async (req, res) => {
     const stages = buildQueueStages(req), sort = parseSort(req.query);
     const result = await rows(stages, 0, EXPORT_LIMIT + 1, sort);

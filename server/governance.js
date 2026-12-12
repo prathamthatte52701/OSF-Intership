@@ -6,7 +6,7 @@ import { SUPPORT_ROLE } from './roles.js';
 import { InputError, validateCompanyProfile } from './validation.js';
 import { field, registrationV2, POLICIES } from './registration.js';
 import { sessionErrorOptions } from './errors.js';
-import { csvCell, dateFilter } from './analytics.js';
+import { csvCell, dateFilter, EXPORT_LIMIT } from './analytics.js';
 
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 export const ADMIN_ROLES = Object.freeze(['EVALUATOR', 'OSF_ADMIN', 'SUPER_ADMIN']);
@@ -187,10 +187,11 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
     const last=rows.at(-1);res.json({entries:rows,nextCursor:more?Buffer.from(JSON.stringify([last.created_at,last._id])).toString('base64url'):null,limit});
   }));
   r.get('/admin/audit-logs/export.csv', adminAuth, requireRole('SUPER_ADMIN'), route(async(req,res)=>{
-    delete req.query.before;const rows=await collection('audit_logs').find(auditFilter(req)).sort({created_at:-1,_id:1}).toArray();
+    delete req.query.before;const fetched=await collection('audit_logs').find(auditFilter(req)).sort({created_at:-1,_id:1}).limit(EXPORT_LIMIT+1).toArray(),truncated=fetched.length>EXPORT_LIMIT,rows=fetched.slice(0,EXPORT_LIMIT);
     const columns=['Time','Actor role','Actor ID','Action','Resource ID','Previous value','New value'];
     const csv=[columns,...rows.map(e=>[e.created_at,e.actor_role,e.actor_id,e.action,e.resource_id,JSON.stringify(e.previous_value??''),JSON.stringify(e.new_value??'')])].map(row=>row.map(csvCell).join(',')).join('\r\n');
-    res.set('Cache-Control','private, no-store').set('Content-Disposition','attachment; filename="audit-log.csv"').type('text/csv').send(csv);
+    await g.audit({role:'admin',id:req.admin.id},'export.admin','audit-logs',{kind:'audit-logs',filters:req.query,truncated,row_count:rows.length});
+    res.set('Cache-Control','private, no-store').set('X-Export-Truncated',String(truncated)).set('X-Export-Row-Limit',String(EXPORT_LIMIT)).set('Content-Disposition',`attachment; filename="audit-log${truncated?'-truncated':''}.csv"`).type('text/csv').send(csv);
   }));
   // Other modules attach role-scoped routes using exactly these guards.
   return { router: r, adminAuth, studentAuth: requireStudentAuth };

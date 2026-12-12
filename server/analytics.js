@@ -5,6 +5,8 @@ import { companyStudent } from './privacy.js';
 import { applicationVisibility } from './adminVisibility.js';
 import { openFor } from './crossQuestions.js';
 const route=fn=>(req,res,next)=>Promise.resolve(fn(req,res,next)).catch(next);
+// The most rows any admin CSV export returns; a longer result is cut and marked as truncated.
+export const EXPORT_LIMIT = 5000;
 export function csvCell(value){const s=String(value??'');return `"${/^[\s]*[=+\-@\t\r]/.test(s)?"'":''}${s.replaceAll('"','""')}"`;}
 export function dateFilter(query,field){const filter={};for(const [key,op]of [['from','$gte'],['to','$lte']])if(query[key]){if(!Number.isFinite(Date.parse(query[key])))throw new InputError('Invalid date filter.');const endOfDay=key==='to'&&/^\d{4}-\d{2}-\d{2}$/.test(query[key])?86400000-1:0;filter[op]=new Date(Date.parse(query[key])+endOfDay).toISOString();}if(filter.$gte&&filter.$lte&&filter.$gte>filter.$lte)throw new InputError('Invalid date range.');return Object.keys(filter).length?{[field]:filter}:{};}
 // Presentation follows the existing workflow deadline; reads never expire or extend stored work.

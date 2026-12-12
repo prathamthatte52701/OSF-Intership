@@ -1,7 +1,7 @@
 import express from 'express';
 import { InputError } from './validation.js';
 import { osfOnly } from './sessions.js';
-import { csvCell, dateFilter } from './analytics.js';
+import { csvCell, dateFilter, EXPORT_LIMIT } from './analytics.js';
 import { effectiveDeadline, isActiveChallenge, isExpiredChallenge } from './workflowRules.js';
 import { ADMIN_SET_STATUSES, changeApplicationStatus } from './applicationStatus.js';
 import { assertShortlistRoom } from './shortlist.js';
@@ -9,7 +9,6 @@ import { ADMIN_ROLES, requireRole } from './governance.js';
 import { applicationVisibility, lockVisibleApplication } from './adminVisibility.js';
 
 const route = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
-const EXPORT_LIMIT = 5000;
 const escaped = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function filters(query) {
   const result = {};

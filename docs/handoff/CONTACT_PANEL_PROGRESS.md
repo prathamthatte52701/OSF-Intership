@@ -575,7 +575,7 @@ Link = `{ id, state, name? }`, state `RESOLVED | NOT_LINKED | NOT_FOUND | RESTRI
 | --- | --- | --- |
 | 1 | Admin origin check ignores path case | DONE |
 | 2 | Feedback state (not written, draft, published) | DONE |
-| 3 | Audit-log export row cap | TODO |
+| 3 | Audit-log export row cap | DONE |
 | 4 | `support/` workspace and shell | TODO |
 | 5 | Overview and contact requests | TODO |
 | 6 | Search | TODO |
@@ -607,3 +607,20 @@ with the evaluation as its record and its save time as the timestamp.
   so this finding appears on every such request; it is the answer to "where is my feedback", not necessarily a fault.
 
 Test result: 257 passed, 0 failed, 0 skipped; public and admin builds passed.
+
+## Port change — support panel on 4001 (DONE)
+
+Product owner's instruction during this loop: the contact panel does not use 4500. 6000 was tried first, but Chrome, Edge
+and Firefox refuse port 6000 (their unsafe-port list), so the panel uses **4001**. The default `SUPPORT_APP_ORIGIN` is
+`http://localhost:4001` (`server/sessions.js`, `.env.example`, the origin test). The panel's dev server reads its port
+from that variable, so it can be changed in `.env` alone. Earlier entries in this log that say 4500 are superseded.
+
+## Item 3 — Audit-log export cap (DONE)
+
+`GET /admin/audit-logs/export.csv` now follows the other two exports: one row over the limit is fetched to detect
+truncation, the file holds at most 5000 rows, `X-Export-Truncated` and `X-Export-Row-Limit` are set, the file is named
+`audit-log-truncated.csv` when cut, and one `export.admin` audit entry is written (actor from the session only).
+`EXPORT_LIMIT` now lives in `server/analytics.js` beside `csvCell`; the two earlier exports import it instead of each
+holding their own copy of 5000.
+
+Test result: 258 passed, 0 failed, 0 skipped; public and admin builds passed.
