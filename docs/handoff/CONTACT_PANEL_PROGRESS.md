@@ -578,7 +578,7 @@ Link = `{ id, state, name? }`, state `RESOLVED | NOT_LINKED | NOT_FOUND | RESTRI
 | 3 | Audit-log export row cap | DONE |
 | 4 | `support/` workspace and shell | DONE |
 | 5 | Overview and contact requests | DONE |
-| 6 | Search | TODO |
+| 6 | Search | DONE |
 | 7 | Student and company records | TODO |
 | 8 | Challenge, submission, evaluation, history | TODO |
 | 9 | Investigation view | TODO |
@@ -675,3 +675,14 @@ attachments (download through the attachment route). Shared helpers in `support/
 
 Needs a human to look at in a browser: layout of the list table on a narrow screen.
 Test result: 258 passed, 0 failed, 0 skipped; public, admin and support builds passed.
+
+## Item 6 — Search (DONE)
+
+`support/src/pages/Search.jsx` (doc §4) on `GET /support/search`: one box, results grouped into students, companies,
+challenges, submissions and contact requests, each hit opening its record (students, companies, challenges and
+submissions open the record screens of items 7 and 8; a request opens its detail). A restricted record is named as
+restricted and has no address. The per-type cap is shown: a group the backend marks truncated is headed with a `+`
+and says that only the first 10 are shown. Prompt, loading, error, no-results (with the search term and a clear
+button) and results states. The quick search on the Overview opens this page with its text.
+
+Test result: 258 passed, 0 failed, 0 skipped; public, admin and support builds passed; no write call in the panel.

@@ -8,6 +8,7 @@ import { Resource, useAction } from '@osf/client/workspace/UI.jsx';
 import { NavContext } from './common.jsx';
 import Overview from './pages/Overview.jsx';
 import { RequestDetail, RequestList } from './pages/Requests.jsx';
+import Search from './pages/Search.jsx';
 
 export default function SupportWorkspace({ path, go }) {
   const session = useResource('/support/auth/session'),
@@ -40,6 +41,7 @@ export default function SupportWorkspace({ path, go }) {
   let page = <EmptyState title="This page does not exist" />;
   if (!section) page = <Overview />;
   else if (section === 'requests') page = id ? <RequestDetail id={id} /> : <RequestList />;
+  else if (section === 'search' && !id) page = <Search key={path} query={new URLSearchParams(path.split('?')[1] || '').get('q') || ''} />;
   return (
     <NavContext.Provider value={go}>
       <SupportShell name={session.data.name || 'Support'} email={session.data.email} path={path} go={go} logout={logout} busy={action.busy}>
