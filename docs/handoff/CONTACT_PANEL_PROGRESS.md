@@ -579,7 +579,7 @@ Link = `{ id, state, name? }`, state `RESOLVED | NOT_LINKED | NOT_FOUND | RESTRI
 | 4 | `support/` workspace and shell | DONE |
 | 5 | Overview and contact requests | DONE |
 | 6 | Search | DONE |
-| 7 | Student and company records | TODO |
+| 7 | Student and company records | DONE |
 | 8 | Challenge, submission, evaluation, history | TODO |
 | 9 | Investigation view | TODO |
 | 10 | States pass and final verification | TODO |
@@ -686,3 +686,23 @@ and says that only the first 10 are shown. Prompt, loading, error, no-results (w
 button) and results states. The quick search on the Overview opens this page with its text.
 
 Test result: 258 passed, 0 failed, 0 skipped; public, admin and support builds passed; no write call in the panel.
+
+## Item 7 — Student and Company records (DONE)
+
+`support/src/pages/Students.jsx` (doc §3C) on `GET /support/students/:id`: profile, registered email and account
+status, skills, portfolio links and previous work, and per application the status the student sees, dates, submission
+and its versions, the cross-questions with the student's answers, and the company-evaluation outcome. Notifications and
+the account's status history are listed.
+`support/src/pages/Companies.jsx` (doc §3D) on `GET /support/companies/:id`: registration and representative details,
+approval status with its history (who, when, why), published challenges, applicants with whether each was forwarded,
+the company-stage progress and any submitted feedback, student information-access requests with their decision and
+history, and notifications. Shared `HistoryList` and `Notifications` are in `common.jsx`.
+
+- Read only: the only button on either screen is Back; no approve, reject, suspend or edit control exists.
+- INTERPRETATION: nothing is shown for assessment eligibility, because the backend returns none (no such field is
+  stored).
+- INTERPRETATION: PAN and MSME appear as part of the registration details, as the backend returns them.
+- INTERPRETATION: Back returns to the previous page, so a record reached from a request or from search returns there.
+
+Needs a human to look at in a browser: the long application cards on the student record.
+Test result: 258 passed, 0 failed, 0 skipped; public, admin and support builds passed.

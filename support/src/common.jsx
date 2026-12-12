@@ -55,3 +55,45 @@ export function RecordLink({ kind, link }) {
 }
 
 export const LINK_LABELS = Object.freeze({ student: 'Student ID', company: 'Company ID', challenge: 'Challenge ID', submission: 'Submission ID' });
+
+export const row = (name, value) => <div key={name}><dt>{name}</dt><dd>{value ?? '—'}</dd></div>;
+export const yesNo = (value) => (value ? 'Yes' : 'No');
+export const words = (value) => String(value || '').replaceAll('_', ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+const show = (value) => (value === null || value === undefined ? '—' : typeof value === 'object' ? JSON.stringify(value) : String(value));
+// "key: old → new" for what an entry changed.
+const changes = (entry) => {
+  const next = entry.newValue && typeof entry.newValue === 'object' ? entry.newValue : {};
+  const old = entry.previousValue && typeof entry.previousValue === 'object' ? entry.previousValue : {};
+  return Object.keys(next).map((key) => `${words(key.replace(/([A-Z])/g, ' $1'))}: ${show(old[key])} → ${show(next[key])}`);
+};
+
+// Doc §3F: when something changed and which role did it, as the server recorded it.
+export function HistoryList({ entries, empty = 'No changes have been recorded.' }) {
+  if (!entries.length) return <p className="ap-muted">{empty}</p>;
+  return (
+    <ul className="ap-list">
+      {entries.map((entry) => (
+        <li key={entry.id}>
+          <span className="ap-grow">
+            <strong>{entry.action}</strong>
+            <br /><small className="ap-muted">By {entry.adminRole ? `${words(entry.adminRole)} (admin)` : words(entry.actorRole)} · {when(entry.at)}</small>
+            {changes(entry).map((line) => <div key={line}><small>{line}</small></div>)}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function Notifications({ items }) {
+  if (!items.length) return <p className="ap-muted">No notifications were stored for this account.</p>;
+  return (
+    <ul className="ap-list">
+      {items.map((n) => (
+        <li key={n.id}>
+          <span className="ap-grow">{n.message}<br /><small className="ap-muted">{words(n.event)} · {when(n.createdAt)} · {n.readAt ? `read ${when(n.readAt)}` : 'not read'}</small></span>
+        </li>
+      ))}
+    </ul>
+  );
+}

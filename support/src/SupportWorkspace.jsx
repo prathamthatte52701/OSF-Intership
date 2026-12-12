@@ -9,6 +9,8 @@ import { NavContext } from './common.jsx';
 import Overview from './pages/Overview.jsx';
 import { RequestDetail, RequestList } from './pages/Requests.jsx';
 import Search from './pages/Search.jsx';
+import Student from './pages/Students.jsx';
+import Company from './pages/Companies.jsx';
 
 export default function SupportWorkspace({ path, go }) {
   const session = useResource('/support/auth/session'),
@@ -41,6 +43,8 @@ export default function SupportWorkspace({ path, go }) {
   let page = <EmptyState title="This page does not exist" />;
   if (!section) page = <Overview />;
   else if (section === 'requests') page = id ? <RequestDetail id={id} /> : <RequestList />;
+  else if (section === 'students' && id) page = <Student id={id} />;
+  else if (section === 'companies' && id) page = <Company id={id} />;
   else if (section === 'search' && !id) page = <Search key={path} query={new URLSearchParams(path.split('?')[1] || '').get('q') || ''} />;
   return (
     <NavContext.Provider value={go}>
