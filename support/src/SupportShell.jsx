@@ -2,19 +2,12 @@ import React, { useState } from 'react';
 import { Avatar, Drawer, Icon } from '@osf/admin/src/admin/ui/kit.jsx';
 import { RouteErrorBoundary, StatesHost } from '@osf/client/ui/states/index.js';
 import './support.css';
-
-// The panel's sections. Student, company, challenge and submission records need an ID, so they are opened from a
-// request or from search rather than from a menu entry.
-export const NAV = [
-  { title: 'Overview', path: '/support', icon: 'grid' },
-  { title: 'Contact requests', path: '/support/requests', icon: 'inbox' },
-  { title: 'Search', path: '/support/search', icon: 'list' },
-];
+import { NAV, activeSection } from './navigation.js';
 
 export default function SupportShell({ name, email, path, go, logout, busy, children }) {
   const [drawer, setDrawer] = useState(false);
   const clean = path.split('?')[0];
-  const active = [...NAV].sort((a, b) => b.path.length - a.path.length).find((n) => clean === n.path || clean.startsWith(`${n.path}/`));
+  const active = activeSection(clean);
   const open = (target) => (event) => { event.preventDefault(); setDrawer(false); go(target); };
   const links = (
     <nav aria-label="support navigation">
