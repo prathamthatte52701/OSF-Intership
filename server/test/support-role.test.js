@@ -169,6 +169,17 @@ test('the Support Investigator role is read-only and separate from the Admin Pan
     for (const origin of Object.values(origins)) assert.equal((await api('/support/auth/session', { headers: { origin } })).status, 401);
   });
 
+  await t.test('admin writes are origin-checked whatever the case of the path', async () => {
+    const publicOrigin = process.env.APP_ORIGIN || 'http://localhost:3000', adminOrigin = process.env.ADMIN_APP_ORIGIN || 'http://localhost:4000';
+    const body = { email: 'nobody@example.test', password: 'wrong' };
+    for (const path of ['/admin/auth/login', '/ADMIN/auth/login', '/Admin/auth/login', '/aDmIn/auth/login']) {
+      const refused = await api(path, { method: 'POST', body, headers: { origin: publicOrigin, 'sec-fetch-site': 'same-site' } });
+      assert.deepEqual([refused.status, refused.body.code], [403, 'ORIGIN_NOT_ALLOWED'], path);
+      const accepted = await api(path, { method: 'POST', body, headers: { origin: adminOrigin } });
+      assert.equal(accepted.status, 401, `${path}: ${accepted.text}`);
+    }
+  });
+
   await t.test('the optional email code works for support, and a code never crosses between the two panels', async t => {
     const { createGovernanceRepo } = await import('../repositories/mongo/governance.js');
     const { createSupportRouter } = await import('../support.js');

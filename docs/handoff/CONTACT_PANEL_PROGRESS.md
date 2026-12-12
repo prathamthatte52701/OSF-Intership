@@ -566,3 +566,30 @@ Link = `{ id, state, name? }`, state `RESOLVED | NOT_LINKED | NOT_FOUND | RESTRI
 | `investigations/:requestId` | `{ requestId, requester, student, company, challenge, application, submission, evaluation (each { source: { type, id, timestamp }, data } or null), timeline: [{ event, at, source, detail }], findings: [{ type, code, explanation, record, timestamp }], followUp: { stage, owner, adminRoles, basis } }` |
 
 `:id` for submissions is the Submission ID or the application ID.
+
+---
+
+# Support panel frontend loop
+
+| Item | Subject | Status |
+| --- | --- | --- |
+| 1 | Admin origin check ignores path case | DONE |
+| 2 | Feedback state (not written, draft, published) | TODO |
+| 3 | Audit-log export row cap | TODO |
+| 4 | `support/` workspace and shell | TODO |
+| 5 | Overview and contact requests | TODO |
+| 6 | Search | TODO |
+| 7 | Student and company records | TODO |
+| 8 | Challenge, submission, evaluation, history | TODO |
+| 9 | Investigation view | TODO |
+| 10 | States pass and final verification | TODO |
+
+Verification here is code, the server suite and the builds. No browser run is part of this loop.
+
+## Item 1 — Admin origin check (DONE)
+
+`protectOrigin` matched `/api/admin` case-sensitively while Express routes are not, so `POST /API/ADMIN/...` was
+checked against the public origin. The admin branch now has the `i` flag. Test: upper-, mixed- and lower-case admin
+paths are refused with the public origin and accepted with the admin origin.
+
+Test result: 257 passed, 0 failed, 0 skipped; public and admin builds passed.

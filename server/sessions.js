@@ -24,8 +24,8 @@ export function sessionCookie(role, token, rememberMe = false, clear = false) {
 export function protectOrigin(req, _res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
   const path = req.originalUrl || req.url || '';
-  const adminRoute = /^\/api\/admin(?:\/|$)/.test(path);
-  // Express matches routes without regard to case, so this branch does too.
+  // Express matches routes without regard to case, so these two branches do too.
+  const adminRoute = /^\/api\/admin(?:\/|$)/i.test(path);
   const supportRoute = /^\/api\/support(?:\/|$)/i.test(path);
   const allowed = (supportRoute ? process.env.SUPPORT_APP_ORIGIN || 'http://localhost:4500'
     : adminRoute ? process.env.ADMIN_APP_ORIGIN || 'http://localhost:4000' : process.env.APP_ORIGIN || 'http://localhost:3000').replace(/\/$/, '');
