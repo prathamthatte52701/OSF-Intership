@@ -577,7 +577,7 @@ Link = `{ id, state, name? }`, state `RESOLVED | NOT_LINKED | NOT_FOUND | RESTRI
 | 2 | Feedback state (not written, draft, published) | DONE |
 | 3 | Audit-log export row cap | DONE |
 | 4 | `support/` workspace and shell | DONE |
-| 5 | Overview and contact requests | TODO |
+| 5 | Overview and contact requests | DONE |
 | 6 | Search | TODO |
 | 7 | Student and company records | TODO |
 | 8 | Challenge, submission, evaluation, history | TODO |
@@ -654,4 +654,24 @@ Needs a human to look at in a browser: the shell on a narrow screen (drawer), an
 (Separately, the shared sign-in code verifies the cookie right after the first admin login step; for an admin account
 with two-factor on, that looks as if it would stop the admin panel before the code prompt. Not changed here.)
 
+Test result: 258 passed, 0 failed, 0 skipped; public, admin and support builds passed.
+
+## Item 5 — Overview and Contact requests (DONE)
+
+`support/src/pages/Overview.jsx` (doc §3A) on `GET /support/overview`: total, student and company counts, the newest
+requests with submitted dates, and a quick-search box that opens Search.
+`support/src/pages/Requests.jsx` (doc §3B) on `GET /support/contact-requests` and `/:id`: the list (request ID,
+requester type and name, registered email, subject, submitted date, related records when provided), filters for
+requester type, date range, challenge and Submission ID, paging, and the detail with description, related records and
+attachments (download through the attachment route). Shared helpers in `support/src/common.jsx`.
+
+- Each linked ID shows its own message: resolved (name, opens the record), none provided, no longer exists, exists but
+  not visible to this role.
+- No status, edit or delete control, and no write call; the panel's only non-GET calls remain sign-in, the code step
+  and sign-out.
+- Empty, loading, success and error states on both screens (shared `Region`, empty and no-results states).
+- INTERPRETATION: the list shows only the related records the requester provided; the detail shows all four with their
+  message. The requester's own record is shown on the detail only, as "no record was found" when there is none.
+
+Needs a human to look at in a browser: layout of the list table on a narrow screen.
 Test result: 258 passed, 0 failed, 0 skipped; public, admin and support builds passed.

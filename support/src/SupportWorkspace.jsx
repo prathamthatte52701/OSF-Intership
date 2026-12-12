@@ -5,6 +5,9 @@ import { StatesHost } from '@osf/client/ui/states/index.js';
 import { EmptyState, Toast } from '@osf/admin/src/admin/ui/kit.jsx';
 import { useResource, mutate } from '@osf/client/workspace/api.js';
 import { Resource, useAction } from '@osf/client/workspace/UI.jsx';
+import { NavContext } from './common.jsx';
+import Overview from './pages/Overview.jsx';
+import { RequestDetail, RequestList } from './pages/Requests.jsx';
 
 export default function SupportWorkspace({ path, go }) {
   const session = useResource('/support/auth/session'),
@@ -32,12 +35,17 @@ export default function SupportWorkspace({ path, go }) {
     );
   const logout = () => action.run(async () => { await mutate('/support/auth/logout', {}); go('/support/login'); }, '');
 
-  // Sections are added here as each screen is built.
-  const page = <EmptyState title="This page does not exist" />;
+  // Addresses are /support/<section>/<id>; the section decides the screen.
+  const [, section, id] = clean.split('/').filter(Boolean).map(decodeURIComponent);
+  let page = <EmptyState title="This page does not exist" />;
+  if (!section) page = <Overview />;
+  else if (section === 'requests') page = id ? <RequestDetail id={id} /> : <RequestList />;
   return (
-    <SupportShell name={session.data.name || 'Support'} email={session.data.email} path={path} go={go} logout={logout} busy={action.busy}>
-      <Toast error={action.error} message={action.message} />
-      {page}
-    </SupportShell>
+    <NavContext.Provider value={go}>
+      <SupportShell name={session.data.name || 'Support'} email={session.data.email} path={path} go={go} logout={logout} busy={action.busy}>
+        <Toast error={action.error} message={action.message} />
+        {page}
+      </SupportShell>
+    </NavContext.Provider>
   );
 }
