@@ -60,8 +60,8 @@ export default function Audit({ role }) {
           ) : null
         }
       />
-      <Card>
-        <div className="ap-filters">
+      <Card className="ap-card-subtle">
+        <div className="ap-filter-grid">
           <Field
             label="Search action, actor, resource or reason"
             value={search}
@@ -74,7 +74,7 @@ export default function Audit({ role }) {
         </div>
         {from && to && from > to && <p role="alert">“From” must be on or before “To”.</p>}
       </Card>
-      <Card title="Events">
+      <Card title="Events" className="ap-card-primary ap-fill">
         <Region state={state}>
           {() =>
             all.length ? (

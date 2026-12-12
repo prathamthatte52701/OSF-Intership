@@ -2,11 +2,6 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import SupportWorkspace from './SupportWorkspace.jsx';
 import { StatesProvider } from '@osf/client/ui/states/index.js';
-import '@osf/client/styles.css';
-import '@osf/client/buttons.css';
-import '@osf/client/portal.css';
-import '@osf/client/motion.css';
-import '@osf/client/workspace.css';
 
 // Every address of this origin belongs to the panel; anything else is the sign-in page.
 function supportPath(path) {

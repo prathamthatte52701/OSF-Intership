@@ -191,8 +191,8 @@ export default function Applications({ go }) {
           <ExportCsv path={`/admin/export/applications.csv${exportQuery}`} filename="admin-applications.csv" />
         }
       />
-      <Card>
-        <div className="ap-filters">
+      <Card className="ap-card-subtle">
+        <div className="ap-filter-grid">
           <Field
             label="Search student name"
             value={search}
@@ -271,7 +271,7 @@ export default function Applications({ go }) {
             );
           }
           return (
-            <Card>
+            <Card className="ap-card-primary ap-fill">
               <DataTable
                 label="Platform applications"
                 rowKey="id"

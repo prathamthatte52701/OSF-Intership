@@ -127,8 +127,8 @@ export default function Evaluations({ go, role }) {
           ) : undefined
         }
       />
-      <Card>
-        <div className="ap-filters">
+      <Card className="ap-card-subtle">
+        <div className="ap-filter-grid">
           <Field label="Search by student name or Submission ID" value={search} onChange={reset(setSearch)} />
           <Select
             label="Status"
@@ -172,31 +172,29 @@ export default function Evaluations({ go, role }) {
         </div>
       </Card>
       {canAssign && selectedIds.length > 0 && (
-        <Card>
-          <div className="ap-filters">
-            <span aria-live="polite">{selectedIds.length} selected</span>
-            {isSuperAdmin ? (
-              <Select
-                label="Assign to"
-                value={assignTo}
-                onChange={(e) => setAssignTo(e.target.value)}
-                options={[['', 'Unassign'], ...activeEvaluators.map((u) => [u.id, u.name])]}
-              />
-            ) : (
-              <Field label="Evaluator ID (blank to unassign)" value={assignTo} onChange={(e) => setAssignTo(e.target.value)} />
-            )}
-            <button type="button" className="ap-btn ap-btn-primary" onClick={() => setAssigning(true)}>
-              Assign evaluator
-            </button>
-          </div>
-        </Card>
+        <div className="ap-bulk-bar">
+          <strong aria-live="polite">{selectedIds.length} selected</strong>
+          {isSuperAdmin ? (
+            <Select
+              label="Assign to"
+              value={assignTo}
+              onChange={(e) => setAssignTo(e.target.value)}
+              options={[['', 'Unassign'], ...activeEvaluators.map((u) => [u.id, u.name])]}
+            />
+          ) : (
+            <Field label="Evaluator ID (blank to unassign)" value={assignTo} onChange={(e) => setAssignTo(e.target.value)} />
+          )}
+          <button type="button" className="ap-btn ap-btn-primary" onClick={() => setAssigning(true)}>
+            Assign evaluator
+          </button>
+        </div>
       )}
       <Toast error={!assigning && action.error} message={action.message} />
       <Region state={state}>
         {() =>
           rows.length ? (
             <>
-              <Card>
+              <Card className="ap-card-primary ap-fill">
                 <DataTable
                   label="Submissions for OSF evaluation"
                   rowKey="id"
@@ -1039,7 +1037,7 @@ export function ShortlistPage({ challengeId, go }) {
               </p>
             </Card>
             {d.candidates.length ? (
-              <Card>
+              <Card className="ap-card-primary ap-fill">
                 <DataTable
                   label="Shortlist candidates"
                   rowKey="id"
@@ -1124,7 +1122,7 @@ export function ShortlistPage({ challengeId, go }) {
                 </button>
               </Card>
             ) : (
-              <Card>
+              <Card className="ap-card-primary ap-fill">
                 <EmptyState title="No submissions are under OSF review for this challenge">
                   Move submissions to Under review from the evaluation page first.
                 </EmptyState>

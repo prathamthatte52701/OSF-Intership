@@ -1,0 +1,546 @@
+@import '@osf/client/ui/tokens.css';
+
+/* Support & Investigation portal only. Scoped under .support-portal.
+ * Distinct slate-teal read-only investigation identity within the OSF design system.
+ */
+.support-portal {
+  --sp-brand-900: #132a38;
+  --sp-brand-700: #1e4d63;
+  --sp-brand-600: #276985;
+  --sp-brand-100: #dfeef5;
+  --canvas: #f3f6f8;
+  --surface: #ffffff;
+  --border: #dbe2e7;
+  --border-strong: #b9c5ce;
+  --text: #132028;
+  --muted: #52626d;
+  --gold: #c99a2e;
+  --gold-soft: #fbf1d6;
+  --accent: var(--sp-brand-700);
+  --accent-hover: var(--sp-brand-900);
+  --accent-soft: var(--sp-brand-100);
+  --ws-accent: var(--sp-brand-700);
+
+  display: flex;
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--text);
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.support-portal :is(h1, h2, h3, p, figure, ul) {
+  margin: 0;
+}
+.support-portal :is(h1, h2, h3) {
+  color: var(--text);
+  line-height: 1.25;
+  letter-spacing: -0.015em;
+}
+.support-portal h1 { font-size: var(--text-xl); font-weight: 800; }
+.support-portal h2 { font-size: var(--text-lg); font-weight: 700; }
+.support-portal h3 { font-size: var(--text-base); font-weight: 700; }
+.support-portal ul { padding: 0; list-style: none; }
+.support-portal small { font-size: var(--text-xs); color: var(--muted); }
+.support-portal code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  padding: 2px var(--sp-1);
+  border-radius: var(--radius-sm);
+  background: var(--sp-brand-100);
+  color: var(--sp-brand-900);
+}
+.support-portal :focus-visible {
+  outline: 3px solid var(--sp-brand-600);
+  outline-offset: 2px;
+}
+
+.support-portal .ap-skip {
+  position: absolute;
+  left: -999px;
+}
+.support-portal .ap-skip:focus {
+  left: var(--sp-2);
+  top: var(--sp-2);
+  z-index: 60;
+  background: var(--surface);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
+}
+
+/* ---------- sidebar & topbar ---------- */
+.support-portal .ap-sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: var(--sp-3);
+  width: 248px;
+  height: 100vh;
+  overflow-y: auto;
+  padding: var(--sp-4) var(--sp-3);
+  background: var(--sp-brand-900);
+  color: var(--surface);
+  border-right: 1px solid rgb(255 255 255 / 0.08);
+}
+.support-portal .ap-brand {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid rgb(255 255 255 / 0.12);
+}
+.support-portal .ap-brand img {
+  width: 112px;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.support-portal .ap-brand span {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sp-brand-100);
+}
+.support-portal .ap-sidebar nav {
+  display: grid;
+  gap: var(--sp-1);
+}
+.support-portal .ap-sidebar nav a {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 40px;
+  padding: var(--sp-2) var(--sp-3);
+  border-left: 3px solid transparent;
+  border-radius: var(--radius-sm);
+  color: var(--surface);
+  text-decoration: none;
+  font-size: var(--text-sm);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
+}
+.support-portal .ap-sidebar nav a:hover {
+  background: rgb(255 255 255 / 0.08);
+}
+.support-portal .ap-sidebar nav a[aria-current] {
+  background: rgb(255 255 255 / 0.14);
+  border-left-color: var(--gold);
+  font-weight: 700;
+}
+.support-portal .ap-sidebar-note {
+  margin-top: auto;
+  padding: var(--sp-3);
+  border-radius: var(--radius-sm);
+  background: rgb(255 255 255 / 0.07);
+  font-size: var(--text-xs);
+  color: var(--sp-brand-100);
+  line-height: 1.45;
+}
+
+.support-portal .ap-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+.support-portal .ap-topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  gap: var(--sp-3);
+  min-height: 58px;
+  padding: var(--sp-2) clamp(var(--sp-4), 2.5vw, var(--sp-8));
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.support-portal .ap-crumb {
+  flex: 1;
+  min-width: 0;
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.support-portal .ap-crumb strong {
+  color: var(--text);
+}
+.support-portal .sp-readonly-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px var(--sp-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-full);
+  background: var(--sp-brand-100);
+  color: var(--sp-brand-900);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  white-space: nowrap;
+}
+.support-portal .ap-icon-btn {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  cursor: pointer;
+}
+.support-portal .ap-only-narrow {
+  display: none;
+}
+.support-portal .ap-avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: var(--radius-full);
+  background: var(--sp-brand-100);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 3px var(--sp-brand-600);
+  color: var(--sp-brand-900);
+  font-size: var(--text-xs);
+  font-weight: 700;
+}
+
+/* Full-width, full-height content region */
+.support-portal .ap-content {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  width: 100%;
+  max-width: none;
+  margin: 0;
+  padding: var(--sp-5) clamp(var(--sp-4), 2.5vw, var(--sp-8)) var(--sp-8);
+  animation: sp-in var(--dur-base) var(--ease-out);
+}
+
+/* ---------- headers, cards, investigation provenance ---------- */
+.support-portal .ap-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--sp-brand-700);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+.support-portal .ap-header > div:nth-child(2) {
+  flex: 1;
+  min-width: 220px;
+}
+.support-portal .ap-header p {
+  color: var(--muted);
+  font-size: var(--text-sm);
+}
+.support-portal .ap-header-icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: var(--radius-md);
+  background: var(--sp-brand-100);
+  color: var(--sp-brand-900);
+}
+.support-portal .ap-card {
+  min-width: 0;
+  padding: var(--sp-4) var(--sp-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-xs);
+}
+.support-portal .ap-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--border);
+}
+.support-portal .ap-card > * + *:not(.ap-card-head) {
+  margin-top: var(--sp-3);
+}
+.support-portal .ap-grid-2 {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--sp-4);
+}
+.support-portal .ap-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--sp-3);
+}
+.support-portal .ap-kpi {
+  display: grid;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  color: var(--text);
+  text-align: left;
+  font: inherit;
+  box-shadow: var(--shadow-xs);
+}
+.support-portal button.ap-kpi {
+  cursor: pointer;
+}
+.support-portal button.ap-kpi:hover {
+  border-color: var(--sp-brand-600);
+  box-shadow: var(--shadow-sm);
+}
+.support-portal .ap-kpi strong {
+  font-size: var(--text-2xl);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- buttons, filters, tables, lists ---------- */
+.support-portal .ap-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--sp-2);
+  min-height: 40px;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.support-portal .ap-btn:hover:not(:disabled) {
+  background: var(--sp-brand-100);
+}
+.support-portal .ap-btn-primary {
+  border-color: var(--sp-brand-700);
+  background: var(--sp-brand-700);
+  color: var(--surface);
+}
+.support-portal .ap-btn-primary:hover:not(:disabled) {
+  background: var(--sp-brand-900);
+}
+.support-portal .ap-btn-outline {
+  border-color: var(--border-strong);
+  background: var(--surface);
+  color: var(--text);
+}
+.support-portal .ap-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+.support-portal .ap-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-2);
+}
+.support-portal :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
+  min-height: 40px;
+  max-width: 100%;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+.support-portal .ap-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-3);
+  align-items: end;
+}
+.support-portal .ap-filters > * {
+  flex: 1 1 200px;
+  margin: 0;
+}
+
+.support-portal .ap-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.support-portal .ap-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+.support-portal .ap-table :is(th, td) {
+  padding: var(--sp-3);
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+.support-portal .ap-table th {
+  position: sticky;
+  top: 0;
+  background: var(--canvas);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 2px solid var(--border);
+}
+.support-portal .ap-table tbody tr:hover {
+  background: color-mix(in srgb, var(--sp-brand-100) 40%, var(--surface));
+}
+
+.support-portal .ap-list > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-3) 0;
+  border-bottom: 1px solid var(--border);
+}
+.support-portal .ap-list > li:last-child {
+  border-bottom: 0;
+}
+.support-portal .ap-list > li > .ap-grow {
+  flex: 1 1 220px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.support-portal .ap-dl {
+  display: grid;
+  gap: var(--sp-2);
+  margin: 0;
+}
+.support-portal .ap-dl > div {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-2);
+  border-bottom: 1px solid var(--border);
+}
+.support-portal .ap-dl dt {
+  color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.support-portal .ap-dl dd {
+  margin: 0;
+  word-break: break-word;
+}
+.support-portal .ap-dl dd a {
+  color: var(--sp-brand-700);
+  font-weight: 600;
+}
+.support-portal .ap-pager {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+  color: var(--muted);
+}
+.support-portal .ap-muted {
+  color: var(--muted);
+}
+.support-portal .ap-empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--sp-2);
+  padding: var(--sp-8) var(--sp-3);
+  color: var(--muted);
+  text-align: center;
+}
+.support-portal .ap-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: stretch end;
+  background: rgb(13 28 38 / 0.5);
+}
+.support-portal .ap-drawer {
+  width: min(360px, 100vw);
+  overflow-y: auto;
+  padding: var(--sp-5);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+}
+
+@keyframes sp-in {
+  from { opacity: 0; transform: translateY(6px); }
+}
+
+@media (max-width: 900px) {
+  .support-portal .ap-grid-2 {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 849px) {
+  .support-portal > .ap-sidebar {
+    display: none;
+  }
+  .support-portal .ap-only-narrow {
+    display: inline-grid;
+  }
+  .support-portal .ap-dl > div {
+    grid-template-columns: 1fr;
+  }
+  .support-portal .ap-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .support-portal .ap-table,
+  .support-portal .ap-table :is(tbody, tr, td) {
+    display: block;
+    width: 100%;
+  }
+  .support-portal .ap-table tr {
+    margin-bottom: var(--sp-3);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+  }
+  .support-portal .ap-table td {
+    display: grid;
+    grid-template-columns: 110px minmax(0, 1fr);
+    gap: var(--sp-2);
+    border: 0;
+  }
+  .support-portal .ap-table td::before {
+    content: attr(data-label);
+    color: var(--muted);
+    font-size: var(--text-xs);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .support-portal,
+  .support-portal * {
+    animation: none !important;
+    transition: none !important;
+  }
+}

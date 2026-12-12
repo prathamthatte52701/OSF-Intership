@@ -125,46 +125,128 @@ export default function Overview({ go }) {
       <Region state={state}>
         {(d) => (
           <>
-            <div className="ap-kpis ws-kpis">
-              <Kpi name="Companies" value={d.totalCompanies} icon="building" tone="info">
-                <Sparkline data={trend(d.companyRegistrationTrend)} />
-              </Kpi>
-              <Kpi name="Students" value={d.totalStudents} icon="users" tone="info" />
-              <Kpi
-                name="Pending reviews"
-                value={d.pendingCompanyApprovals}
-                icon="triangle"
-                tone="warning"
-                gold={d.pendingCompanyApprovals > 0}
-                onClick={() => go('/admin/companies')}
-              />
-              <Kpi name="Active challenges" value={d.activeChallenges} icon="flag" tone="success" />
-              <Kpi
-                name="Suspended accounts"
-                value={(d.suspendedCompanies || 0) + (d.suspendedStudents || 0)}
-                icon="shield"
-                tone="critical"
-              />
-              <Kpi
-                name="Private-data requests"
-                value={d.pendingPrivateDataRequests}
-                icon="lock"
-                tone="partial"
-              />
-            </div>
             <Region state={evaluationOverview}>
-              {(overview) => <>
-                <div className="ap-kpis ws-kpis">
-                  <Kpi name="New submissions" value={overview.counts.newSubmissions} icon="inbox" tone="info" onClick={() => go('/admin/evaluations?status=SUBMITTED')} />
-                  <Kpi name="Under review" value={overview.counts.underReview} icon="check" tone="warning" onClick={() => go('/admin/evaluations?status=UNDER_REVIEW')} />
-                  <Kpi name="Awaiting cross-question reply" value={overview.counts.awaitingCrossQuestionReply} icon="alert" tone="partial" onClick={() => go('/admin/evaluations?status=CROSS_QUESTIONING')} />
-                  <Kpi name="Shortlisted" value={overview.counts.shortlisted} icon="flag" tone="success" onClick={() => go('/admin/evaluations?status=SHORTLISTED')} />
-                  {overview.counts.pendingCompanyRequests != null && <Kpi name="Pending company requests" value={overview.counts.pendingCompanyRequests} icon="lock" tone="warning" onClick={() => go('/admin/privacy')} />}
-                </div>
-                <Card title="Nearest response deadlines">
-                  {overview.nearestDeadlines.length ? <ul className="ap-list">{overview.nearestDeadlines.map(x => <li key={x.applicationId}><strong className="ap-grow">{x.student} · {x.challenge}</strong><span>{formatDate(x.responseDeadline)}</span><button type="button" className="ap-btn ap-btn-outline" onClick={() => go(`/admin/evaluations/${encodeURIComponent(x.applicationId)}`)}>Open</button></li>)}</ul> : <EmptyState title="No open response deadlines" />}
-                </Card>
-              </>}
+              {(overview) => (
+                <>
+                  <div className="ap-kpis ws-kpis" aria-label="Action queues">
+                    <Kpi
+                      name="Pending company reviews"
+                      value={d.pendingCompanyApprovals}
+                      icon="triangle"
+                      tone="warning"
+                      gold={d.pendingCompanyApprovals > 0}
+                      onClick={() => go('/admin/companies')}
+                    />
+                    <Kpi
+                      name="New submissions"
+                      value={overview.counts.newSubmissions}
+                      icon="inbox"
+                      tone="info"
+                      onClick={() => go('/admin/evaluations?status=SUBMITTED')}
+                    />
+                    <Kpi
+                      name="Under review"
+                      value={overview.counts.underReview}
+                      icon="check"
+                      tone="warning"
+                      onClick={() => go('/admin/evaluations?status=UNDER_REVIEW')}
+                    />
+                    <Kpi
+                      name="Awaiting cross-question reply"
+                      value={overview.counts.awaitingCrossQuestionReply}
+                      icon="alert"
+                      tone="partial"
+                      onClick={() => go('/admin/evaluations?status=CROSS_QUESTIONING')}
+                    />
+                    <Kpi
+                      name="Shortlisted"
+                      value={overview.counts.shortlisted}
+                      icon="flag"
+                      tone="success"
+                      onClick={() => go('/admin/evaluations?status=SHORTLISTED')}
+                    />
+                    {overview.counts.pendingCompanyRequests != null && (
+                      <Kpi
+                        name="Pending company requests"
+                        value={overview.counts.pendingCompanyRequests}
+                        icon="lock"
+                        tone="warning"
+                        onClick={() => go('/admin/privacy')}
+                      />
+                    )}
+                  </div>
+                  <div className="ap-totals-strip" aria-label="Platform totals">
+                    <div className="ap-total-item">
+                      <span>Companies</span>
+                      <strong>{d.totalCompanies}</strong>
+                    </div>
+                    <div className="ap-total-item">
+                      <span>Students</span>
+                      <strong>{d.totalStudents}</strong>
+                    </div>
+                    <div className="ap-total-item">
+                      <span>Active challenges</span>
+                      <strong>{d.activeChallenges}</strong>
+                    </div>
+                    <div className="ap-total-item">
+                      <span>Suspended accounts</span>
+                      <strong>{(d.suspendedCompanies || 0) + (d.suspendedStudents || 0)}</strong>
+                    </div>
+                    <div className="ap-total-item">
+                      <span>Private-data requests</span>
+                      <strong>{d.pendingPrivateDataRequests}</strong>
+                    </div>
+                  </div>
+                  <div className="ap-two-asymmetric">
+                    <Card title="Nearest response deadlines" className="ap-card-primary">
+                      {overview.nearestDeadlines.length ? (
+                        <ul className="ap-list">
+                          {overview.nearestDeadlines.map((x) => (
+                            <li key={x.applicationId}>
+                              <strong className="ap-grow">
+                                {x.student} · {x.challenge}
+                              </strong>
+                              <span>{formatDate(x.responseDeadline)}</span>
+                              <button
+                                type="button"
+                                className="ap-btn ap-btn-outline"
+                                onClick={() =>
+                                  go(`/admin/evaluations/${encodeURIComponent(x.applicationId)}`)
+                                }
+                              >
+                                Open
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <EmptyState title="No open response deadlines" />
+                      )}
+                    </Card>
+                    <Card title="Needs your action" className="ap-card-subtle">
+                      {todo.length ? (
+                        <ul className="ap-list">
+                          {todo.slice(0, 8).map((item) => (
+                            <li key={item.id}>
+                              <SeverityBadge level={item.level} text={item.text} />
+                              <strong className="ap-grow">{item.title}</strong>
+                              <button
+                                type="button"
+                                className="ap-btn ap-btn-outline"
+                                onClick={() => go(item.path)}
+                              >
+                                {item.action}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <EmptyState title="Nothing is waiting for you" />
+                      )}
+                    </Card>
+                  </div>
+                </>
+              )}
             </Region>
             <div className="ap-two">
               <Card>
@@ -218,70 +300,48 @@ export default function Overview({ go }) {
                 />
               </Card>
             </div>
-            <div className="ap-two">
-              <Card title="Needs your action">
-                {todo.length ? (
-                  <ul className="ap-list">
-                    {todo.slice(0, 8).map((item) => (
-                      <li key={item.id}>
-                        <SeverityBadge level={item.level} text={item.text} />
-                        <strong className="ap-grow">{item.title}</strong>
-                        <button
-                          type="button"
-                          className="ap-btn ap-btn-outline"
-                          onClick={() => go(item.path)}
-                        >
-                          {item.action}
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <EmptyState title="Nothing is waiting for you" />
-                )}
-              </Card>
-              <Card
-                title="Recent activity"
-                action={
-                  <span className="ap-actions">
-                    <button
-                      type="button"
-                      className="ap-btn ap-btn-quiet"
-                      onClick={() => go('/admin/audit')}
-                    >
-                      View audit trail
-                    </button>
-                    <button
-                      type="button"
-                      className="ap-btn ap-btn-quiet"
-                      onClick={() => go('/admin/notifications')}
-                    >
-                      All notifications
-                    </button>
-                  </span>
-                }
-              >
-                {d.recentActivity?.length ? (
-                  <ul className="ap-list">
-                    {d.recentActivity.map((a, i) => (
-                      <li key={i}>
-                        <Icon name="bell" />
-                        <span className="ap-grow">
-                          <strong>{a.message}</strong>
-                          <br />
-                          <small>{label(a.event)}</small>
-                        </span>
-                        <small>{timeAgo(a.created_at)}</small>
-                      </li>
-                    ))}
-                  </ul>
-                ) : (
-                  <EmptyState title="No activity yet">
-                    Updates will appear as people participate.
-                  </EmptyState>
-                )}
-              </Card>
-            </div>
+            <Card
+              title="Recent activity"
+              className="ap-card-subtle"
+              action={
+                <span className="ap-actions">
+                  <button
+                    type="button"
+                    className="ap-btn ap-btn-quiet"
+                    onClick={() => go('/admin/audit')}
+                  >
+                    View audit trail
+                  </button>
+                  <button
+                    type="button"
+                    className="ap-btn ap-btn-quiet"
+                    onClick={() => go('/admin/notifications')}
+                  >
+                    All notifications
+                  </button>
+                </span>
+              }
+            >
+              {d.recentActivity?.length ? (
+                <ul className="ap-list">
+                  {d.recentActivity.map((a, i) => (
+                    <li key={i}>
+                      <Icon name="bell" />
+                      <span className="ap-grow">
+                        <strong>{a.message}</strong>
+                        <br />
+                        <small>{label(a.event)}</small>
+                      </span>
+                      <small>{timeAgo(a.created_at)}</small>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <EmptyState title="No activity yet">
+                  Updates will appear as people participate.
+                </EmptyState>
+              )}
+            </Card>
           </>
         )}
       </Region>

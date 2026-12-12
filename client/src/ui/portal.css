@@ -34,9 +34,9 @@
 /* ---------- one container width ---------- */
 :root body :is(.ws-content, .student-content) {
   width: 100%;
-  max-width: var(--pt-width);
-  margin-inline: auto;
-  padding-inline: var(--pt-gutter);
+  max-width: none;
+  margin-inline: 0;
+  padding-inline: clamp(var(--sp-4, 16px), 2.5vw, var(--sp-8, 32px));
 }
 
 /* ---------- primary: split button (arrow drawn with a mask, so names stay unchanged) ---------- */

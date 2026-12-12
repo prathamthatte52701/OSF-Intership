@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Avatar, Drawer, Icon } from '@osf/admin/src/admin/ui/kit.jsx';
 import { RouteErrorBoundary, StatesHost } from '@osf/client/ui/states/index.js';
-import '@osf/admin/src/admin/admin.css';
+import './support.css';
 
 // The panel's sections. Student, company, challenge and submission records need an ID, so they are opened from a
 // request or from search rather than from a menu entry.
@@ -27,7 +27,7 @@ export default function SupportShell({ name, email, path, go, logout, busy, chil
     </nav>
   );
   return (
-    <div className="admin-portal">
+    <div className="support-portal">
       <StatesHost shell />
       <a className="ap-skip" href="#workspace-main">Skip to content</a>
       <aside className="ap-sidebar">
@@ -36,6 +36,7 @@ export default function SupportShell({ name, email, path, go, logout, busy, chil
           <span>Support</span>
         </div>
         {links}
+        <p className="ap-sidebar-note">Read-only investigation workspace. Record views are logged.</p>
       </aside>
       {drawer && <Drawer title="Navigation" onClose={() => setDrawer(false)}>{links}</Drawer>}
       <div className="ap-main">
@@ -46,8 +47,9 @@ export default function SupportShell({ name, email, path, go, logout, busy, chil
           <p className="ap-crumb">
             <span>Support /</span> <strong>{active?.title || 'Record'}</strong>
           </p>
+          <span className="sp-readonly-tag">Read-only</span>
           <Avatar name={name} />
-          <span className="ap-crumb"><small>{email}</small></span>
+          <span><small>{email}</small></span>
           <button type="button" className="ap-btn ap-btn-outline" onClick={logout} disabled={busy}>Sign out</button>
         </header>
         <main id="workspace-main" className="ap-content ws-content" tabIndex={-1} key={path}>

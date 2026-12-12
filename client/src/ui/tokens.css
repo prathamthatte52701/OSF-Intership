@@ -140,6 +140,20 @@
   --on-accent: #ffffff;
 }
 
+.support-portal {
+  --canvas: #f3f6f8;
+  --surface: #ffffff;
+  --surface-subtle: #e7eef3;
+  --text: #132028;
+  --text-muted: #52626d;
+  --border: #dbe2e7;
+  --border-strong: #b9c5ce;
+  --accent: #1e4d63;
+  --accent-hover: #132a38;
+  --accent-soft: #dfeef5;
+  --on-accent: #ffffff;
+}
+
 /* Shared Auth Layout (all 3 portals) */
 .osf-auth-page {
   min-height: 100vh;

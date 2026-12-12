@@ -56,8 +56,8 @@ export default function Students() {
         accent="#2f6db5"
       />
       <Toast error={!confirm && action.error} message={action.message} />
-      <Card>
-        <div className="ap-filters">
+      <Card className="ap-card-primary ap-fill">
+        <div className="ap-filter-grid">
           <Field label="Search email" value={search} onChange={(e) => setSearch(e.target.value)} />
           <Select
             label="Account status"

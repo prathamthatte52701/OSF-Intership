@@ -1,3 +1,5 @@
+@import '@osf/client/ui/tokens.css';
+
 /* Admin portal only. Every rule sits under .admin-portal so no other portal can pick it up. */
 .admin-portal {
   --brand-900: #0b3b2c;
@@ -7,6 +9,7 @@
   --canvas: #f6f7f4;
   --surface: #fff;
   --border: #e3e6e0;
+  --border-strong: #c3cac2;
   --text: #17211c;
   --muted: #5b6761;
   --gold: #c99a2e;
@@ -15,10 +18,13 @@
   min-height: 100vh;
   background: var(--canvas);
   color: var(--text);
-  font-size: 0.9375rem;
+  font-family: var(--font-sans);
+  font-size: var(--text-sm);
   line-height: 1.5;
-  /* shared form components read these */
   --ws-accent: var(--brand-700);
+  --accent: var(--brand-700);
+  --accent-hover: var(--brand-900);
+  --accent-soft: var(--brand-100);
 }
 .admin-portal :is(h1, h2, h3, p, figure, ul) {
   margin: 0;
@@ -26,22 +32,26 @@
 .admin-portal :is(h1, h2, h3) {
   color: var(--text);
   line-height: 1.25;
+  letter-spacing: -0.015em;
 }
 .admin-portal h1 {
-  font-size: 1.5rem;
+  font-size: var(--text-xl);
+  font-weight: 800;
 }
 .admin-portal h2 {
-  font-size: 1.05rem;
+  font-size: var(--text-lg);
+  font-weight: 700;
 }
 .admin-portal h3 {
-  font-size: 0.95rem;
+  font-size: var(--text-base);
+  font-weight: 700;
 }
 .admin-portal ul {
   padding: 0;
   list-style: none;
 }
 .admin-portal small {
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .admin-portal :focus-visible {
@@ -53,11 +63,13 @@
   left: -999px;
 }
 .admin-portal .ap-skip:focus {
-  left: 8px;
-  top: 8px;
+  left: var(--sp-2);
+  top: var(--sp-2);
   z-index: 60;
-  background: #fff;
-  padding: 8px 12px;
+  background: var(--surface);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-md);
 }
 .admin-portal .ap-sr {
   position: absolute;
@@ -75,46 +87,59 @@
   display: flex;
   flex: none;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--sp-2);
   width: 248px;
   height: 100vh;
   overflow-y: auto;
-  padding: 16px 12px;
+  padding: var(--sp-4) var(--sp-3);
   background: var(--brand-900);
-  color: #fff;
+  color: var(--surface);
+  border-right: 1px solid rgb(255 255 255 / 0.08);
 }
 .admin-portal .ap-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-2);
 }
 .admin-portal .ap-brand img {
   width: 112px;
-  padding: 6px 8px;
-  border-radius: 6px;
-  background: #fff;
+  padding: var(--sp-1) var(--sp-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
+.admin-portal .ap-brand span {
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--brand-100);
 }
 .admin-portal .ap-sidebar nav {
   flex: 1;
 }
 .admin-portal .ap-sidebar nav p {
-  margin: 14px 10px 4px;
+  margin: var(--sp-4) var(--sp-3) var(--sp-1);
   color: #a9c8b9;
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
 }
 .admin-portal .ap-sidebar nav a {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: var(--sp-3);
   min-height: 40px;
-  padding: 8px 10px;
+  padding: var(--sp-2) var(--sp-3);
   border-left: 3px solid transparent;
-  border-radius: 6px;
-  color: #fff;
+  border-radius: var(--radius-sm);
+  color: var(--surface);
   text-decoration: none;
+  font-size: var(--text-sm);
   transition:
-    background-color 0.18s,
-    border-color 0.18s;
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out);
 }
 .admin-portal .ap-sidebar nav a:hover {
   background: rgb(255 255 255 / 0.08);
@@ -130,9 +155,9 @@
 .admin-portal .ap-sidebar-user {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
-  gap: 8px 10px;
+  gap: var(--sp-2) var(--sp-3);
   align-items: center;
-  padding-top: 12px;
+  padding-top: var(--sp-3);
   border-top: 1px solid rgb(255 255 255 / 0.18);
 }
 .admin-portal .ap-sidebar-user span:not(.ap-avatar) {
@@ -149,10 +174,15 @@
   grid-column: 1 / -1;
   min-height: 40px;
   border: 1px solid rgb(255 255 255 / 0.35);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
-  color: #fff;
+  color: var(--surface);
   cursor: pointer;
+  font-weight: 600;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.admin-portal .ap-sidebar-user button:hover {
+  background: rgb(255 255 255 / 0.1);
 }
 .admin-portal.ap-collapsed > .ap-sidebar {
   width: 72px;
@@ -166,9 +196,14 @@
   justify-items: center;
   grid-template-columns: 1fr;
 }
+
+/* Full-width, full-height main & content region */
 .admin-portal .ap-main {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
 }
 .admin-portal .ap-topbar {
   position: sticky;
@@ -176,8 +211,9 @@
   z-index: 20;
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding: 10px clamp(16px, 3vw, 32px);
+  gap: var(--sp-3);
+  min-height: 58px;
+  padding: var(--sp-2) clamp(var(--sp-4), 2.5vw, var(--sp-8));
   background: var(--surface);
   border-bottom: 1px solid var(--border);
 }
@@ -185,6 +221,7 @@
   flex: 1;
   min-width: 0;
   color: var(--muted);
+  font-size: var(--text-sm);
 }
 .admin-portal .ap-crumb strong {
   color: var(--text);
@@ -196,7 +233,7 @@
   width: 40px;
   height: 40px;
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--text);
   cursor: pointer;
@@ -211,7 +248,7 @@
   width: 40px;
   height: 40px;
   border: 1px solid var(--border);
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: var(--surface);
   color: #7a5c13;
   cursor: pointer;
@@ -229,10 +266,10 @@
   right: -6px;
   min-width: 20px;
   padding: 0 5px;
-  border-radius: 10px;
+  border-radius: var(--radius-full);
   background: var(--gold);
   color: #231a02;
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
   line-height: 20px;
 }
 .admin-portal .ap-avatar {
@@ -241,13 +278,13 @@
   place-items: center;
   width: 38px;
   height: 38px;
-  border-radius: 50%;
+  border-radius: var(--radius-full);
   background: var(--brand-100);
   box-shadow:
     0 0 0 2px var(--surface),
     0 0 0 4px var(--brand-600);
   color: var(--brand-900);
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
   font-weight: 700;
 }
 .admin-portal .ap-menu {
@@ -256,9 +293,9 @@
 .admin-portal .ap-menu summary {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
   min-height: 44px;
-  padding: 0 4px;
+  padding: 0 var(--sp-1);
   list-style: none;
   cursor: pointer;
 }
@@ -270,20 +307,21 @@
   right: 0;
   z-index: 30;
   display: grid;
-  gap: 4px;
+  gap: var(--sp-1);
   width: min(260px, 80vw);
-  margin-top: 8px;
-  padding: 12px;
+  margin-top: var(--sp-2);
+  padding: var(--sp-3);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface);
-  box-shadow: 0 8px 24px rgb(11 59 44 / 0.14);
+  box-shadow: var(--shadow-lg);
   overflow-wrap: anywhere;
 }
 .admin-portal .ap-menu button {
   min-height: 40px;
+  padding: 0 var(--sp-2);
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text);
   text-align: left;
@@ -292,16 +330,22 @@
 .admin-portal .ap-menu button:hover {
   background: var(--brand-100);
 }
+
+/* Overrides portal.css max-width/margin so content uses full available width and fills vertically */
+:root body .admin-portal .ap-content,
 .admin-portal .ap-content {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  align-content: start;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
   width: 100%;
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 20px clamp(16px, 3vw, 32px) 48px;
-  animation: ap-in 0.2s ease-out;
+  max-width: none;
+  margin: 0;
+  padding: var(--sp-5) clamp(var(--sp-4), 2.5vw, var(--sp-8)) var(--sp-8);
+  animation: ap-in var(--dur-base) var(--ease-out);
+}
+.admin-portal .ap-content > .ap-fill {
+  flex: 1;
 }
 
 /* ---------- headers, cards ---------- */
@@ -309,63 +353,78 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
-  padding: 16px 20px;
+  gap: var(--sp-4);
+  padding: var(--sp-4) var(--sp-5);
   border: 1px solid var(--border);
-  border-left: 5px solid var(--accent, var(--brand-700));
-  border-radius: 10px;
+  border-left: 4px solid var(--accent, var(--brand-700));
+  border-radius: var(--radius-md);
   background: var(--surface);
+  box-shadow: var(--shadow-xs);
 }
 .admin-portal .ap-header > div:nth-child(2) {
   flex: 1;
-  min-width: 200px;
+  min-width: 220px;
 }
 .admin-portal .ap-header p {
   color: var(--muted);
+  font-size: var(--text-sm);
 }
 .admin-portal .ap-header-icon {
   display: grid;
   place-items: center;
   width: 44px;
   height: 44px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--accent) 12%, #fff);
-  color: var(--accent);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--accent, var(--brand-700)) 12%, var(--surface));
+  color: var(--accent, var(--brand-700));
 }
 .admin-portal .ap-banner {
   display: grid;
-  gap: 16px;
-  padding: 24px;
-  border-radius: 10px;
+  gap: var(--sp-4);
+  padding: var(--sp-5) var(--sp-6);
+  border-radius: var(--radius-md);
   background: linear-gradient(120deg, var(--brand-900), var(--brand-700));
+  box-shadow: var(--shadow-sm);
 }
 .admin-portal .ap-banner :is(h1, p, label, label span) {
-  color: #fff;
+  color: var(--surface);
+}
+.admin-portal .ap-banner h1 {
+  font-size: var(--text-2xl);
+  font-family: var(--font-display);
+  font-weight: 400;
+  letter-spacing: -0.01em;
 }
 .admin-portal .ap-banner-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--sp-3);
   align-items: end;
 }
 .admin-portal .ap-banner-row label {
   display: grid;
-  gap: 4px;
-  font-size: 0.8125rem;
+  gap: var(--sp-1);
+  font-size: var(--text-xs);
 }
 .admin-portal .ap-banner :focus-visible {
   outline-color: var(--gold);
 }
 .admin-portal .ap-card {
   min-width: 0;
-  padding: 16px 20px;
+  padding: var(--sp-4) var(--sp-5);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface);
-  box-shadow: 0 1px 2px rgb(23 33 28 / 0.05);
+  box-shadow: var(--shadow-xs);
 }
-/* Loop2 item2: internal notes vs student feedback must never look alike — a mistake-prevention
-   measure, same severity-colour language as the rest of the admin portal. */
+.admin-portal .ap-card-primary {
+  border-color: var(--border-strong);
+  box-shadow: var(--shadow-sm);
+}
+.admin-portal .ap-card-subtle {
+  background: color-mix(in srgb, var(--surface) 75%, var(--canvas));
+  box-shadow: none;
+}
 .admin-portal .ap-note-box {
   border-left: 5px solid var(--sev-critical, var(--brand-700));
 }
@@ -377,33 +436,56 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
 }
 .admin-portal .ap-two {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: var(--sp-4);
+  align-items: stretch;
+}
+.admin-portal .ap-two-asymmetric {
+  display: grid;
+  grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
+  gap: var(--sp-4);
   align-items: start;
+}
+.admin-portal .ap-master-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.35fr) minmax(340px, 1fr);
+  gap: var(--sp-4);
+  align-items: start;
+  flex: 1;
 }
 .admin-portal .ap-kpis {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: var(--sp-3);
 }
 .admin-portal .ap-kpi {
   display: grid;
-  gap: 6px;
-  padding: 14px 16px;
+  gap: var(--sp-2);
+  padding: var(--sp-4);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
   text-align: left;
   font: inherit;
+  box-shadow: var(--shadow-xs);
+  transition:
+    border-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
 }
 .admin-portal button.ap-kpi {
   cursor: pointer;
+}
+.admin-portal button.ap-kpi:hover {
+  border-color: var(--brand-600);
+  box-shadow: var(--shadow-sm);
+  transform: translateY(-1px);
 }
 .admin-portal .ap-kpi-gold {
   border-color: var(--gold);
@@ -412,19 +494,23 @@
 .admin-portal .ap-kpi > span:first-child {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   color: var(--muted);
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
 .admin-portal .ap-kpi .ap-chip-icon {
   display: grid;
   place-items: center;
   width: 30px;
   height: 30px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
 }
 .admin-portal .ap-kpi strong {
-  font-size: 1.9rem;
+  font-size: var(--text-2xl);
+  font-weight: 800;
   font-variant-numeric: tabular-nums;
+  line-height: 1.1;
 }
 
 /* ---------- buttons, forms ---------- */
@@ -432,17 +518,20 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: var(--sp-2);
   min-height: 40px;
-  padding: 8px 14px;
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid transparent;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font: inherit;
+  font-size: var(--text-sm);
   font-weight: 700;
   cursor: pointer;
+  text-decoration: none;
   transition:
-    background-color 0.18s,
-    transform 0.08s;
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    transform 80ms;
 }
 .admin-portal .ap-btn:active:not(:disabled) {
   transform: scale(0.98);
@@ -453,48 +542,52 @@
 }
 .admin-portal .ap-btn-primary {
   background: var(--brand-700);
-  color: #fff;
+  color: var(--surface);
 }
 .admin-portal .ap-btn-primary:hover:not(:disabled) {
   background: var(--brand-900);
 }
 .admin-portal .ap-btn-outline {
-  border-color: #c3cac2;
-  background: #fff;
+  border-color: var(--border-strong);
+  background: var(--surface);
   color: var(--text);
 }
 .admin-portal .ap-btn-outline:hover:not(:disabled) {
   background: var(--brand-100);
+  border-color: var(--brand-600);
 }
 .admin-portal .ap-btn-quiet {
   background: none;
   color: var(--brand-700);
 }
+.admin-portal .ap-btn-quiet:hover:not(:disabled) {
+  background: var(--brand-100);
+}
 .admin-portal .ap-btn-danger {
-  background: #a82626;
-  color: #fff;
+  background: var(--sev-critical, #a82626);
+  color: var(--surface);
 }
 .admin-portal .ap-btn-gold {
-  background: #fff;
+  background: var(--surface);
   color: var(--brand-900);
 }
 .admin-portal .ap-actions {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .admin-portal .ap-end {
   justify-content: flex-end;
-  margin-top: 16px;
+  margin-top: var(--sp-4);
 }
-.admin-portal :is(input:not([type='checkbox']), select, textarea) {
+.admin-portal :is(input:not([type='checkbox'], [type='radio']), select, textarea) {
   min-height: 40px;
   max-width: 100%;
-  padding: 8px 10px;
-  border: 1px solid #c3cac2;
-  border-radius: 6px;
-  background: #fff;
+  padding: var(--sp-2) var(--sp-3);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
   color: var(--text);
   font: inherit;
 }
@@ -504,126 +597,105 @@
 .admin-portal .ap-filters {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--sp-3);
   align-items: end;
 }
 .admin-portal .ap-filters > * {
-  flex: 1 1 220px;
+  flex: 1 1 200px;
   margin: 0;
 }
 .admin-portal .ap-tabs {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .admin-portal .ap-tabs button {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
   min-height: 40px;
-  padding: 6px 12px;
+  padding: var(--sp-1) var(--sp-3);
   border: 1px solid var(--border);
-  border-radius: 20px;
-  background: #fff;
+  border-radius: var(--radius-full);
+  background: var(--surface);
   color: var(--text);
   font: inherit;
+  font-size: var(--text-sm);
   cursor: pointer;
 }
 .admin-portal .ap-tabs button[aria-pressed='true'] {
   border-color: var(--brand-700);
   background: var(--brand-100);
+  color: var(--brand-900);
   font-weight: 700;
 }
 .admin-portal .ap-tabs b {
   min-width: 22px;
-  border-radius: 11px;
+  padding: 0 var(--sp-1);
+  border-radius: var(--radius-full);
   background: #eef0ec;
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
   text-align: center;
 }
 
 /* ---------- severity ---------- */
 .admin-portal .ap-success {
-  --fg: #1f9d55;
-  --bg: #e3f5ea;
-  --ink: #14663a;
+  --fg: var(--sev-success);
+  --bg: var(--sev-success-bg);
+  --ink: var(--sev-success-ink);
 }
 .admin-portal .ap-info {
-  --fg: #1f6fb2;
-  --bg: #e4f0fa;
-  --ink: #17507f;
+  --fg: var(--sev-info);
+  --bg: var(--sev-info-bg);
+  --ink: var(--sev-info-ink);
 }
 .admin-portal .ap-partial {
-  --fg: #e8b923;
-  --bg: #fff8db;
-  --ink: #7a5f00;
+  --fg: var(--sev-partial);
+  --bg: var(--sev-partial-bg);
+  --ink: var(--sev-partial-ink);
 }
 .admin-portal .ap-warning {
-  --fg: #e58a1f;
-  --bg: #ffefd9;
-  --ink: #8a4b00;
+  --fg: var(--sev-warning);
+  --bg: var(--sev-warning-bg);
+  --ink: var(--sev-warning-ink);
 }
 .admin-portal .ap-high {
-  --fg: #d4551c;
-  --bg: #fde6da;
-  --ink: #8f3410;
+  --fg: var(--sev-high);
+  --bg: var(--sev-high-bg);
+  --ink: var(--sev-high-ink);
 }
 .admin-portal .ap-critical {
-  --fg: #c62f2f;
-  --bg: #fbe3e3;
-  --ink: #8e1d1d;
+  --fg: var(--sev-critical);
+  --bg: var(--sev-critical-bg);
+  --ink: var(--sev-critical-ink);
 }
 .admin-portal .ap-badge {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 10px;
+  padding: 3px var(--sp-3);
   border: 1px solid var(--fg);
-  border-radius: 20px;
+  border-radius: var(--radius-full);
   background: var(--bg);
   color: var(--ink);
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
   font-weight: 700;
   white-space: nowrap;
 }
-.admin-portal .ap-fill-success {
-  background: #1f9d55;
-}
-.admin-portal .ap-fill-info {
-  background: #1f6fb2;
-}
-.admin-portal .ap-fill-partial {
-  background: #e8b923;
-}
-.admin-portal .ap-fill-warning {
-  background: #e58a1f;
-}
-.admin-portal .ap-fill-high {
-  background: #d4551c;
-}
-.admin-portal .ap-fill-critical {
-  background: #c62f2f;
-}
-.admin-portal .ap-stroke-success {
-  stroke: #1f9d55;
-}
-.admin-portal .ap-stroke-info {
-  stroke: #1f6fb2;
-}
-.admin-portal .ap-stroke-partial {
-  stroke: #e8b923;
-}
-.admin-portal .ap-stroke-warning {
-  stroke: #e58a1f;
-}
-.admin-portal .ap-stroke-high {
-  stroke: #d4551c;
-}
-.admin-portal .ap-stroke-critical {
-  stroke: #c62f2f;
-}
+.admin-portal .ap-fill-success { background: var(--sev-success); }
+.admin-portal .ap-fill-info { background: var(--sev-info); }
+.admin-portal .ap-fill-partial { background: var(--sev-partial); }
+.admin-portal .ap-fill-warning { background: var(--sev-warning); }
+.admin-portal .ap-fill-high { background: var(--sev-high); }
+.admin-portal .ap-fill-critical { background: var(--sev-critical); }
+.admin-portal .ap-stroke-success { stroke: var(--sev-success); }
+.admin-portal .ap-stroke-info { stroke: var(--sev-info); }
+.admin-portal .ap-stroke-partial { stroke: var(--sev-partial); }
+.admin-portal .ap-stroke-warning { stroke: var(--sev-warning); }
+.admin-portal .ap-stroke-high { stroke: var(--sev-high); }
+.admin-portal .ap-stroke-critical { stroke: var(--sev-critical); }
 
-/* ---------- tables, lists ---------- */
+/* ---------- dense scannable tables & lists ---------- */
 .admin-portal .ap-table-wrap {
   max-width: 100%;
   overflow-x: auto;
@@ -631,28 +703,37 @@
 .admin-portal .ap-table {
   width: 100%;
   border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
 }
 .admin-portal .ap-table :is(th, td) {
-  padding: 10px 12px;
+  padding: var(--sp-3) var(--sp-3);
   border-bottom: 1px solid var(--border);
   text-align: left;
   vertical-align: middle;
   overflow-wrap: anywhere;
 }
 .admin-portal .ap-table th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background: var(--canvas);
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  border-bottom: 2px solid var(--border);
 }
 .admin-portal .ap-table tbody tr {
-  transition: box-shadow 0.15s;
+  transition: background-color var(--dur-fast) var(--ease-out);
 }
 .admin-portal .ap-table tbody tr:hover {
-  box-shadow: 0 3px 10px rgb(23 33 28 / 0.1);
+  background: color-mix(in srgb, var(--brand-100) 45%, var(--surface));
 }
 .admin-portal .ap-who {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--sp-3);
   min-width: 0;
 }
 .admin-portal .ap-who > div {
@@ -665,8 +746,12 @@
   flex-wrap: wrap;
   align-items: center;
   justify-content: flex-end;
-  gap: 10px;
-  margin-top: 12px;
+  gap: var(--sp-3);
+  margin-top: var(--sp-3);
+  padding-top: var(--sp-3);
+  border-top: 1px solid var(--border);
+  font-size: var(--text-sm);
+  color: var(--muted);
 }
 .admin-portal .ap-pager > span {
   margin-right: auto;
@@ -675,15 +760,15 @@
 .admin-portal .ap-pager label {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--sp-2);
 }
 .admin-portal .ap-list > li {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
-  padding: 12px 0;
+  gap: var(--sp-3);
+  padding: var(--sp-3) 0;
   border-bottom: 1px solid var(--border);
 }
 .admin-portal .ap-list > li:last-child {
@@ -696,7 +781,7 @@
 }
 .admin-portal .ap-rail {
   border-left: 4px solid var(--fg);
-  padding-left: 12px !important;
+  padding-left: var(--sp-3) !important;
 }
 .admin-portal .ap-unread-dot {
   width: 10px;
@@ -706,28 +791,29 @@
 }
 .admin-portal .ap-board {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  gap: var(--sp-3);
 }
 .admin-portal .ap-board .ap-card {
   display: grid;
-  gap: 8px;
+  gap: var(--sp-2);
   align-content: start;
   overflow-wrap: anywhere;
 }
 .admin-portal .ap-soon {
-  color: #8a4b00;
+  color: var(--sev-warning-ink);
   font-weight: 700;
 }
 .admin-portal .ap-facts {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-  gap: 12px;
+  gap: var(--sp-3);
   margin: 0;
 }
 .admin-portal .ap-facts dt {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
 .admin-portal .ap-facts dd {
   margin: 0;
@@ -738,47 +824,48 @@
 .admin-portal .ap-empty {
   display: grid;
   justify-items: center;
-  gap: 6px;
-  padding: 28px 12px;
+  gap: var(--sp-2);
+  padding: var(--sp-8) var(--sp-3);
   color: var(--muted);
   text-align: center;
 }
 .admin-portal .ap-error {
   display: grid;
   justify-items: start;
-  gap: 10px;
-  padding: 16px;
-  border: 1px solid #c62f2f;
-  border-radius: 10px;
-  background: #fbe3e3;
-  color: #8e1d1d;
+  gap: var(--sp-3);
+  padding: var(--sp-4);
+  border: 1px solid var(--sev-critical);
+  border-radius: var(--radius-md);
+  background: var(--sev-critical-bg);
+  color: var(--sev-critical-ink);
 }
 .admin-portal .ap-skeleton {
   display: grid;
-  gap: 10px;
+  gap: var(--sp-3);
 }
 .admin-portal .ap-skeleton span {
   height: 38px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: linear-gradient(90deg, #eceee9 25%, #f7f8f5 50%, #eceee9 75%) 0 0 / 200% 100%;
   animation: ap-shimmer 1.4s linear infinite;
 }
 .admin-portal .ap-toasts {
   position: fixed;
   top: 72px;
-  right: 16px;
+  right: var(--sp-4);
   z-index: 70;
   max-width: min(360px, calc(100vw - 32px));
 }
 .admin-portal .ap-toast {
   display: flex;
-  gap: 8px;
-  padding: 12px 14px;
+  gap: var(--sp-2);
+  padding: var(--sp-3) var(--sp-4);
   border: 1px solid var(--fg);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--bg);
   color: var(--ink);
-  animation: ap-slide 0.2s ease-out;
+  box-shadow: var(--shadow-md);
+  animation: ap-slide var(--dur-base) var(--ease-out);
 }
 .admin-portal .ap-backdrop {
   position: fixed;
@@ -786,29 +873,31 @@
   z-index: 50;
   display: grid;
   place-items: center;
-  padding: 16px;
+  padding: var(--sp-4);
   background: rgb(10 22 17 / 0.5);
 }
 .admin-portal .ap-dialog {
   display: grid;
-  gap: 12px;
-  width: min(480px, 100%);
+  gap: var(--sp-3);
+  width: min(500px, 100%);
   max-height: 90vh;
   overflow-y: auto;
-  padding: 20px;
-  border-radius: 10px;
-  background: #fff;
+  padding: var(--sp-5);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
 }
 .admin-portal .ap-backdrop-side {
   place-items: stretch end;
   padding: 0;
 }
 .admin-portal .ap-drawer {
-  width: min(420px, 100vw);
+  width: min(460px, 100vw);
   overflow-y: auto;
-  padding: 20px;
-  background: #fff;
-  animation: ap-slide 0.2s ease-out;
+  padding: var(--sp-5);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  animation: ap-slide var(--dur-base) var(--ease-out);
 }
 
 /* ---------- charts ---------- */
@@ -816,12 +905,12 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 10px;
+  gap: var(--sp-2);
+  margin-bottom: var(--sp-3);
 }
 .admin-portal .ap-chart figcaption span {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
 }
 .admin-portal .ap-chart > svg {
   width: 100%;
@@ -829,7 +918,7 @@
 }
 .admin-portal .ap-chart svg text {
   fill: var(--muted);
-  font-size: 13px;
+  font-size: var(--text-xs);
 }
 .admin-portal .ap-axis {
   stroke: var(--border);
@@ -842,7 +931,7 @@
   stroke: var(--brand-700);
   stroke-width: 2;
   stroke-dasharray: 1600;
-  animation: ap-draw 0.7s ease-out;
+  animation: ap-draw 0.7s var(--ease-out);
 }
 .admin-portal .ap-chart > svg circle {
   fill: var(--brand-700);
@@ -858,26 +947,26 @@
   display: grid;
   grid-template-columns: minmax(90px, 130px) 1fr auto;
   align-items: center;
-  gap: 10px;
-  padding: 5px 0;
+  gap: var(--sp-3);
+  padding: var(--sp-1) 0;
 }
 .admin-portal .ap-bars i {
   height: 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: #eef0ec;
   overflow: hidden;
 }
 .admin-portal .ap-bars b {
   display: block;
   height: 100%;
-  animation: ap-grow 0.7s ease-out;
+  animation: ap-grow 0.7s var(--ease-out);
   transform-origin: left;
 }
 .admin-portal .ap-donut {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 20px;
+  gap: var(--sp-5);
 }
 .admin-portal .ap-donut svg {
   width: 150px;
@@ -898,7 +987,7 @@
 .admin-portal .ap-donut li {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--sp-2);
 }
 .admin-portal .ap-donut li strong {
   margin-left: auto;
@@ -910,34 +999,28 @@
 }
 
 @keyframes ap-in {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
+  from { opacity: 0; transform: translateY(6px); }
 }
 @keyframes ap-slide {
-  from {
-    opacity: 0;
-    transform: translateX(16px);
-  }
+  from { opacity: 0; transform: translateX(16px); }
 }
 @keyframes ap-shimmer {
-  to {
-    background-position: -200% 0;
-  }
+  to { background-position: -200% 0; }
 }
 @keyframes ap-draw {
-  from {
-    stroke-dashoffset: 1600;
-  }
+  from { stroke-dashoffset: 1600; }
 }
 @keyframes ap-grow {
-  from {
-    transform: scaleX(0);
-  }
+  from { transform: scaleX(0); }
 }
 
 /* ---------- narrow screens ---------- */
+@media (max-width: 1040px) {
+  .admin-portal .ap-two-asymmetric,
+  .admin-portal .ap-master-detail {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
 @media (max-width: 900px) {
   .admin-portal .ap-two {
     grid-template-columns: minmax(0, 1fr);
@@ -976,20 +1059,20 @@
     width: 100%;
   }
   .admin-portal .ap-table tr {
-    margin-bottom: 10px;
+    margin-bottom: var(--sp-3);
     border: 1px solid var(--border);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
   }
   .admin-portal .ap-table td {
     display: grid;
     grid-template-columns: 110px minmax(0, 1fr);
-    gap: 8px;
+    gap: var(--sp-2);
     border: 0;
   }
   .admin-portal .ap-table td::before {
     content: attr(data-label);
     color: var(--muted);
-    font-size: 0.8125rem;
+    font-size: var(--text-xs);
   }
   .admin-portal .ap-table td > * {
     justify-self: start;
@@ -1003,15 +1086,14 @@
   }
 }
 
-/* ---------- fixes over shared styles ---------- */
-:root body .admin-portal .ap-content { padding: 20px clamp(16px, 3vw, 32px) 48px; }
+/* ---------- layout helpers ---------- */
 .admin-portal svg { flex: none; }
 .admin-portal .ap-chart > svg, .admin-portal .ap-spark { flex: auto; }
 .admin-portal .ap-kpi { align-content: start; }
 .admin-portal .ap-kpi .ap-chip-icon { padding: 0; justify-content: center; }
-.admin-portal .ap-card > * + *:not(.ap-card-head) { margin-top: 12px; }
+.admin-portal .ap-card > * + *:not(.ap-card-head) { margin-top: var(--sp-3); }
 .admin-portal .ap-card > .ap-card-head + * { margin-top: 0; }
-.admin-portal form > * + * { margin-top: 12px; }
+.admin-portal form > * + * { margin-top: var(--sp-3); }
 @media (max-width: 480px) {
   .admin-portal .ap-table td { grid-template-columns: 84px minmax(0, 1fr); }
 }
@@ -1021,56 +1103,45 @@
 .admin-portal .ap-grid-2 {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
+  gap: var(--sp-4);
 }
 .admin-portal .ap-span-2 {
   grid-column: 1 / -1;
 }
 .admin-portal .ap-dl {
   display: grid;
-  gap: 10px;
+  gap: var(--sp-3);
   margin: 0;
 }
 .admin-portal .ap-dl > div {
   display: grid;
   grid-template-columns: 160px minmax(0, 1fr);
-  gap: 8px;
-  padding-bottom: 8px;
+  gap: var(--sp-2);
+  padding-bottom: var(--sp-2);
   border-bottom: 1px solid var(--border);
 }
 .admin-portal .ap-dl dt {
   color: var(--muted);
-  font-size: 0.8125rem;
+  font-size: var(--text-xs);
   font-weight: 600;
 }
 .admin-portal .ap-dl dd {
   margin: 0;
   word-break: break-word;
 }
-.admin-portal .ap-pager {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 12px;
-  border-top: 1px solid var(--border);
-  font-size: 0.875rem;
-  color: var(--muted);
-}
 .admin-portal .ap-score-list {
   display: grid;
-  gap: 8px;
-  margin: 12px 0 0;
+  gap: var(--sp-2);
+  margin: var(--sp-3) 0 0;
   padding: 0;
   list-style: none;
 }
 .admin-portal .ap-score-list li {
   display: flex;
   justify-content: space-between;
-  padding: 8px 12px;
+  padding: var(--sp-2) var(--sp-3);
   border: 1px solid var(--border);
-  border-radius: 8px;
+  border-radius: var(--radius-md);
   background: var(--canvas);
 }
 .admin-portal .ap-muted {
@@ -1081,4 +1152,57 @@
   .admin-portal .ap-dl > div {
     grid-template-columns: 1fr;
   }
+}
+
+/* Overview & Queue Hierarchy */
+.admin-portal .ap-totals-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--surface) 75%, var(--canvas));
+}
+.admin-portal .ap-total-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  padding: var(--sp-1) var(--sp-2);
+}
+.admin-portal .ap-total-item span {
+  font-size: var(--text-xs);
+  font-weight: 600;
+  color: var(--muted);
+}
+.admin-portal .ap-total-item strong {
+  font-size: var(--text-lg);
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--text);
+}
+.admin-portal .ap-bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4);
+  border: 1px solid var(--brand-700);
+  border-radius: var(--radius-md);
+  background: var(--brand-100);
+}
+.admin-portal .ap-bulk-bar > strong {
+  align-self: center;
+  color: var(--brand-900);
+  margin-right: var(--sp-2);
+}
+.admin-portal .ap-filter-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: var(--sp-3);
+  align-items: end;
+}
+.admin-portal .ap-filter-grid > * {
+  margin: 0;
 }

@@ -3,6 +3,7 @@ import PasswordInput from '@osf/client/ui/PasswordInput.jsx';
 import { ErrorSummary, FormField, fieldErrors } from '@osf/client/ui/states/index.js';
 import { useAction } from '@osf/client/workspace/UI.jsx';
 import { mutate } from '@osf/client/workspace/api.js';
+import './admin.css';
 
 export default function AdminLogin({ go, onLogin }) {
   const [email, setEmail] = useState('');

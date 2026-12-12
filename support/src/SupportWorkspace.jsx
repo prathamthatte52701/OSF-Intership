@@ -33,9 +33,11 @@ export default function SupportWorkspace({ path, go }) {
     );
   if (!session.data)
     return (
-      <div className="auth-v2">
-        <main className="auth-v2-card narrow">
-          <Resource state={session}>{() => null}</Resource>
+      <div className="osf-auth-page support-portal">
+        <main className="osf-auth-main" style={{ gridColumn: '1 / -1' }}>
+          <div className="osf-auth-card">
+            <Resource state={session}>{() => null}</Resource>
+          </div>
         </main>
       </div>
     );

@@ -356,14 +356,13 @@
   font-weight: 700;
 }
 .company-portal .cp-content {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  align-content: start;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4, 16px);
   width: 100%;
-  max-width: 1760px;
-  margin: 0 auto;
-  padding: 28px;
+  max-width: none;
+  margin: 0;
+  padding: var(--sp-5, 20px) clamp(var(--sp-4, 16px), 2.5vw, var(--sp-8, 32px)) var(--sp-8, 32px);
   animation: cp-in 0.14s ease-out;
 }
 

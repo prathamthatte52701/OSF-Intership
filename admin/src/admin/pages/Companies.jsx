@@ -203,7 +203,7 @@ export function CompanyReview({ id, go }) {
           );
           return (
             <>
-              <div className="ap-two">
+              <div className="ap-two-asymmetric">
                 <Card
                   title="Application details"
                   action={<StatusPill kind="company" value={status} />}

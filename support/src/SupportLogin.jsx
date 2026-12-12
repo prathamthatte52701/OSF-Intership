@@ -3,6 +3,7 @@ import PasswordInput from '@osf/client/ui/PasswordInput.jsx';
 import { ErrorSummary, FormField, fieldErrors } from '@osf/client/ui/states/index.js';
 import { useAction } from '@osf/client/workspace/UI.jsx';
 import { mutate } from '@osf/client/workspace/api.js';
+import './support.css';
 
 // The panel's only writes are this sign-in, its one-time-code step and sign-out (doc §2, §6, §7).
 export default function SupportLogin({ onLogin }) {
@@ -28,7 +29,7 @@ export default function SupportLogin({ onLogin }) {
   const busyLabel = (idle, busy) => (action.rateLimited ? `Try again in ${action.retryIn}s` : action.busy ? busy : idle);
 
   return (
-    <div className="osf-auth-page admin-portal">
+    <div className="osf-auth-page support-portal">
       <aside className="osf-auth-aside">
         <span className="osf-auth-brand">
           <img src="/landing/osf-brand.png" alt="Our Startup Freelancer" />

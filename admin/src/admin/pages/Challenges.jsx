@@ -132,8 +132,8 @@ export default function Challenges() {
         }
       />
       <Toast error={!closing && action.error} message={action.message} />
-      <Card>
-        <div className="ap-filters">
+      <Card className="ap-card-subtle">
+        <div className="ap-filter-grid">
           <Field label="Search title" value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} />
           <Select
             label="Status"
@@ -174,7 +174,7 @@ export default function Challenges() {
                   ))}
                 </div>
               ) : (
-                <Card>
+                <Card className="ap-card-primary ap-fill">
                   <DataTable
                     label="Platform challenges"
                     rowKey="_id"

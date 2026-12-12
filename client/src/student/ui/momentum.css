@@ -422,9 +422,9 @@
 }
 .student-portal .spm-content {
   width: 100%;
-  max-width: 1680px;
-  margin: 0 auto;
-  padding: 32px;
+  max-width: none;
+  margin: 0;
+  padding: var(--sp-6, 24px) clamp(var(--sp-4, 16px), 2.5vw, var(--sp-8, 32px)) var(--sp-8, 32px);
   outline: none;
 }
 .student-portal .spm-page-enter {
@@ -433,12 +433,17 @@
 .student-portal .spm-page-header,
 .student-portal .ws-page-title {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
-  gap: 24px;
-  margin: -32px -32px 24px;
-  padding: 32px;
-  background: radial-gradient(900px 400px at 10% -10%, rgba(91, 63, 196, 0.1), transparent 70%);
+  gap: var(--sp-4, 16px);
+  margin: 0 0 var(--sp-5, 20px);
+  padding: var(--sp-5, 20px) var(--sp-6, 24px);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md, 10px);
+  background:
+    radial-gradient(900px 400px at 10% -10%, rgba(91, 63, 196, 0.1), transparent 70%),
+    var(--surface);
 }
 .student-portal .spm-heading-copy {
   display: flex;
