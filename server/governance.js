@@ -19,7 +19,7 @@ export function requireRole(...roles) {
     next();
   };
 }
-export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth, requireStudentAuth, sendAdminOtp = async()=>{} }) {
+export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth, requireStudentAuth, sendAdminOtp = async()=>{}, mailReady = () => true }) {
   const r = express.Router(); const { db } = conn;
   const collection = n => db.collection(n);
   const signIn = createAccountAuth({ conn, governance: g, sendCode: sendAdminOtp, realm: 'admin', sessions: 'admin_sessions',
@@ -45,6 +45,8 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
   r.get('/admin/settings', adminAuth, route(async(req,res)=>{const user=await collection('admin_users').findOne({_id:req.admin.id},{projection:{two_factor_enabled:1}});res.json({email:req.admin.email,twoFactorEnabled:user?.two_factor_enabled===true});}));
   r.post('/admin/auth/two-factor/request',adminAuth,route(async(req,res)=>{
     if(typeof req.body?.enabled!=='boolean')throw new InputError('Choose whether two-factor login is enabled.');
+    // Sign-in is fail-closed: with two-factor on and no way to send the code, the account could never sign in again.
+    if(req.body.enabled&&!mailReady())throw new InputError('Two-factor cannot be switched on until email delivery is configured.',409,{code:'EMAIL_NOT_CONFIGURED'});
     const code=newOtp(),expires=Date.now()+5*60*1000;
     await collection('admin_users').updateOne({_id:req.admin.id},{$set:{two_factor_setup_hash:hashOtp(code).toString('hex'),two_factor_setup_enabled:req.body.enabled,two_factor_setup_expires_at:expires}});
     await sendAdminOtp({to:req.admin.email,otp:code});res.json({codeSent:true,expiresAt:new Date(expires).toISOString()});
@@ -110,6 +112,23 @@ export function createGovernanceRouter({ conn, governance: g, requireCompanyAuth
   });
   r.post('/admin/users/:id/deactivate', adminAuth, requireRole('SUPER_ADMIN'), route(async (req, res) => res.json({ user: await updateAdmin(req, true) })));
   r.put('/admin/users/:id/role', adminAuth, requireRole('SUPER_ADMIN'), route(async (req, res) => res.json({ user: await updateAdmin(req, false) })));
+  // Recovery for an account whose two-factor cannot be completed. Off only, never the caller's own, and nothing is returned beyond the account.
+  r.post('/admin/users/:id/two-factor/reset', adminAuth, requireRole('SUPER_ADMIN'), route(async (req, res) => {
+    const user = await manageAdmins(req, async opts => {
+      if (req.params.id === req.admin.id) throw new InputError('Use your own settings to change your own two-factor sign-in.', 409);
+      const target = await collection('admin_users').findOne({ _id: req.params.id }, opts);
+      if (!target) throw new InputError('Admin not found.', 404);
+      if (target.two_factor_enabled === true) {
+        const hit = await collection('admin_users').updateOne({ _id: target._id, two_factor_enabled: true }, { $set: { two_factor_enabled: false }, $unset: { two_factor_setup_hash: '', two_factor_setup_enabled: '', two_factor_setup_expires_at: '' } }, opts);
+        if (hit.matchedCount) {
+          await collection('admin_login_challenges').deleteMany({ admin_id: target._id }, opts);
+          await g.audit({ role: 'admin', id: req.admin.id }, 'admin.two_factor.reset', target._id, { previous_value: { enabled: true }, new_value: { enabled: false } }, opts);
+        }
+      }
+      return { ...adminView(target), twoFactorEnabled: false };
+    });
+    res.json({ user });
+  }));
   r.get('/company/approval', requireCompanyAuth, route(async (req, res) => {
     const c = await collection('companies').findOne({ _id: req.session.company_id });
     const history = await collection('approval_history').find({ company_id: c._id }).sort({ created_at: -1 }).limit(100).toArray();

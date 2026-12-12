@@ -8,6 +8,9 @@ export function setMailSenderForTests(sender) {
 }
 const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' })[char]);
 
+// The same condition getTransporter() fails on, so callers can ask before they depend on mail.
+export const mailConfigured = () => Boolean(testSender) || Boolean(process.env.EMAIL_USER && process.env.EMAIL_APP_PASSWORD);
+
 function getTransporter() {
   const { EMAIL_USER, EMAIL_APP_PASSWORD } = process.env;
   if (!EMAIL_USER || !EMAIL_APP_PASSWORD) throw new Error('Gmail SMTP is not configured');

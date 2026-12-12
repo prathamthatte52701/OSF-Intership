@@ -171,3 +171,4 @@ Item6: GET `/api/policies` reads docs/POLICIES.md and returns current release ve
 | GET | `/api/support/submissions/:id/evaluation` | `server/supportRecords.js` |
 | GET | `/api/support/submissions/:id/history` | `server/supportRecords.js` |
 | GET | `/api/support/investigations/:requestId` | `server/supportInvestigation.js` |
+| POST | `/api/admin/users/:id/two-factor/reset` | `server/governance.js` |
