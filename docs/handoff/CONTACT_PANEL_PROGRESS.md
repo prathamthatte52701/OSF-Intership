@@ -582,7 +582,7 @@ Link = `{ id, state, name? }`, state `RESOLVED | NOT_LINKED | NOT_FOUND | RESTRI
 | 7 | Student and company records | DONE |
 | 8 | Challenge, submission, evaluation, history | DONE |
 | 9 | Investigation view | DONE |
-| 10 | States pass and final verification | TODO |
+| 10 | States pass and final verification | DONE |
 
 Verification here is code, the server suite and the builds. No browser run is part of this loop.
 
@@ -745,3 +745,36 @@ and every timeline entry ends with its source: record type, record ID and time.
   list, not an assignment.
 
 Test result: 258 passed, 0 failed, 0 skipped; public, admin and support builds passed.
+
+## Item 10 — States pass and final verification (DONE)
+
+Checked in the code (no browser):
+
+- **Writes.** A search of `support/` for every way of calling the API finds exactly three non-GET calls: sign-in
+  (`/support/auth/login`), the one-time-code step (`/support/auth/login/verify-2fa`) and sign-out
+  (`/support/auth/logout`). The only forms are the sign-in form and two search boxes, which navigate and send nothing.
+- **Controls.** No approve, reject, suspend, edit, save, assign, publish or delete control exists, disabled or not.
+  The only buttons beyond navigation are Search, Investigate (opens the read-only investigation), Back, Download and
+  Sign out.
+- **Evaluator-only text.** No file in `support/src` names or requests it (searched for notes and rationale fields: none).
+- **States.** Every screen has loading, error and success through the shared data region, an empty state, and the
+  no-results state where a filter or search applies; the four linked-record messages show on the request list, the
+  request detail and the investigation view, and restricted challenge links show their message wherever one is named.
+- Doc §3A–§3G, §4, §6 and §7 were re-read against each screen as it was built (see the item entries).
+
+All commits this loop, one per item: `995e988` (1), `e36ec55` (2), `9fac77e` (port), `9fa9dd9` (3), `977b327` (4),
+`199704e` (5), `94bb6b4` (6), `02a411b` (7), `16c793e` (8), `f5306a0` (9).
+
+Final run on the finished code: full server suite 258 passed, 0 failed, 0 skipped; public, admin and support
+production builds passed.
+
+### Needs a human to look at in a browser
+
+1. Sign-in and the one-time-code step (the code step has only been run through the server tests).
+2. The shell on a narrow screen (menu drawer), and the request list table as stacked cards.
+3. A downloaded request attachment and a downloaded submission file (plain links to the API; cookies are same-origin).
+4. The long screens: a student with several applications, and the submission screen with all three sections.
+5. The sign-out redirect and an expired session: both go to `/support/login`.
+6. The Back button, which returns to the previous page.
+7. Outside the panel: the two admin screen fixes from contact loop 2, and the admin two-factor step (the shared
+   sign-in code may stop it before the code prompt; see item 4).
