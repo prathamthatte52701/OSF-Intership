@@ -1,15 +1,16 @@
 import React from 'react';
 import { useResource } from '@osf/client/workspace/api.js';
 import { Card, DataTable, EmptyState, PageHeader, Region } from '@osf/admin/src/admin/ui/kit.jsx';
-import { HistoryList, RECORD_PATHS, SupportLink, row, when, words, yesNo } from '../common.jsx';
+import { HistoryList, RECORD_PATHS, SupportLink, row, when, words, yesNo, useBack } from '../common.jsx';
 
 // Doc §3E: the challenge as published, its status and the students associated with it.
 export default function Challenge({ id }) {
+  const back = useBack();
   const state = useResource(`/support/challenges/${encodeURIComponent(id)}`);
   return (
     <>
       <PageHeader title="Challenge record" description="The challenge as the company published it, read only." icon="flag"
-        action={<button type="button" className="ap-btn" onClick={() => history.back()}>Back</button>} />
+        action={<button type="button" className="ap-btn" onClick={back}>Back</button>} />
       <Region state={state} shape="form" rows={8}>
         {({ challenge: c, company, students, history: changes }) => (
           <>

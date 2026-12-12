@@ -4,6 +4,11 @@ import { formatDate } from '@osf/client/workspace/api.js';
 // Navigation inside the panel. Pages call useGo() instead of receiving `go` through every level.
 export const NavContext = createContext(() => {});
 export const useGo = () => useContext(NavContext);
+// Back to the page before this one; a record opened on its own (a new tab) has none, so it goes to the overview.
+export function useBack() {
+  const go = useGo();
+  return () => (window.history.length > 1 ? window.history.back() : go('/support'));
+}
 
 export function SupportLink({ to, children, ...rest }) {
   const go = useGo();

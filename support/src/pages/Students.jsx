@@ -1,17 +1,17 @@
 import React from 'react';
 import { useResource } from '@osf/client/workspace/api.js';
 import { Card, EmptyState, PageHeader, Region } from '@osf/admin/src/admin/ui/kit.jsx';
-import { HistoryList, Notifications, SupportLink, RECORD_PATHS, row, useGo, when, words } from '../common.jsx';
+import { HistoryList, Notifications, SupportLink, RECORD_PATHS, row, when, words, useBack } from '../common.jsx';
 
 const external = (url) => (url ? <a href={url} target="_blank" rel="noopener noreferrer">{url}</a> : null);
 
 // Doc §3C. Statuses and answers are what the student sees; OSF's own evaluation is under the submission.
 export default function Student({ id }) {
-  const go = useGo(), state = useResource(`/support/students/${encodeURIComponent(id)}`);
+  const back = useBack(), state = useResource(`/support/students/${encodeURIComponent(id)}`);
   return (
     <>
       <PageHeader title="Student record" description="Profile, work and progress, read only." icon="users"
-        action={<button type="button" className="ap-btn" onClick={() => history.back()}>Back</button>} />
+        action={<button type="button" className="ap-btn" onClick={back}>Back</button>} />
       <Region state={state} shape="form" rows={8}>
         {({ student: s }) => (
           <>

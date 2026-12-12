@@ -1,17 +1,17 @@
 import React from 'react';
 import { useResource } from '@osf/client/workspace/api.js';
 import { Card, DataTable, EmptyState, PageHeader, Region } from '@osf/admin/src/admin/ui/kit.jsx';
-import { Notifications, RECORD_PATHS, SupportLink, row, useGo, when, words, yesNo } from '../common.jsx';
+import { Notifications, RECORD_PATHS, SupportLink, row, when, words, yesNo, useBack } from '../common.jsx';
 
 const external = (url) => (url ? <a href={url} target="_blank" rel="noopener noreferrer">{url}</a> : null);
 
 // Doc §3D. A student appears by name only; what a company was released goes through the consent flow, not here.
 export default function Company({ id }) {
-  const go = useGo(), state = useResource(`/support/companies/${encodeURIComponent(id)}`);
+  const back = useBack(), state = useResource(`/support/companies/${encodeURIComponent(id)}`);
   return (
     <>
       <PageHeader title="Company record" description="Registration, approval, challenges, applicants and access requests, read only." icon="building"
-        action={<button type="button" className="ap-btn" onClick={() => history.back()}>Back</button>} />
+        action={<button type="button" className="ap-btn" onClick={back}>Back</button>} />
       <Region state={state} shape="form" rows={8}>
         {({ company: c }) => (
           <>

@@ -1,7 +1,7 @@
 import React from 'react';
 import { useResource } from '@osf/client/workspace/api.js';
 import { Card, EmptyState, PageHeader, Region } from '@osf/admin/src/admin/ui/kit.jsx';
-import { FEEDBACK, HistoryList, RECORD_PATHS, SupportLink, row, when, words } from '../common.jsx';
+import { FEEDBACK, HistoryList, RECORD_PATHS, SupportLink, row, when, words, useBack } from '../common.jsx';
 
 const external = (url) => (url ? <a href={url} target="_blank" rel="noopener noreferrer">{url}</a> : null);
 const text = (value) => (value ? <span style={{ whiteSpace: 'pre-wrap' }}>{value}</span> : null);
@@ -66,11 +66,12 @@ function History({ id }) {
 
 // Doc §3E and §3F: the submitted work, how it was evaluated and what changed, read only.
 export default function Submission({ id }) {
+  const back = useBack();
   const state = useResource(`/support/submissions/${encodeURIComponent(id)}`);
   return (
     <>
       <PageHeader title="Submission" description="Submitted work, its evaluation and its history, read only." icon="file"
-        action={<button type="button" className="ap-btn" onClick={() => history.back()}>Back</button>} />
+        action={<button type="button" className="ap-btn" onClick={back}>Back</button>} />
       <Region state={state} shape="form" rows={8}>
         {(d) => (
           <>
