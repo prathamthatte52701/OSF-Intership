@@ -17,12 +17,14 @@ export async function request(path, { body, raw = false, ...options } = {}) {
     error.status = response.status;
     error.retryAfter = Number(response.headers.get('Retry-After')) || 0;
     attachErrorMetadata(error, data);
-    if (response.status === 401 && !response.sessionHandled && !/^\/(?:admin\/|student\/)?auth\//.test(path) && !sessionEnded({ url: `/api${path}`, method: options.method, code: data.code })) {
+    if (response.status === 401 && !response.sessionHandled && !/^\/(?:admin\/|student\/|support\/)?auth\//.test(path) && !sessionEnded({ url: `/api${path}`, method: options.method, code: data.code })) {
       const login = path.startsWith('/admin/')
         ? '/admin/login'
         : path.startsWith('/student/')
           ? '/student/login'
-          : '/login';
+          : path.startsWith('/support/')
+            ? '/support/login'
+            : '/login';
       if (location.pathname !== login)
         location.assign(`${login}?next=${encodeURIComponent(location.pathname)}`);
     }

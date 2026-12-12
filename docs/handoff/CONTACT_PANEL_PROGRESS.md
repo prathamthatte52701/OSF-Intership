@@ -576,7 +576,7 @@ Link = `{ id, state, name? }`, state `RESOLVED | NOT_LINKED | NOT_FOUND | RESTRI
 | 1 | Admin origin check ignores path case | DONE |
 | 2 | Feedback state (not written, draft, published) | DONE |
 | 3 | Audit-log export row cap | DONE |
-| 4 | `support/` workspace and shell | TODO |
+| 4 | `support/` workspace and shell | DONE |
 | 5 | Overview and contact requests | TODO |
 | 6 | Search | TODO |
 | 7 | Student and company records | TODO |
@@ -624,3 +624,34 @@ truncation, the file holds at most 5000 rows, `X-Export-Truncated` and `X-Export
 holding their own copy of 5000.
 
 Test result: 258 passed, 0 failed, 0 skipped; public and admin builds passed.
+
+## Item 4 — `support/` workspace and shell (DONE)
+
+New workspace `@osf/support`, copied from `admin/`: own `package.json` and `vite.config.js`, `envDir` at the
+repository root, output `dist-support/` (ignored), dev and preview on the port of `SUPPORT_APP_ORIGIN` (default 4001).
+Added to the root `workspaces`, `build` (all three bundles), `dev` (`npm run dev` now starts it too), `support` and
+`preview:support`. Its dev server answers only `/api/support/*` and `/api/health`.
+
+Built: the sign-in screen (email and password, then the one-time code), session from `GET /support/auth/session`,
+sign-out through `POST /support/auth/logout`, and a shell with a sidebar of the sections, a top bar with the signed-in
+account and a sign-out button. These three writes are the only non-GET calls the panel makes.
+
+Reuse: the shell, page header, card, table, empty and error states and `Icon`/`Avatar`/`Drawer` come from the admin
+workspace's UI kit (`@osf/admin`), its stylesheet, and the shared client state, form, password and request layers. No
+button or table primitive was written.
+
+Shared client change (additive, support-only): `http.js`, `StatesProvider.jsx` and `workspace/api.js` now recognise the
+`support` role (login redirect `/support/login`, session and logout handling, no in-page sign-in dialog, and a sign-in
+that stops at the one-time code is not mistaken for a finished one). Public, student, company and admin behaviour is
+unchanged.
+
+- INTERPRETATION: the menu lists Overview, Contact requests and Search. Student, company, challenge, submission and
+  investigation screens need an ID, so they are opened from a request or from search, not from a menu entry.
+- INTERPRETATION: sign-in redirects to `/support/login` and the panel's paths are all under `/support`, as the admin
+  panel's are under `/admin`.
+
+Needs a human to look at in a browser: the shell on a narrow screen (drawer), and the one-time-code step.
+(Separately, the shared sign-in code verifies the cookie right after the first admin login step; for an admin account
+with two-factor on, that looks as if it would stop the admin panel before the code prompt. Not changed here.)
+
+Test result: 258 passed, 0 failed, 0 skipped; public, admin and support builds passed.

@@ -37,7 +37,7 @@ export function StatesProvider({ children }) {
     window.__osfSessionHost = true;
     const open = (e) => setSession((s) => s || e.detail);
     const cleared = (e) => {
-      const current = location.pathname.startsWith('/admin') ? 'admin' : location.pathname.startsWith('/student') ? 'student' : 'company';
+      const current = location.pathname.startsWith('/admin') ? 'admin' : location.pathname.startsWith('/student') ? 'student' : location.pathname.startsWith('/support') ? 'support' : 'company';
       if (current === e.detail.role) location.replace(current === 'company' ? '/login' : `/${current}/login`);
     };
     window.addEventListener('osf:session-expired', open);

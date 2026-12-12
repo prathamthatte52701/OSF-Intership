@@ -46,6 +46,7 @@ playwright-report/
 
 # Independent admin build
 dist-admin/
+dist-support/
 
 # Local originals dropped in the repo root
 /*.png

@@ -4,16 +4,18 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "concurrently --kill-others --names api,web,admin --prefix-colors blue,green,magenta \"npm run dev --workspace @osf/server\" \"npm run dev --workspace @osf/client\" \"npm run dev --workspace @osf/admin\"",
+    "dev": "concurrently --kill-others --names api,web,admin,support --prefix-colors blue,green,magenta,cyan \"npm run dev --workspace @osf/server\" \"npm run dev --workspace @osf/client\" \"npm run dev --workspace @osf/admin\" \"npm run dev --workspace @osf/support\"",
     "server": "npm run dev --workspace @osf/server",
     "seed:demo": "npm run seed:demo --workspace @osf/server --",
-    "build": "npm run build --workspace @osf/client && npm run build --workspace @osf/admin",
+    "build": "npm run build --workspace @osf/client && npm run build --workspace @osf/admin && npm run build --workspace @osf/support",
     "preview": "npm run preview --workspace @osf/client",
     "preview:admin": "npm run preview --workspace @osf/admin",
-    "admin": "npm run dev --workspace @osf/admin"
+    "admin": "npm run dev --workspace @osf/admin",
+    "support": "npm run dev --workspace @osf/support",
+    "preview:support": "npm run preview --workspace @osf/support"
   },
   "devDependencies": {
     "concurrently": "^9.2.1"
   },
-  "workspaces": ["client", "server", "admin", "shared"]
+  "workspaces": ["client", "server", "admin", "support", "shared"]
 }

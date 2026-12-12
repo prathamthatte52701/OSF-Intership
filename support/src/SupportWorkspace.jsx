@@ -1,0 +1,43 @@
+import React, { useEffect } from 'react';
+import SupportShell from './SupportShell.jsx';
+import SupportLogin from './SupportLogin.jsx';
+import { StatesHost } from '@osf/client/ui/states/index.js';
+import { EmptyState, Toast } from '@osf/admin/src/admin/ui/kit.jsx';
+import { useResource, mutate } from '@osf/client/workspace/api.js';
+import { Resource, useAction } from '@osf/client/workspace/UI.jsx';
+
+export default function SupportWorkspace({ path, go }) {
+  const session = useResource('/support/auth/session'),
+    action = useAction(),
+    clean = path.split('?')[0];
+  useEffect(() => {
+    if (session.error?.status === 401 && clean !== '/support/login') go('/support/login');
+    if (session.data?.authenticated && clean === '/support/login') go('/support');
+  }, [session.data, session.error, clean]);
+
+  if (clean === '/support/login')
+    return (
+      <>
+        <SupportLogin onLogin={async () => { session.refresh(); go('/support'); }} />
+        <StatesHost className="osf-host-reset" />
+      </>
+    );
+  if (!session.data)
+    return (
+      <div className="auth-v2">
+        <main className="auth-v2-card narrow">
+          <Resource state={session}>{() => null}</Resource>
+        </main>
+      </div>
+    );
+  const logout = () => action.run(async () => { await mutate('/support/auth/logout', {}); go('/support/login'); }, '');
+
+  // Sections are added here as each screen is built.
+  const page = <EmptyState title="This page does not exist" />;
+  return (
+    <SupportShell name={session.data.name || 'Support'} email={session.data.email} path={path} go={go} logout={logout} busy={action.busy}>
+      <Toast error={action.error} message={action.message} />
+      {page}
+    </SupportShell>
+  );
+}

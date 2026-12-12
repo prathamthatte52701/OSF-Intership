@@ -98,10 +98,12 @@ export const roleOf = (url) =>
     ? 'admin'
     : String(url).includes('/api/student/')
       ? 'student'
-      : 'company';
+      : String(url).includes('/api/support/')
+        ? 'support'
+        : 'company';
 const isAuthCall = (url) =>
-  /\/api\/(admin\/|student\/)?auth\//.test(String(url)) || /\/api\/registrations/.test(String(url));
-const isSessionRead = url => /\/api\/(admin\/|student\/)?auth\/session(?:\?|$)/.test(String(url));
+  /\/api\/(admin\/|student\/|support\/)?auth\//.test(String(url)) || /\/api\/registrations/.test(String(url));
+const isSessionRead = url => /\/api\/(admin\/|student\/|support\/)?auth\/session(?:\?|$)/.test(String(url));
 const identities = new Map();
 const revisions = new Map();
 const expiredRoles = new Set();
@@ -154,12 +156,15 @@ export async function osfFetch(url, options = {}) {
     expiredRoles.delete(role);
   }
   // Verify the issued cookie through the same role's session route before treating a login as established.
-  if (response.ok && /\/api\/(admin\/|student\/)?auth\/login$/.test(String(url))) {
+  // The support panel's sign-in may stop at the one-time code; only a finished sign-in has a cookie to verify.
+  const awaitingCode = response.ok && role === 'support' && /\/api\/support\/auth\/login$/.test(String(url)) && (await response.clone().json().catch(() => ({}))).twoFactorRequired === true;
+  if (response.ok && !awaitingCode && /\/api\/(admin\/|student\/|support\/)?auth\/login$/.test(String(url))) {
     const verified = await osfFetch(String(url).replace(/login$/, 'session'), { credentials: 'include' });
     if (!verified.ok) return verified;
     revisions.set(role, sessionRevision(role) + 1);
   }
-  if (response.ok && /\/api\/(admin\/|student\/)?auth\/logout(?:-all)?$/.test(String(url))) clearLocalSession(role);
+  if (response.ok && role === 'support' && /\/api\/support\/auth\/login\/verify-2fa$/.test(String(url))) revisions.set(role, sessionRevision(role) + 1);
+  if (response.ok && /\/api\/(admin\/|student\/|support\/)?auth\/logout(?:-all)?$/.test(String(url))) clearLocalSession(role);
   if (response.ok && role === 'admin' && /\/admin\/auth\/change-password$/.test(String(url))) clearLocalSession(role);
   if (response.status === 401) {
     const handled = sessionEnded({ url, method, revision });
@@ -177,7 +182,8 @@ export function sessionEnded({ url, method = 'GET', revision }) {
   if (isAuthCall(url) && !isSessionRead(url)) return false;
   const role = roleOf(url);
   if (revision !== undefined && revision !== sessionRevision(role)) return true;
-  if (!hasEstablishedSession(role) || typeof window === 'undefined' || !window.__osfSessionHost) return false;
+  // The support panel has no in-page sign-in dialog (it may ask for a code); an ended session goes to its sign-in page.
+  if (role === 'support' || !hasEstablishedSession(role) || typeof window === 'undefined' || !window.__osfSessionHost) return false;
   if (expiredRoles.has(role)) return true;
   expiredRoles.add(role);
   window.dispatchEvent(
