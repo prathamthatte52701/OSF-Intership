@@ -156,14 +156,14 @@ export async function osfFetch(url, options = {}) {
     expiredRoles.delete(role);
   }
   // Verify the issued cookie through the same role's session route before treating a login as established.
-  // The support panel's sign-in may stop at the one-time code; only a finished sign-in has a cookie to verify.
-  const awaitingCode = response.ok && role === 'support' && /\/api\/support\/auth\/login$/.test(String(url)) && (await response.clone().json().catch(() => ({}))).twoFactorRequired === true;
+  // An admin or support sign-in may stop at the one-time code; only a finished sign-in has a cookie to verify.
+  const awaitingCode = response.ok && (role === 'admin' || role === 'support') && /\/api\/(admin|support)\/auth\/login$/.test(String(url)) && (await response.clone().json().catch(() => ({}))).twoFactorRequired === true;
   if (response.ok && !awaitingCode && /\/api\/(admin\/|student\/|support\/)?auth\/login$/.test(String(url))) {
     const verified = await osfFetch(String(url).replace(/login$/, 'session'), { credentials: 'include' });
     if (!verified.ok) return verified;
     revisions.set(role, sessionRevision(role) + 1);
   }
-  if (response.ok && role === 'support' && /\/api\/support\/auth\/login\/verify-2fa$/.test(String(url))) revisions.set(role, sessionRevision(role) + 1);
+  if (response.ok && (role === 'admin' || role === 'support') && /\/api\/(admin|support)\/auth\/login\/verify-2fa$/.test(String(url))) revisions.set(role, sessionRevision(role) + 1);
   if (response.ok && /\/api\/(admin\/|student\/|support\/)?auth\/logout(?:-all)?$/.test(String(url))) clearLocalSession(role);
   if (response.ok && role === 'admin' && /\/admin\/auth\/change-password$/.test(String(url))) clearLocalSession(role);
   if (response.status === 401) {
