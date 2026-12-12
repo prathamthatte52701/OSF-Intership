@@ -36,3 +36,17 @@ test('a finished sign-in is still confirmed through the session route, for every
     assert.equal((await osfFetch('/api/admin/auth/login', { method: 'POST' })).status, 401);
   });
 });
+
+test('an ended session sends each panel to its own sign-in page', async () => {
+  const assigned = [], real = globalThis.location;
+  for (const [path, login] of [['/api/support/contact-requests', '/support/login'], ['/api/admin/evaluations', '/admin/login'], ['/api/student/applications', '/student/login'], ['/api/company/profile', '/login']]) {
+    globalThis.location = { pathname: '/somewhere', search: '?x=1', assign: target => assigned.push(target) };
+    try { await withServer(() => json({ error: 'Sign in to continue.' }, 401), () => osfFetch(path)); } finally { globalThis.location = real; }
+    assert.equal(assigned.at(-1), `${login}?next=${encodeURIComponent('/somewhere?x=1')}`, path);
+  }
+  // A page that is already the sign-in page is not reloaded in a loop.
+  globalThis.location = { pathname: '/support/login', search: '', assign: target => assigned.push(target) };
+  const before = assigned.length;
+  try { await withServer(() => json({ error: 'Sign in to continue.' }, 401), () => osfFetch('/api/support/contact-requests')); } finally { globalThis.location = real; }
+  assert.equal(assigned.length, before);
+});
