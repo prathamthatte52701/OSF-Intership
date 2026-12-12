@@ -1,6 +1,6 @@
 # Pending work
 
-Checked against the code at commit `cab8612` (2026-12-12). Each point below was verified in the repository. Where
+Checked against the code at commit `30bd7e5` (2026-12-12). Each point below was verified in the repository. Where
 something cannot be verified from code (it needs eyes in a browser), it says so.
 
 ## Done
@@ -13,30 +13,33 @@ something cannot be verified from code (it needs eyes in a browser), it says so.
   (overview, requests, search, student, company, challenge, submission with evaluation and history, investigation).
   The panel is on port **4001** (4500 was dropped; 6000 is refused by browsers); the port comes from `SUPPORT_APP_ORIGIN`.
 - Full log with every interpretation: `docs/handoff/CONTACT_PANEL_PROGRESS.md`.
-- Last full run, on the finished code: server suite 258 passed, 0 failed, 0 skipped; public, admin and support
+- Bug-fix loop: the two-factor lockout (switch-on refused without email, Super Admin reset), the admin code prompt that
+  the shared sign-in code skipped, the support menu highlight, Back in a fresh tab, and a stale port in the log.
+- Last full run, on the finished code: server suite 267 passed, 0 failed, 0 skipped; public, admin and support
   production builds pass.
 
 ## Pending
 
 1. **Layout repair** across the public, student, company and admin portals (misaligned, not centred, not using the
-   full width; alignment only, no redesign). Not started: no commit touches it. The problem is visual and cannot be
-   confirmed from code.
-2. **Bugs found along the way**, each as its own commit. Known and verified so far:
-   - The shared sign-in code (`client/src/ui/states/http.js`) checks the session cookie straight after the first
-     admin login step. For an admin account with two-factor on there is no cookie yet, so the code prompt looks
-     unreachable in the admin panel. The support panel is handled; the admin path is not changed. Needs a browser
-     to confirm.
-3. **One full server suite and every production build, together**, after items 1 and 2.
-4. **One end-to-end test across the four portals, run once**, after items 1 and 2: a fresh company account and a
-   fresh student account walked through every feature once, then the admin panel and the support panel.
+   full width; alignment only, no redesign). A first pass landed from separate work (`728fc3d`: shared tokens,
+   full-width shells, admin overview, a stylesheet for the support panel). Whether it is complete cannot be judged
+   from code; it needs eyes in a browser.
+2. **One end-to-end test across the four portals, run once**: a fresh company account and a fresh student account
+   walked through every feature once, then the admin panel and the support panel. Record what passed and what broke,
+   fix what broke, re-run only that.
    - Real email is not set up (`EMAIL_USER` is empty in `.env`), so company registration cannot send its code.
    - The only existing way around that is `setMailSenderForTests` in `server/mail.js`. It works only with
      `NODE_ENV=test` and only inside the same process as the API (the server tests and
      `client/test/platform.spec.js` use it). It cannot capture mail from the API running on port 5000. The test has
      to start the API in its own process in test mode. Code validation is not touched; only delivery.
    - Admin and support accounts have to exist in whatever database the test uses.
-5. **A person looking at the support panel in a browser.** The list is at the end of the progress log (sign-in and
-   the code step, narrow-screen menu and table, file downloads, the long screens, session expiry, Back).
+3. **A person looking at the support panel in a browser.** The list is at the end of the support loop in the
+   progress log (sign-in and the code step, narrow-screen menu and table, file downloads, the long screens). Session
+   expiry is now covered by a test; Back in a fresh tab has no automated test.
+4. **Not fixed, found in the bug-fix loop** (details in the progress log's closing entry):
+   - The student, company and challenge record screens have no row cap; capping changes the response shape.
+   - The Super Admin two-factor reset (`POST /admin/users/:id/two-factor/reset`) has no screen.
+   - Switching two-factor off for yourself still needs email; with mail down only the Super Admin reset recovers it.
 
 ## Known gaps
 

@@ -778,3 +778,39 @@ production builds passed.
 6. The Back button, which returns to the previous page.
 7. Outside the panel: the two admin screen fixes from contact loop 2, and the admin two-factor step (the shared
    sign-in code may stop it before the code prompt; see item 4).
+
+---
+
+# Bug-fix loop (closing entry)
+
+## Fixed, one commit each
+
+| Commit | Fix |
+| --- | --- |
+| `b0a0e76` item 1 | An admin could switch two-factor on while email was not configured and then never sign in. Switching it on is now refused until email delivery is configured (`mailConfigured()` in `server/mail.js`, the same condition the sender fails on). A Super Admin can switch another admin's two-factor off with `POST /admin/users/:id/two-factor/reset`: off only, never their own account, one transaction, audited as `admin.two_factor.reset` with previous and new value. Sign-in is unchanged and still fails closed. |
+| `9c8b872` item 2a | The shared sign-in code checked the session cookie right after the first admin login step, so an admin with two-factor on never reached the code prompt. Skipped when the server says a code is required, for admin and support. New test runs the real fetch layer against a scripted server; it fails without the fix. |
+| `ab2bb2f` item 2b | The support menu highlighted Overview on every page. It now matches only the overview; an investigation belongs to Contact requests; record pages belong to none. Plain function with a test. |
+| `777f721` item 2c | Back did nothing on a record opened as the first page of a tab; it now falls back to the overview. Not covered by an automated test (no browser harness). |
+| `2cca2ee` item 2d | The log's frontend contract still gave 4500 as the support port; it is 4001. |
+| `30bd7e5` item 2e | Test only: an ended session sends the support, admin, student and company panels to their own sign-in page. This closed a "needs a browser" point from the support loop. |
+
+## Found, not fixed
+
+- The student, company and challenge record screens read all of their rows with no cap (a student's applications, a
+  company's applicants and challenges, a challenge's students, history entries), and read each applicant's evaluation
+  one query at a time. Capping would change the response shape, which this loop forbids. Fine at today's volumes;
+  worth capping or paging before a large company or challenge exists.
+- Switching two-factor *off* for yourself still needs email (the confirmation code is mailed). With mail down, a stuck
+  account is recovered only through the Super Admin reset above.
+- The reset route has no screen; it is API only, because this loop makes no UI changes.
+- A support account cannot change its own two-factor (no route under `/support`, by design); the Super Admin reset
+  covers it.
+- If email stops working after two-factor was switched on, that account still cannot sign in until a Super Admin
+  resets it. The check is at switch-on time only.
+- A layout change (`728fc3d`, unify tokens and full-width shells) landed from separate work during this loop. It is
+  not part of this loop and its completeness cannot be judged from code.
+
+## Final result
+
+Server suite 267 passed, 0 failed, 0 skipped; public, admin and support production builds pass. Not run, by
+instruction: the layout repair and the end-to-end portal test.
