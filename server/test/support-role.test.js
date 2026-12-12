@@ -155,7 +155,7 @@ test('the Support Investigator role is read-only and separate from the Admin Pan
   });
 
   await t.test('support writes are accepted from the support panel origin only', async () => {
-    const origins = { support: process.env.SUPPORT_APP_ORIGIN || 'http://localhost:4500', admin: process.env.ADMIN_APP_ORIGIN || 'http://localhost:4000', public: process.env.APP_ORIGIN || 'http://localhost:3000' };
+    const origins = { support: process.env.SUPPORT_APP_ORIGIN || 'http://localhost:4001', admin: process.env.ADMIN_APP_ORIGIN || 'http://localhost:4000', public: process.env.APP_ORIGIN || 'http://localhost:3000' };
     const user = await account('SUPPORT_INVESTIGATOR'), body = { email: user.email, password: user.password };
     for (const path of ['/support/auth/login', '/SUPPORT/auth/login']) {
       for (const [name, origin] of Object.entries(origins)) {

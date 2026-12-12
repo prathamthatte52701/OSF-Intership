@@ -27,7 +27,7 @@ export function protectOrigin(req, _res, next) {
   // Express matches routes without regard to case, so these two branches do too.
   const adminRoute = /^\/api\/admin(?:\/|$)/i.test(path);
   const supportRoute = /^\/api\/support(?:\/|$)/i.test(path);
-  const allowed = (supportRoute ? process.env.SUPPORT_APP_ORIGIN || 'http://localhost:4500'
+  const allowed = (supportRoute ? process.env.SUPPORT_APP_ORIGIN || 'http://localhost:4001'
     : adminRoute ? process.env.ADMIN_APP_ORIGIN || 'http://localhost:4000' : process.env.APP_ORIGIN || 'http://localhost:3000').replace(/\/$/, '');
   const origin = req.get('origin');
   if ((origin && origin !== allowed) || req.get('sec-fetch-site') === 'cross-site') return next(new InputError('Request origin is not allowed.', 403, { code: 'ORIGIN_NOT_ALLOWED', next: 'Reload the page and try again.' }));
