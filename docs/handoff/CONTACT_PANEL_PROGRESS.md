@@ -581,7 +581,7 @@ Link = `{ id, state, name? }`, state `RESOLVED | NOT_LINKED | NOT_FOUND | RESTRI
 | 6 | Search | DONE |
 | 7 | Student and company records | DONE |
 | 8 | Challenge, submission, evaluation, history | DONE |
-| 9 | Investigation view | TODO |
+| 9 | Investigation view | DONE |
 | 10 | States pass and final verification | TODO |
 
 Verification here is code, the server suite and the builds. No browser run is part of this loop.
@@ -726,4 +726,22 @@ does not hide the others.
 - INTERPRETATION: marks are named with the rubric the score was given under (as the server returns it).
 
 Needs a human to look at in a browser: the submission screen's length with all three sections open.
+Test result: 258 passed, 0 failed, 0 skipped; public, admin and support builds passed.
+
+## Item 9 — Issue investigation view (DONE)
+
+`support/src/pages/Investigation.jsx` (doc §3G) on `GET /support/investigations/:requestId`, opened from the
+**Investigate** button on a request. It shows the findings first, exactly as the backend classified and worded them
+(type, code, explanation, the record concerned and its time); then the likely follow-up (stage, who handles it, the
+admin roles that can act, and what it is based on), shown as information; then the requester and request, student,
+company, challenge, application, submission and evaluation side by side; then the merged timeline. Every record card
+and every timeline entry ends with its source: record type, record ID and time.
+
+- The screen does not derive, add or reword a finding, and has no fix, assign or write control; its only buttons are
+  Investigate (on the request) and Back.
+- INTERPRETATION: with no finding the screen says "No findings were reported for this request", not that the records
+  are correct, because the backend reports only what stored data can prove.
+- INTERPRETATION: the follow-up owner is shown as text; "Admin roles that can act in the Admin Panel" is the backend's
+  list, not an assignment.
+
 Test result: 258 passed, 0 failed, 0 skipped; public, admin and support builds passed.

@@ -74,7 +74,7 @@ export function RequestDetail({ id }) {
   return (
     <>
       <PageHeader title="Contact request" description="What the requester sent, the records it names and any attachment." icon="inbox"
-        action={<button type="button" className="ap-btn" onClick={() => go('/support/requests')}>Back to requests</button>} />
+        action={<><button type="button" className="ap-btn ap-btn-primary" onClick={() => go(`/support/investigations/${encodeURIComponent(id)}`)}>Investigate</button> <button type="button" className="ap-btn" onClick={() => go('/support/requests')}>Back to requests</button></>} />
       <Region state={state} shape="form" rows={6}>
         {({ request: r }) => (
           <div className="ap-grid-2">

@@ -13,6 +13,7 @@ import Student from './pages/Students.jsx';
 import Company from './pages/Companies.jsx';
 import Challenge from './pages/Challenges.jsx';
 import Submission from './pages/Submissions.jsx';
+import Investigation from './pages/Investigation.jsx';
 
 export default function SupportWorkspace({ path, go }) {
   const session = useResource('/support/auth/session'),
@@ -49,6 +50,7 @@ export default function SupportWorkspace({ path, go }) {
   else if (section === 'companies' && id) page = <Company id={id} />;
   else if (section === 'challenges' && id) page = <Challenge id={id} />;
   else if (section === 'submissions' && id) page = <Submission id={id} />;
+  else if (section === 'investigations' && id) page = <Investigation id={id} />;
   else if (section === 'search' && !id) page = <Search key={path} query={new URLSearchParams(path.split('?')[1] || '').get('q') || ''} />;
   return (
     <NavContext.Provider value={go}>
