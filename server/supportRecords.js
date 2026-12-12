@@ -33,8 +33,10 @@ export const restricted = () => new InputError('This record is restricted for th
 
 // "Authorized score information": marks, totals and outcome. The evaluator's written rationale is internal text,
 // and feedback the student has not been sent is a draft, so neither leaves OSF through this panel.
+// Feedback has a state, so "where is my feedback?" can be answered without revealing a draft.
+export const feedbackState = view => view.studentFeedbackPublished ? 'PUBLISHED' : view.studentFeedback?.trim() ? 'DRAFT_NOT_PUBLISHED' : 'NOT_WRITTEN';
 const authorizedScore = view => view && { ...view, scores: view.scores.map(({ rationale: _rationale, ...score }) => score),
-  studentFeedback: view.studentFeedbackPublished ? view.studentFeedback : null };
+  studentFeedback: view.studentFeedbackPublished ? view.studentFeedback : null, studentFeedbackState: feedbackState(view) };
 
 // Audit values are stored snake_case; the API answers in camelCase and drops internal text.
 const INTERNAL_KEY = /^(internal_?notes|candidate_?notes|rationale)$/i;

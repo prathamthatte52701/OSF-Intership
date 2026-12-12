@@ -88,6 +88,8 @@ export function findings({ request, links, application, challenge, submission, e
   }
 
   // The team setting can change after work is handed in; a challenge edited since then cannot show what was required.
+  if (evaluation?.student_feedback?.trim() && evaluation.student_feedback_published !== true) add('INCOMPLETE_RECORD', 'DRAFT_NOT_PUBLISHED', 'Feedback was written for the student but has not been published to them.', { type: 'osf_evaluation', id: application._id }, evaluation.evaluated_at);
+
   const missing = submission ? missingFields(submission, Boolean(challenge?.allows_team) && !(challenge.updated_at > submission.submitted_at)) : [];
   if (missing.length) add('INCOMPLETE_RECORD', 'SUBMISSION_FIELDS_MISSING', `The submitted work is missing: ${missing.join(', ')}.`, work, submission.submitted_at);
   return out;
@@ -144,7 +146,7 @@ export function createSupportInvestigationRouter({ conn, supportAuth, recordView
       application ? load.evaluation(application._id) : null,
       application ? C('cross_questions').find({ application_id: application._id }).sort({ round: 1 }).toArray() : [],
       application ? C('submissions').findOne({ application_id: application._id, submitted_at: { $ne: null } }) : null,
-      application ? C('osf_evaluations').findOne({ application_id: application._id }, { projection: { evaluated_at: 1 } }) : null,
+      application ? C('osf_evaluations').findOne({ application_id: application._id }, { projection: { evaluated_at: 1, student_feedback: 1, student_feedback_published: 1 } }) : null,
       application ? load.entries(application._id) : [],
     ]);
 

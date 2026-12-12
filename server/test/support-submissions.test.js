@@ -45,6 +45,13 @@ test('support reads challenges, submissions, evaluations and history without int
 
   const evaluation = await get(`/support/submissions/${f.code}/evaluation`);
   assert.deepEqual([evaluation.status, evaluation.evaluation.total, evaluation.evaluation.outcome, evaluation.evaluation.scores.map(s => s.marks), evaluation.evaluation.studentFeedback], ['PENDING_COMPANY_EVALUATION', 80, 'RECOMMEND_SHORTLIST', [8, 7, 9], null]);
+  assert.deepEqual([evaluation.evaluation.studentFeedbackState, evaluation.evaluation.studentFeedbackPublishedAt, evaluation.scoreHistory[0].studentFeedbackState], ['DRAFT_NOT_PUBLISHED', null, 'DRAFT_NOT_PUBLISHED']);
+  // The three states, and the draft stays hidden in the first.
+  const states = async set => { await db.collection('osf_evaluations').updateOne({ application_id: f.application }, { $set: set }); await db.collection('osf_score_revisions').updateOne({ application_id: f.application }, { $set: set }); const body = await get(`/support/submissions/${f.code}/evaluation`); return [body.evaluation.studentFeedbackState, body.evaluation.studentFeedback, body.evaluation.studentFeedbackPublishedAt, body.scoreHistory[0].studentFeedbackState]; };
+  assert.deepEqual(await states({ student_feedback: '' }), ['NOT_WRITTEN', null, null, 'NOT_WRITTEN']);
+  assert.deepEqual(await states({ student_feedback: 'Shared with the student.', student_feedback_published: true, student_feedback_published_at: f.at(11) }), ['PUBLISHED', 'Shared with the student.', f.at(11), 'PUBLISHED']);
+  await states({ student_feedback: 'SENTINEL-DRAFT-FEEDBACK', student_feedback_published: false, student_feedback_published_at: null });
+  assert.deepEqual([evaluation.evaluation.studentFeedback, evaluation.evaluation.studentFeedbackPublishedAt], [null, null]);
   assert.deepEqual([evaluation.assignedEvaluator.id, evaluation.evaluation.evaluatedAt, evaluation.statusChangedAt, evaluation.scoreHistory.length], [f.admin, f.at(9), f.at(12), 1]);
   assert.deepEqual([evaluation.crossQuestions[0].answers.a, evaluation.shortlist, evaluation.companyEvaluation.status], ['It was the simplest.', { outcome: 'SHORTLISTED', rank: 2 }, 'PENDING_COMPANY_EVALUATION']);
 

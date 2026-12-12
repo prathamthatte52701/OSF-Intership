@@ -8,8 +8,10 @@ import { assertNothingInternal, investigatedRecord } from '../testSupport/suppor
 test('the investigation view assembles the records and reports only what stored data proves', { skip }, async () => {
   const { db, api, support } = await supportHarness(), { cookie } = await support();
   let n = 0;
-  async function seeded(change = () => {}, links = {}) {
+  async function seeded(change = () => {}, { keepDraft, ...links } = {}) {
     const f = await investigatedRecord(db), id = `case-${n++}`;
+    // The shared record carries an unpublished draft; the cases that are not about it start without one.
+    if (!keepDraft) await db.collection('osf_evaluations').updateOne({ application_id: f.application }, { $set: { student_feedback: '' } });
     await change(f);
     await db.collection('contact_requests').insertOne({ _id: id, requester_type: 'STUDENT', requester_id: f.account, requester_name: 'Workflow Student', requester_email: `${f.account}@example.test`,
       subject: 'What happened to my work?', description: 'Please check.', student_id: f.student, company_id: f.company, challenge_id: f.challenge, submission_id: f.code, attachments: [], created_at: f.at(20), ...links });
@@ -54,6 +56,11 @@ test('the investigation view assembles the records and reports only what stored 
   const incomplete = await seeded(f => db.collection('submissions').updateOne({ application_id: f.application }, { $set: { approach: null } }));
   assert.deepEqual(codes(incomplete), ['INCOMPLETE_RECORD/SUBMISSION_FIELDS_MISSING']);
   assert.match(incomplete.body.findings[0].explanation, /approach/);
+
+  // Feedback written but not published is a finding; its text is still withheld.
+  const draft = await seeded(() => {}, { keepDraft: true });
+  assert.deepEqual(codes(draft), ['INCOMPLETE_RECORD/DRAFT_NOT_PUBLISHED']);
+  assert.deepEqual([draft.body.findings[0].record, draft.body.findings[0].timestamp, draft.body.evaluation.data.evaluation.studentFeedbackState], [{ type: 'osf_evaluation', id: draft.f.application }, draft.f.at(9), 'DRAFT_NOT_PUBLISHED']);
 
   const unscored = await seeded(f => db.collection('osf_evaluations').deleteOne({ application_id: f.application }));
   assert.deepEqual(codes(unscored), ['MISSING_LINK/SUBMISSION_WITHOUT_EVALUATION']);

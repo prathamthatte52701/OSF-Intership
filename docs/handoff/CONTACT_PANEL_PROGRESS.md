@@ -574,7 +574,7 @@ Link = `{ id, state, name? }`, state `RESOLVED | NOT_LINKED | NOT_FOUND | RESTRI
 | Item | Subject | Status |
 | --- | --- | --- |
 | 1 | Admin origin check ignores path case | DONE |
-| 2 | Feedback state (not written, draft, published) | TODO |
+| 2 | Feedback state (not written, draft, published) | DONE |
 | 3 | Audit-log export row cap | TODO |
 | 4 | `support/` workspace and shell | TODO |
 | 5 | Overview and contact requests | TODO |
@@ -591,5 +591,19 @@ Verification here is code, the server suite and the builds. No browser run is pa
 `protectOrigin` matched `/api/admin` case-sensitively while Express routes are not, so `POST /API/ADMIN/...` was
 checked against the public origin. The admin branch now has the `i` flag. Test: upper-, mixed- and lower-case admin
 paths are refused with the public origin and accepted with the admin origin.
+
+Test result: 257 passed, 0 failed, 0 skipped; public and admin builds passed.
+
+## Item 2 — Feedback state (DONE)
+
+Evaluation and score-history rows now carry `studentFeedbackState`: `NOT_WRITTEN`, `DRAFT_NOT_PUBLISHED` or
+`PUBLISHED` (with `studentFeedbackPublishedAt`). `studentFeedback` stays `null` unless published, so a draft is never
+returned. The investigation view reports `INCOMPLETE_RECORD` / `DRAFT_NOT_PUBLISHED` for written, unpublished feedback,
+with the evaluation as its record and its save time as the timestamp.
+
+- INTERPRETATION: the finding's type is `INCOMPLETE_RECORD`, since §3G lists incomplete records and feedback that
+  was never sent is the record that is not finished.
+- Note for the screens: written-but-unpublished feedback is also the normal state while an evaluator is working,
+  so this finding appears on every such request; it is the answer to "where is my feedback", not necessarily a fault.
 
 Test result: 257 passed, 0 failed, 0 skipped; public and admin builds passed.
