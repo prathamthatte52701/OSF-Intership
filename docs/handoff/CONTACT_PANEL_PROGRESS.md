@@ -380,7 +380,7 @@ Start condition checked: every Loop 1 item `DONE`, 248 tests passing, clean tree
 - 0b: the evaluator dropdowns list only roles that can hold an assignment (one `.jsx`). `GET /admin/users` unchanged.
 - 0c: INTERPRETATION: a student may link any challenge that exists. This includes one still in draft, whose ID is
   random and not published; the link reveals only that it exists. A student's company link still needs an application.
-- 0d: `SUPPORT_APP_ORIGIN` for `/api/support` writes. INTERPRETATION: default `http://localhost:4500`.
+- 0d: `SUPPORT_APP_ORIGIN` for `/api/support` writes. INTERPRETATION: default `http://localhost:4500` (now 4001, see the port change below).
 - 0e: a student with no profile is named by their registered email.
 
 Test result: 249 passed, 0 failed, 0 skipped; admin build passed after 0a and 0b. The screen changes in 0a and 0b
@@ -544,7 +544,7 @@ Final: 256 tests passed, 0 failed, 0 skipped. `npm run build` (public and admin)
 ## For the frontend loop
 
 Sign in: `POST /api/support/auth/login` (`/verify-2fa`), `GET …/auth/session`, `POST …/auth/logout`; origin
-`SUPPORT_APP_ORIGIN` (default `http://localhost:4500`); cookie `osf_support_session`.
+`SUPPORT_APP_ORIGIN` (default `http://localhost:4001`; it was 4500 when this was written); cookie `osf_support_session`.
 
 Link = `{ id, state, name? }`, state `RESOLVED | NOT_LINKED | NOT_FOUND | RESTRICTED`. Errors carry `code`
 (`NOT_FOUND`, `RESTRICTED`, …) and `error`. `Entry` = `{ id, action, at, actorRole, adminRole, previousValue, newValue }`.
